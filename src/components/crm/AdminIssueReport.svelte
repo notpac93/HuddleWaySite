@@ -52,7 +52,9 @@
   }
 </script>
 
-<div class="crm-ui-modal-root report-root" role="dialog" aria-modal="true" aria-labelledby="issue-report-title">
+<svelte:head><link rel="stylesheet" href="/admin-issue-report.css" /></svelte:head>
+
+<div class="crm-ui-modal-root crm-issue-report" role="dialog" aria-modal="true" aria-labelledby="issue-report-title">
   <button type="button" class="crm-ui-backdrop" aria-label="Close report" tabindex="-1" disabled={sending} on:click={close}></button>
   <div class="report-panel" tabindex="-1" use:modalFocus={{ onEscape: close, initialFocusSelector: '#issue-report-title' }}>
     <h2 id="issue-report-title" tabindex="-1">{sent ? 'Report sent' : 'Report an issue or suggest an improvement'}</h2>
@@ -97,31 +99,3 @@
     {/if}
   </div>
 </div>
-
-<style>
-  .report-root { display: grid; place-items: center; padding: 16px; }
-  .report-panel {
-    position: relative;
-    width: min(100%, 32rem);
-    padding: 24px;
-    background: white;
-    color: #172536;
-    border-radius: 16px;
-    box-shadow: var(--portal-shadow-raised, 0 16px 40px #14274833);
-  }
-  h2 { margin: 0 0 16px; font-size: 1.25rem; font-weight: 700; line-height: 1.25; }
-  label { font-size: .875rem; font-weight: 600; }
-  label span { color: #536179; font-weight: 400; }
-  fieldset { min-width: 0; }
-  textarea { resize: vertical; }
-  textarea, input { font-size: 1rem; }
-  .report-optionals { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
-  .report-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 18px; }
-  .report-error { margin-top: 8px; color: #a12a26; font-size: .875rem; }
-  @media (max-width: 640px) {
-    .report-root { align-items: end; padding: 0; }
-    .report-panel { width: 100%; border-radius: 16px 16px 0 0; padding: 20px 16px max(20px, env(safe-area-inset-bottom)); }
-    .report-optionals { grid-template-columns: minmax(0, 1fr); }
-    .report-actions .crm-ui-button-primary { flex: 1; }
-  }
-</style>
