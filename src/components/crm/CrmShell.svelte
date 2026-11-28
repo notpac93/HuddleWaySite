@@ -30,8 +30,11 @@
   import AdminQuickAccess from './AdminQuickAccess.svelte';
   import { MY_APP_NAVIGATION, type MyAppNavigation } from '../../lib/crm/myAppNavigation';
   import AdminMoreScreen from './AdminMoreScreen.svelte';
+  import AdminIssueReport from './AdminIssueReport.svelte';
+  import { isTrustedNativeWorkspaceContext } from '../../lib/crm/nativeWorkspaceContext';
 
   export let activeTab = 'Dashboard';
+  export let canReportIssue = false;
   export let desktopMyApp = true;
   export let tabs: any[] = [];
   export let activeTeam: any = null;
@@ -42,6 +45,8 @@
   };
 
   let showLogoutModal = false;
+  let issueReportTenant: string | null = null;
+  $: if (issueReportTenant && (!canReportIssue || issueReportTenant !== $tenantIdStore)) issueReportTenant = null;
   let showOrgSwitcher = false;
   let showGlobalSearch = false;
   let showMobileMenu = false;
@@ -376,6 +381,17 @@
     showMobileMenu = true;
   }
 
+  function openIssueReport() {
+    if (!canReportIssue || !$tenantIdStore || issueReportTenant) return;
+    if (showMobileMenu) closeMobileMenu();
+    issueReportTenant = $tenantIdStore;
+  }
+
+  function handleNativeIssueReport() {
+    if (!isTrustedNativeWorkspaceContext() || document.querySelector('[aria-modal="true"]')) return;
+    openIssueReport();
+  }
+
   function openMore() {
     if (showMore) return;
     runWithDraftGuard(() => {
@@ -392,6 +408,10 @@
   }
 
   onMount(startLiveRefresh);
+  onMount(() => {
+    window.addEventListener('huddleway:open-issue-report', handleNativeIssueReport);
+    return () => window.removeEventListener('huddleway:open-issue-report', handleNativeIssueReport);
+  });
 </script>
 
 <svelte:window on:keydown={handleGlobalShortcut} on:beforeunload={handleBeforeUnload} />
@@ -467,6 +487,11 @@
               </button>
             {/each}
           {/if}
+          {#if canReportIssue}
+            <button type="button" class="crm-theme-sidebar-idle flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-semibold" on:click={openIssueReport}>
+              <Icon name="messages" size={20} />Report an issue
+            </button>
+          {/if}
           <button
             type="button"
             class="crm-ui-shell-mobile-signout"
@@ -533,6 +558,12 @@
     </nav>
 
     <div class="crm-ui-shell-account">
+      {#if canReportIssue}
+        <button type="button" class="crm-theme-sidebar-idle flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-sm font-semibold {isSidebarExpanded ? '' : 'justify-center'}" aria-label="Report an issue" title={isSidebarExpanded ? undefined : 'Report an issue'} on:click={openIssueReport}>
+          <Icon name="messages" size={20} />
+          {#if isSidebarExpanded}Report an issue{/if}
+        </button>
+      {/if}
       <div class="flex w-full items-center {isSidebarExpanded ? 'justify-between' : 'justify-center'}">
         <button
           type="button"
@@ -648,6 +679,7 @@
           currentProgram={$tenantIdStore || ''}
           onNavigate={setActiveTab}
           onSwitchProgram={switchTenant}
+          onReportIssue={canReportIssue ? openIssueReport : undefined}
           onSignOut={() => showLogoutModal = true}
         />
       {/if}
@@ -672,6 +704,10 @@
       moreSelected={showMore}
     />
     </div>
+  {/if}
+
+  {#if issueReportTenant}
+    <AdminIssueReport tenantId={issueReportTenant} onClose={() => issueReportTenant = null} />
   {/if}
 
   <!-- Logout Confirmation Modal -->

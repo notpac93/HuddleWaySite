@@ -456,6 +456,7 @@
     desktopMyApp={!usesAppEntry && !isNativeWorkspace}
     bind:activeTab
     bind:activeResultId
+    canReportIssue={$activeTenantRole === 'owner'}
     tabs={currentTabs}
     {activeTeam}
     onExitTeam={handleExitTeam}
