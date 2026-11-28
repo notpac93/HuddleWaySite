@@ -30,7 +30,6 @@
   import AdminQuickAccess from './AdminQuickAccess.svelte';
   import { MY_APP_NAVIGATION, type MyAppNavigation } from '../../lib/crm/myAppNavigation';
   import AdminMoreScreen from './AdminMoreScreen.svelte';
-  import AdminIssueReport from './AdminIssueReport.svelte';
   import { isTrustedNativeWorkspaceContext } from '../../lib/crm/nativeWorkspaceContext';
 
   export let activeTab = 'Dashboard';
@@ -707,7 +706,20 @@
   {/if}
 
   {#if issueReportTenant}
-    <AdminIssueReport tenantId={issueReportTenant} onClose={() => issueReportTenant = null} />
+    {#await import('./AdminIssueReport.svelte') then { default: IssueReport }}
+      <svelte:component this={IssueReport} tenantId={issueReportTenant} onClose={() => issueReportTenant = null} />
+    {:catch}
+      <div class="crm-ui-modal-root" role="dialog" aria-modal="true" aria-label="Report an issue">
+        <div class="crm-ui-modal-shell">
+          <button type="button" class="crm-ui-backdrop" tabindex="-1" aria-label="Close report" on:click={() => issueReportTenant = null}></button>
+          <span class="crm-ui-modal-spacer" aria-hidden="true">&#8203;</span>
+          <div class="crm-ui-event-edit-panel" tabindex="-1" use:modalFocus={{ onEscape: () => issueReportTenant = null }}>
+            <p role="alert">Could not open the report. Try again.</p>
+            <button type="button" class="crm-ui-button-secondary mt-4" on:click={() => issueReportTenant = null}>Close</button>
+          </div>
+        </div>
+      </div>
+    {/await}
   {/if}
 
   <!-- Logout Confirmation Modal -->

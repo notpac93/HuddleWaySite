@@ -37,7 +37,7 @@ describe('owner issue reporting', () => {
   it('sends a report from the sidebar with both optional fields blank', async () => {
     const ui = render(TestShell, { canReportIssue: true });
     await fireEvent.click(ui.getByRole('button', { name: 'Report an issue' }));
-    const dialog = within(ui.getByRole('dialog'));
+    const dialog = within(await ui.findByRole('dialog'));
     const details = dialog.getByLabelText('Issue or suggestion (required)');
     await fireEvent.input(details, { target: { value: '   ' } });
     await fireEvent.click(dialog.getByRole('button', { name: 'Send report' }));
@@ -57,7 +57,7 @@ describe('owner issue reporting', () => {
     mocks.native.mockReturnValue(true);
     const ui = render(TestShell, { canReportIssue: true });
     await act(nativeShake);
-    const dialog = within(ui.getByRole('dialog'));
+    const dialog = within(await ui.findByRole('dialog'));
     const details = dialog.getByLabelText('Issue or suggestion (required)');
     await fireEvent.input(details, { target: { value: 'A missing event' } });
     await fireEvent.input(dialog.getByLabelText('Email (optional)'), { target: { value: 'owner@example.com' } });
