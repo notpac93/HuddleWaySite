@@ -8,14 +8,15 @@ const nativeControls = new Set(['button', 'a', 'input', 'select', 'textarea']);
 
 const reviewedControlCounts: Record<string, number> = {
   "ActivityManager.svelte": 13,
-  "AdminMoreScreen.svelte": 3,
+  "AdminIssueReport.svelte": 7,
+  "AdminMoreScreen.svelte": 4,
   "AdminQuickAccess.svelte": 2,
   "CommunicationsManager.svelte": 28,
   "ConsumerAdminInbox.svelte": 16,
   "CrmApp.svelte": 3,
   "CrmBreadcrumbs.svelte": 1,
   "CrmPortalScope.svelte": 2,
-  "CrmShell.svelte": 20,
+  "CrmShell.svelte": 24,
   "DataTable.svelte": 13,
   "DocumentsManager.svelte": 14,
   "EventScheduler.svelte": 22,
@@ -209,7 +210,7 @@ describe('exhaustive CRM control inventory', () => {
     );
 
     expect(actual).toEqual(reviewedControlCounts);
-    expect(Object.values(actual).reduce((sum, count) => sum + count, 0)).toBe(935);
+    expect(Object.values(actual).reduce((sum, count) => sum + count, 0)).toBe(948);
   });
 
   it('keeps every inventoried CRM component reachable from a production entry point', () => {
