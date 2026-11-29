@@ -67,3 +67,11 @@
 .score-workspace-actions { display:flex; flex-wrap:wrap; gap:8px; }
 .score-workspace-header.score-boards-header { margin-bottom: 10px; }
 .score-workspace-header .score-boards-toggle { flex: 1; text-align: start; padding: 6px; color: inherit; background: transparent; border: 0; box-shadow: none; font: inherit; font-weight: 650; }
+.score-board-path { display: flex; flex-wrap: wrap; gap: 3px 14px; margin: 4px 0 8px; font-size: .84rem; }
+.score-board-path div { display: flex; flex-wrap: wrap; gap: 3px 6px; min-width: 0; }
+.score-board-path dt, .score-board-kind { opacity: .84; font-size: .8rem; font-weight: 600; }
+.score-board-path dd { margin: 0; overflow-wrap: anywhere; font-weight: 650; }
+.score-board-kind { margin-inline-end: 5px; }
+.score-control h2 { overflow-wrap: anywhere; }
+.score-team-heading { margin: 12px 0 0; font-size: .875rem; font-weight: 700; }
+.score-team-heading + .score-teams { margin-top: 8px; }

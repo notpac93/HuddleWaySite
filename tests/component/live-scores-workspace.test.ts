@@ -25,6 +25,17 @@ function board(values = {}): LiveScoreBoard {
 beforeEach(() => { tenant.set('tenant-a'); role.set('owner'); api.list.mockReset().mockResolvedValue([]); api.save.mockReset(); api.placement.mockReset().mockResolvedValue([{ id: 'home', title: 'Home', route: '/', recommended: true, placed: false }, { id: 'schedule', title: 'Schedule', route: '/schedule', recommended: true, placed: false }, { id: 'team', title: 'Falcons', route: '/team-falcons', recommended: true, placed: false }]); api.place.mockReset().mockResolvedValue({}); });
 afterEach(() => vi.restoreAllMocks());
 describe('Live Scores workspace', () => {
+  it('explains the empty hierarchy and identifies a live board’s event, division, and teams', async () => {
+    api.list.mockResolvedValue([board({ title: 'Qualifier', eventId: 'event-1', division: 'Middle School' })]);
+    render(Workspace);
+    expect(await screen.findByRole('heading', { name: 'Scoring events' })).toBeVisible();
+    expect(await screen.findByText('No scoring events yet.')).toBeVisible();
+    await fireEvent.click(screen.getByRole('button', { name: 'Live boards' }));
+    const liveBoard = within(await screen.findByRole('article'));
+    expect(liveBoard.getByText('U14 basketball')).toBeVisible();
+    expect(liveBoard.getByText('Middle School')).toBeVisible();
+    expect(liveBoard.getByRole('heading', { name: 'Teams and scores' })).toBeVisible();
+  });
   it('keeps a game ready when page publication fails and retries before starting', async () => {
     api.list.mockResolvedValue([board()]); api.place.mockRejectedValueOnce(new Error('Publishing failed'));
     api.save.mockResolvedValue(board({ status: 'live', started: true }));

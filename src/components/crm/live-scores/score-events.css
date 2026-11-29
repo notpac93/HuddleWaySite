@@ -147,3 +147,5 @@
 }
 
 .score-event-template { margin-inline-end:auto; padding:6px 8px; font-size:.8rem; color:var(--crm-brand-link, #003366); border:1px solid var(--crm-border, #dbe2ea); border-radius:8px; }
+.score-events-heading { color: var(--crm-on-sidebar, #fff); font-size: 1rem; font-weight: 700; margin: 0 0 2px; }
+.score-events-empty { margin: 0; padding: 9px 12px; border-radius: 9px; background: var(--crm-brand-sidebar, #102942); color: var(--crm-on-sidebar, #fff); }

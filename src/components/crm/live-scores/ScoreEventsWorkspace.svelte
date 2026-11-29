@@ -200,11 +200,14 @@
   </div>
 </header>
 
-<div class="score-event-workspace" aria-label="Scoring events">
+<section class="score-event-workspace" aria-labelledby="score-events-heading">
+  <h3 class="score-events-heading" id="score-events-heading">Scoring events</h3>
   {#if notice}<p class="score-event-notice" role="status">{notice}</p>{/if}
   {#if error}<p class="score-error" role="alert">{error} <button type="button" class="score-text-button" on:click={() => void load()}>Retry</button></p>{/if}
   {#if loading && !events.length}
-    <p class="score-empty" role="status">Loading scoring events…</p>
+    <p class="score-events-empty" role="status">Loading scoring events…</p>
+  {:else if !events.length && !error}
+    <p class="score-events-empty">No scoring events yet.</p>
   {/if}
 
   {#each events as event (event.id)}
@@ -279,7 +282,7 @@
   {/each}
 
   {#if edit}<ScoreEventEditor {edit} teams={availableTeams} {busy} error={editorError} onClose={closeEditor} onSave={(command) => void save(command)} />{/if}
-</div>
+</section>
 
 {#if showImport}
   <ScoreEventImport {tenantId} {scope} onClose={() => {
