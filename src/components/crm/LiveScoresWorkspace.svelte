@@ -28,10 +28,14 @@
   let sequence = 0;
   let loadingSequence = 0;
   let consumedLaunch = 0;
+  let view: 'events' | 'boards' = launch ? 'boards' : 'events';
   let undo: Record<string, { participant: number; delta: number; playerId?: string; revision: number }> = {};
   $: authorized = ['owner', 'editor', 'platform_admin'].includes($activeTenantRole || '');
+  $: canManageEvents = $activeTenantRole === 'owner';
+  $: showingEvents = canManageEvents && view === 'events';
   $: teamChallenges = $tenantIdStore === 'stem-it-up-sports';
   $: scope = authorized && $userStore?.uid && $tenantIdStore ? `${$userStore.uid}:${$tenantIdStore}` : '';
+  $: eventWorkspace = showingEvents && scope ? import('./live-scores/ScoreEventsWorkspace.svelte') : null;
   $: if (mounted && loadedScope !== scope) bindScope(scope);
   $: eventOptions = $eventsStore.filter(e => e && typeof e.id === 'string' && typeof e.title === 'string').map(e => ({ id: e.id, title: e.title }));
   $: visible = all ? boards : boards.filter(b => b.id === selected);
@@ -66,6 +70,7 @@
   }
   function consumeLaunch(request: NonNullable<typeof launch>) {
     consumedLaunch = request.token;
+    view = 'boards';
     const existing = request.event ? boards.find(b => b.eventId === request.event?.id && b.status !== 'final') || boards.find(b => b.eventId === request.event?.id) : null;
     all = false;
     if (existing) selected = existing.id;
@@ -100,7 +105,7 @@
   }
   onMount(() => {
     mounted = true;
-    const poll = () => { if (!document.hidden && !busy && !setup && !placement && !blocked) void load(); };
+    const poll = () => { if (!showingEvents && !document.hidden && !busy && !setup && !placement && !blocked) void load(); };
     const timer = window.setInterval(poll, 3000);
     const stopRefresh = registerLiveRefresh(load);
     return () => { mounted = false; generation++; window.clearInterval(timer); stopRefresh(); };
@@ -108,8 +113,24 @@
 </script>
 
 <section class="live-scores-workspace" aria-labelledby="live-scores-title">
-  <header class="score-workspace-header"><h2 class="crm-ui-page-title" id="live-scores-title">Live Scores</h2>{#if authorized}<button type="button" class="crm-ui-button-primary" disabled={busy || blocked} on:click={newGame}>+ New {teamChallenges ? 'challenge' : 'game'}</button>{/if}</header>
+  <header class="score-workspace-header"><h2 class="crm-ui-page-title" id="live-scores-title">Live Scores</h2>{#if authorized && !showingEvents}<button type="button" class="crm-ui-button-primary" disabled={busy || blocked} on:click={newGame}>+ New {teamChallenges ? 'challenge' : 'game'}</button>{/if}</header>
+  {#if canManageEvents}
+    <nav class="score-game-picker" aria-label="Live scores views">
+      <button type="button" class:active={showingEvents} aria-pressed={showingEvents} on:click={() => view = 'events'}>Event results</button>
+      <button type="button" class:active={!showingEvents} aria-pressed={!showingEvents} on:click={() => { view = 'boards'; void load(); }}>Live boards</button>
+    </nav>
+  {/if}
   {#if !authorized}<div role="status" class="score-empty">Live Scores is unavailable for this account.</div>
+  {:else if showingEvents && scope}
+    {#key scope}
+      {#await eventWorkspace}
+        <div role="status" class="score-empty">Loading event results…</div>
+      {:then module}
+        {#if module && $tenantIdStore}<svelte:component this={module.default} tenantId={$tenantIdStore} {scope} />{/if}
+      {:catch}
+        <div class="score-error" role="alert">Event results could not be opened. <button type="button" class="score-text-button" on:click={() => window.location.reload()}>Reload</button></div>
+      {/await}
+    {/key}
   {:else if loading}<div role="status" class="score-empty">Loading scores…</div>
   {:else}
     {#if error && !setup}<div class="score-error" role="alert">{error} <button type="button" class="score-text-button" on:click={() => void load()}>Retry</button></div>{/if}

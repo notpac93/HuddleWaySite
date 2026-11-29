@@ -196,6 +196,7 @@ async function mockAuthenticatedBackend(page: Page, tenantId: string) {
   const operationalResponses: Record<string, Record<string, unknown>> = {
     '/admin/owner-onboarding/vocabulary': { programProfile: null },
     '/admin/live-scores': { boards: [] },
+    '/admin/score-events': { events: [], teams: [] },
     '/admin/inbox/threads': { success: true, threads: [], truncated: false },
     '/admin/crm/documents': { documents: [], truncated: false },
     '/admin/staff': { staff: [], pendingInvites: [], truncated: { staff: false, pendingInvites: false } },
@@ -586,6 +587,57 @@ test('verified owner can use the authenticated CRM shell by keyboard and mobile 
   expect(horizontalOverflow).toBeLessThanOrEqual(1);
   expect(pageErrors).toEqual([]);
   expect(backendFailures).toEqual([]);
+});
+
+test('owner previews a Live Scores CSV and publishes it from the event hierarchy', async ({ page }, testInfo) => {
+  const suffix = testInfo.project.name + '-score-events';
+  const { email } = await seedVerifiedOwner(suffix);
+  const tenantId = 'e2e-tenant-' + suffix;
+  await mockAuthenticatedBackend(page, tenantId);
+  let published = false;
+  const event = {
+    id: 'scoring-event-1', name: 'State Tech Games', revision: 1,
+    divisions: [{ id: 'middle', name: 'Middle School', teams: [{
+      id: 'member', directoryId: 'team', name: 'Circuit Breakers',
+      challenges: [{ id: 'challenge', name: 'Obstacle Course', score: 100 }],
+    }] }],
+  };
+  const progress = { totalEvents: 1, completedEvents: 0, totalTeams: 1, completedTeams: 0, done: false };
+  await page.route('**/admin/score-events?**', (route) => route.fulfill({
+    json: { events: published ? [event] : [], teams: published ? [{ id: 'team', name: 'Circuit Breakers' }] : [] },
+  }));
+  await page.route('**/admin/score-events/imports/preview', async (route) => {
+    const { rows, tenantId: actualTenantId } = route.request().postDataJSON();
+    expect(actualTenantId).toBe(tenantId);
+    expect(rows).toEqual([{
+      line: 2, event: 'State Tech Games', division: 'Middle School', team: 'Circuit Breakers', challenge: 'Obstacle Course', score: '100',
+    }]);
+    await route.fulfill({ json: {
+      id: 'import-1', rows: [{ ...rows[0], score: 100, effects: ['Create directory team', 'Add score 100'] }], errors: [], progress,
+    } });
+  });
+  await page.route('**/admin/score-events/imports/import-1/apply', async (route) => {
+    published = true;
+    await route.fulfill({ json: { ...progress, completedEvents: 1, completedTeams: 1, done: true } });
+  });
+  await signIn(page, email);
+  await openCrmTab(page, 'Live Scores', Boolean(testInfo.project.use.isMobile));
+  await expect(page.getByRole('button', { name: 'Event results', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Import CSV', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('CSV file').setInputFiles({
+    name: 'scores.csv', mimeType: 'text/csv',
+    buffer: Buffer.from('Event Name,Division Name,Team Name,Challenge Name,Score\nState Tech Games,Middle School,Circuit Breakers,Obstacle Course,100'),
+  });
+  await expect(dialog.getByText('Create directory team')).toBeVisible();
+  expect(published).toBe(false);
+  await dialog.getByRole('button', { name: 'Publish final scores' }).click();
+  await expect(dialog.getByText('Final scores published.')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByRole('button', { name: 'State Tech Games', exact: true })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Obstacle Course 100/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Live boards', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Start your first game' })).toBeVisible();
 });
 
 test('event tap-to-edit stays compact and saves automatic season enrollment', async ({ page }, testInfo) => {

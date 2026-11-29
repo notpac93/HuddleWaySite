@@ -4,6 +4,7 @@ import { tick } from 'svelte';
 import { get } from 'svelte/store';
 const api = vi.hoisted(() => ({ list: vi.fn(), save: vi.fn(), placement: vi.fn(), place: vi.fn() }));
 vi.mock('../../src/lib/api/LiveScoresApi', () => ({ liveScoresApi: api }));
+vi.mock('../../src/lib/api/backendClient', () => ({ backendClient: { request: vi.fn().mockResolvedValue({ events: [], teams: [] }) } }));
 vi.mock('../../src/lib/authStore', async () => {
   const { writable } = await import('svelte/store');
   return { tenantIdStore: writable('tenant-a'), activeTenantRole: writable('owner'), userStore: writable({ uid: 'user-a' }) };
@@ -18,6 +19,9 @@ import type { Writable } from 'svelte/store';
 import type { LiveScoreBoard } from '../../src/lib/api/LiveScoresApi';
 const tenant = tenantIdStore as Writable<string>;
 const role = activeTenantRole as Writable<string>;
+async function openLiveBoards() {
+  await fireEvent.click(screen.getByRole('button', { name: 'Live boards' }));
+}
 function board(values = {}): LiveScoreBoard {
   return { id: 'game-1', tenantId: 'tenant-a', title: 'U14 basketball', names: ['HuddleWay', 'Westside'], scores: [0, 0], display: 'duel', status: 'draft', revision: 0, started: false, ...values };
 }
@@ -28,6 +32,7 @@ describe('Live Scores workspace', () => {
     api.list.mockResolvedValue([board()]); api.place.mockRejectedValueOnce(new Error('Publishing failed'));
     api.save.mockResolvedValue(board({ status: 'live', started: true }));
     render(Workspace);
+    await openLiveBoards();
     await fireEvent.click(await screen.findByRole('button', { name: '● Start live' }));
     const publish = await screen.findByRole('button', { name: 'Publish & start' });
     await waitFor(() => expect(publish).not.toBeDisabled()); await fireEvent.click(publish);
@@ -38,6 +43,7 @@ describe('Live Scores workspace', () => {
   });
   it('publishes an already-running game without restarting or changing its score', async () => {
     api.list.mockResolvedValue([board({ status: 'live', started: true, scores: [7, 3] })]); render(Workspace);
+    await openLiveBoards();
     await fireEvent.click(await screen.findByRole('button', { name: 'Show in app' }));
     const publish = await screen.findByRole('button', { name: 'Publish scores' });
     await waitFor(() => expect(publish).not.toBeDisabled()); await fireEvent.click(publish);
@@ -54,11 +60,13 @@ describe('Live Scores workspace', () => {
       return originalInterval(handler, delay, ...args) as unknown as ReturnType<typeof setInterval>;
     });
     render(Workspace);
+    await openLiveBoards();
     const emptyState = await screen.findByRole('heading', { name: 'Start your first game' });
+    api.list.mockClear();
     let resolveRefresh!: (value: LiveScoreBoard[]) => void;
     api.list.mockImplementationOnce(() => new Promise(resolve => resolveRefresh = resolve));
     poll(); await tick();
-    expect(api.list).toHaveBeenCalledTimes(2);
+    expect(api.list).toHaveBeenCalledTimes(1);
     expect(screen.queryByText('Loading scores…')).toBeNull();
     expect(emptyState).toBeVisible();
     resolveRefresh([board()]);
@@ -67,6 +75,7 @@ describe('Live Scores workspace', () => {
   });
   it('shows loading again when switching to a different program', async () => {
     render(Workspace);
+    await openLiveBoards();
     await screen.findByRole('heading', { name: 'Start your first game' });
     let resolveNew!: (value: LiveScoreBoard[]) => void;
     api.list.mockImplementationOnce(() => new Promise(resolve => resolveNew = resolve));
@@ -82,6 +91,7 @@ describe('Live Scores workspace', () => {
     const pane = document.createElement('main');
     shell.appendChild(pane); document.body.appendChild(shell);
     const view = render(Workspace, { target: pane });
+    await openLiveBoards();
     await screen.findByRole('heading', { name: 'Start your first game' });
     await fireEvent.click(screen.getAllByRole('button', { name: /New game/ })[0]);
     const dialog = screen.getByRole('dialog');
@@ -99,6 +109,7 @@ describe('Live Scores workspace', () => {
       return game;
     });
     render(Workspace);
+    await openLiveBoards();
     await screen.findByRole('heading', { name: 'Start your first game' });
     await fireEvent.click(screen.getAllByRole('button', { name: /New game/ })[0]);
     const form = within(screen.getByRole('dialog'));
@@ -160,6 +171,7 @@ describe('Live Scores workspace', () => {
     api.list.mockResolvedValue([live]);
     api.save.mockResolvedValue({ ...live, division: 'Elementary' });
     render(Workspace);
+    await openLiveBoards();
     await fireEvent.click(await screen.findByRole('button', { name: 'Select HuddleWay' }));
     expect(screen.queryByRole('button', { name: /Legacy Player/ })).toBeNull();
     await fireEvent.click(screen.getByRole('button', { name: 'Edit Robotics · Middle School' }));
@@ -209,6 +221,7 @@ describe('Live Scores workspace', () => {
     let resolveOld!: (value: LiveScoreBoard[]) => void;
     api.list.mockImplementation((id: string) => id === 'tenant-a' ? new Promise(resolve => resolveOld = resolve) : Promise.resolve([]));
     render(Workspace);
+    await openLiveBoards();
     await waitFor(() => expect(api.list).toHaveBeenCalledWith('tenant-a'));
     tenant.set('tenant-b');
     await waitFor(() => expect(api.list).toHaveBeenCalledWith('tenant-b'));
