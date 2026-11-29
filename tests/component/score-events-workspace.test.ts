@@ -38,9 +38,9 @@ describe('Event results', () => {
       ? Promise.resolve({ eventId: event.id, withdrawn: 1 })
       : routeList(route));
     render(Workspace, { tenantId: 'tenant-a', scope: 'owner:tenant-a' });
-    await fireEvent.click(await screen.findByRole('button', { name: 'State Tech Games', exact: true }));
-    await fireEvent.click(screen.getByRole('button', { name: 'Middle School', exact: true }));
-    await fireEvent.click(screen.getByRole('button', { name: 'Circuit Breakers', exact: true }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'State Tech Games' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Middle School' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Circuit Breakers' }));
     expect(await screen.findByRole('cell', { name: '0' })).toBeVisible();
     await fireEvent.click(screen.getByRole('button', { name: 'Delete team Circuit Breakers' }));
     const dialog = within(screen.getByRole('dialog'));
@@ -61,8 +61,8 @@ describe('Event results', () => {
       ? Promise.resolve({ eventId: event.id, createdId: 'new-membership', withdrawn: 0 })
       : routeList(route));
     render(Workspace, { tenantId: 'tenant-a', scope: 'owner:tenant-a' });
-    await fireEvent.click(await screen.findByRole('button', { name: 'State Tech Games', exact: true }));
-    await fireEvent.click(screen.getByRole('button', { name: 'Middle School', exact: true }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'State Tech Games' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Middle School' }));
     await fireEvent.click(screen.getByRole('button', { name: '+ Add team' }));
     const dialog = within(screen.getByRole('dialog'));
     expect(dialog.getByRole('option', { name: 'Robo Hawks' })).toBeVisible();
@@ -86,7 +86,7 @@ describe('Event results', () => {
       return routeList(route);
     });
     render(Workspace, { tenantId: 'tenant-a', scope: 'owner:tenant-a' });
-    await fireEvent.click(screen.getByRole('button', { name: 'Import CSV', exact: true }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Import CSV' }));
     const dialog = within(screen.getByRole('dialog'));
     expect(dialog.getByRole('link', { name: 'Download CSV template' })).toHaveAttribute('download', 'live-scores-template.csv');
     const file = new File([''], 'results.csv', { type: 'text/csv' });
