@@ -665,16 +665,41 @@ test('owner previews a Live Scores CSV and publishes it from the event hierarchy
   const tenantId = 'e2e-tenant-' + suffix;
   await mockAuthenticatedBackend(page, tenantId);
   let published = false;
-  const event = {
+  const event: {
+    id: string; name: string; revision: number;
+    divisions: { id: string; name: string; teams: { id: string; directoryId: string; name: string; challenges: { id: string; name: string; score: number | null }[] }[] }[];
+  } = {
     id: 'scoring-event-1', name: 'State Tech Games', revision: 1,
     divisions: [{ id: 'middle', name: 'Middle School', teams: [{
       id: 'member', directoryId: 'team', name: 'Circuit Breakers',
       challenges: [{ id: 'challenge', name: 'Obstacle Course', score: 100 }],
     }] }],
   };
+  const directory = [{ id: 'team', name: 'Circuit Breakers' }, { id: 'robo', name: 'Robo Hawks' }];
+  await page.route('**/admin/score-events/mutations', async (route) => {
+    const body = route.request().postDataJSON();
+    expect(body.eventId).toBe(event.id);
+    expect(body.revision).toBe(event.revision);
+    const createdId = 'new-' + (++event.revision);
+    if (body.action === 'division.add') {
+      event.divisions.push({ id: createdId, name: body.name, teams: [] });
+    } else {
+      const division = event.divisions.find((item) => item.id === body.divisionId)!;
+      if (body.action === 'team.add') {
+        const team = directory.find((item) => item.id === body.directoryId)!;
+        division.teams.push({ id: createdId, directoryId: team.id, name: team.name, challenges: [] });
+      } else if (body.action === 'challenge.add') {
+        const team = division.teams.find((item) => item.id === body.teamId)!;
+        team.challenges.push({ id: createdId, name: body.name, score: null });
+      } else {
+        throw new Error('Unexpected scoring change ' + body.action);
+      }
+    }
+    await route.fulfill({ json: { eventId: event.id, createdId, withdrawn: 0 } });
+  });
   const progress = { totalEvents: 1, completedEvents: 0, totalTeams: 1, completedTeams: 0, done: false };
   await page.route('**/admin/score-events?**', (route) => route.fulfill({
-    json: { events: published ? [event] : [], teams: published ? [{ id: 'team', name: 'Circuit Breakers' }] : [] },
+    json: { events: published ? [event] : [], teams: published ? directory : [] },
   }));
   await page.route('**/admin/score-events/imports/preview', async (route) => {
     const { rows, tenantId: actualTenantId } = route.request().postDataJSON();
@@ -692,7 +717,7 @@ test('owner previews a Live Scores CSV and publishes it from the event hierarchy
   });
   await signIn(page, email);
   await openCrmTab(page, 'Live Scores', Boolean(testInfo.project.use.isMobile));
-  await expect(page.getByRole('button', { name: 'Manage events', exact: true })).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByRole('button', { name: 'Manage events', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Import CSV', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
@@ -714,9 +739,47 @@ test('owner previews a Live Scores CSV and publishes it from the event hierarchy
   await dialog.getByRole('button', { name: 'Publish final scores' }).click();
   await expect(dialog.getByText('Final scores published.')).toBeVisible();
   await dialog.getByRole('button', { name: 'Done' }).click();
-  await expect(page.getByRole('button', { name: 'State Tech Games', exact: true })).toBeVisible();
-  await expect(page.getByRole('row', { name: /Obstacle Course 100/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Obstacle Course 100/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Edit scoring event State Tech Games' }).click();
+  const editor = page.getByRole('dialog', { name: 'Edit State Tech Games' });
+  await expect(editor.getByRole('row', { name: /Obstacle Course 100/ })).toBeVisible();
+
+  await editor.getByRole('button', { name: '+ Add division', exact: true }).click();
+  const addDivision = page.getByRole('dialog', { name: 'Add division', exact: true });
+  await addDivision.getByLabel('Division name').fill('High School');
+  await addDivision.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(addDivision).toBeHidden();
+  await expect(editor.getByRole('button', { name: 'High School', exact: true })).toBeVisible();
+  await editor.getByRole('button', { name: 'Middle School', exact: true }).click();
+
+  await editor.getByRole('button', { name: '+ Add team', exact: true }).click();
+  const addTeam = page.getByRole('dialog', { name: 'Add team to Middle School' });
+  await addTeam.getByLabel('Program team').selectOption('robo');
+  await addTeam.getByRole('button', { name: 'Add team', exact: true }).click();
+  await expect(addTeam).toBeHidden();
+  await expect(editor.getByRole('button', { name: 'Circuit Breakers', exact: true })).toBeVisible();
+  await expect(editor.getByRole('button', { name: 'Robo Hawks', exact: true })).toBeVisible();
+
+  for (const name of ['Design Review', 'Robot Relay']) {
+    await editor.getByRole('button', { name: '+ Add challenge', exact: true }).click();
+    const addChallenge = page.getByRole('dialog', { name: 'Add challenge', exact: true });
+    await addChallenge.getByLabel('Challenge name').fill(name);
+    await addChallenge.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(addChallenge).toBeHidden();
+    await expect(editor.getByRole('rowheader', { name })).toBeVisible();
+  }
+  await expect(editor.getByRole('rowheader', { name: 'Design Review' })).toBeVisible();
+  await editor.getByRole('button', { name: 'Close dialog' }).click();
   await expect(page.getByRole('heading', { name: 'Start your first game' })).toBeVisible();
+
+  await page.getByRole('button', { name: '+ New game', exact: true }).first().click();
+  const boardSetup = page.getByRole('dialog', { name: 'New game' });
+  await boardSetup.getByLabel('Game', { exact: true }).fill('In-progress board name');
+  await boardSetup.getByRole('button', { name: 'Edit event structure' }).click();
+  const structure = page.getByRole('dialog', { name: 'Edit event structure' });
+  await expect(structure.getByRole('button', { name: 'High School', exact: true })).toBeVisible();
+  await structure.getByRole('button', { name: 'Close dialog' }).click();
+  await expect(boardSetup.getByLabel('Game', { exact: true })).toHaveValue('In-progress board name');
 });
 
 test('event tap-to-edit stays compact and saves automatic season enrollment', async ({ page }, testInfo) => {

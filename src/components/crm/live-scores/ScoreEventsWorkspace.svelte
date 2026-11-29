@@ -13,12 +13,15 @@
   export let tenantId: string;
   export let scope: string;
   export let showManager = true;
+  export let initialEventId = '';
+  export let initialDivisionName = '';
   export let showImport = false;
   export let onCloseImport: (published: boolean) => void = () => {};
 
   let events: ScoringEvent[] = [];
   let directory: DirectoryTeam[] = [];
-  let selectedEventId = '';
+  let selectedEventId = initialEventId;
+  let preferredDivision = initialDivisionName.trim().toLowerCase();
   let selectedDivisionId = '';
   let selectedTeamId = '';
   let loading = true;
@@ -54,7 +57,10 @@
       events = result.events.sort((a, b) => a.name.localeCompare(b.name));
       directory = result.teams.sort((a, b) => a.name.localeCompare(b.name));
       const event = events.find((row) => row.id === selectedEventId) ?? events[0];
-      const division = event?.divisions.find((row) => row.id === selectedDivisionId) ?? event?.divisions[0];
+      const division = event?.divisions.find((row) => row.id === selectedDivisionId)
+        ?? (preferredDivision ? event?.divisions.find((row) => row.name.trim().toLowerCase() === preferredDivision) : undefined)
+        ?? event?.divisions[0];
+      preferredDivision = '';
       const team = division?.teams.find((row) => row.id === selectedTeamId) ?? division?.teams[0];
       selectedEventId = event?.id ?? '';
       selectedDivisionId = division?.id ?? '';

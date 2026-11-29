@@ -18,11 +18,11 @@
   bind:this={dialog}
   class="score-event-dialog"
   class:wide
-  aria-labelledby="score-event-dialog-title"
+  aria-label={title}
   on:cancel|preventDefault={() => { if (!busy) onClose(); }}
 >
   <header>
-    <h3 id="score-event-dialog-title">{title}</h3>
+    <h3>{title}</h3>
     <button type="button" class="score-icon" disabled={busy} aria-label="Close dialog" on:click={onClose}>×</button>
   </header>
   <slot />

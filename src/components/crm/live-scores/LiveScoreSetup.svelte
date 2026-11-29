@@ -9,6 +9,7 @@
   export let busy = false;
   export let error = '';
   export let onClose: () => void;
+  export let onEditEventStructure: ((eventName: string, division: string) => void) | undefined = undefined;
   export let onSave: (values: Record<string, unknown>) => void;
   function workspaceOverlay(node: HTMLElement) {
     // Escape the main pane's stacking context while retaining tenant tokens.
@@ -52,6 +53,7 @@
         <label>Event<select bind:value={eventId}><option value="">Standalone</option>{#each events as item (item.id)}<option value={item.id}>{item.title}</option>{/each}{#if eventId && !events.some(e => e.id === eventId)}<option value={eventId}>{event?.title || 'Linked event'}</option>{/if}</select></label>
         <label>Division<input maxlength="80" bind:value={division} placeholder="e.g. Elementary" /></label>
       </div>
+      {#if onEditEventStructure}<button type="button" class="score-text-button" disabled={busy} on:click={() => onEditEventStructure?.(events.find((item) => item.id === eventId)?.title || event?.title || '', division)}>Edit event structure</button>{/if}
       <div class="score-name-grid">{#each names as name, i}<label>Team {i + 1}<input aria-label={`Team ${i + 1}`} required maxlength={nameLimit} bind:value={names[i]} placeholder={`Team ${i + 1}`} /></label>{#if canCorrectScores}<label>Score<input aria-label={`${isFinal ? 'Final' : 'Live'} score for team ${i + 1}`} type="number" inputmode="numeric" min="0" max="999999" step="1" required bind:value={scores[i]} /></label>{/if}{/each}</div>
       {#if !teamChallenges}<div class="score-roster-setup">{#each names as name, i}<section><h3>{name || `Team ${i + 1}`}</h3>{#each players[i] || [] as player, j (player.id)}<label>Public player name<input required maxlength="40" bind:value={players[i][j].name} /></label>{/each}<button type="button" class="score-text-button" disabled={busy || (players[i]?.length || 0) >= 50} on:click={() => addPlayer(i)}>+ Player</button></section>{/each}</div>{/if}
       {#if !locked}<fieldset><legend>Display</legend><div class="score-display-options"><button type="button" aria-pressed={display === 'duel'} disabled={names.length !== 2} on:click={() => display = 'duel'}><span aria-hidden="true">▯ ▯</span>1v1</button><button type="button" aria-pressed={display === 'bars'} on:click={() => display = 'bars'}><span aria-hidden="true">▂ ▆ ▃</span>Bars</button></div></fieldset>{/if}
