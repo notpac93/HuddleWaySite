@@ -4,7 +4,7 @@
   import { eventsStore } from '../../lib/services/DataStore';
   import { registerLiveRefresh } from '../../lib/crm/liveRefresh';
   import { liveScoresApi, type LiveScoreBoard, type ScoreEvent } from '../../lib/api/LiveScoresApi';
-  import { scoreEventsApi, type ScoringEvent } from '../../lib/api/ScoreEventsApi';
+  import { findScoringEvent, scoreEventsApi, type ScoringEvent } from '../../lib/api/ScoreEventsApi';
   import ScoreEventDialog from './live-scores/ScoreEventDialog.svelte';
   import LiveScorePlacement from './live-scores/LiveScorePlacement.svelte';
   import LiveScoreSetup from './live-scores/LiveScoreSetup.svelte';
@@ -30,8 +30,8 @@
   let sequence = 0;
   let loadingSequence = 0;
   let consumedLaunch = 0;
-  let eventEditor: { id?: string; division?: string; title: string } | null = null;
-  let scoringEvents: Pick<ScoringEvent, 'id' | 'name'>[] = [];
+  let eventEditor: { id?: string; division?: string; addDivision?: boolean; title: string } | null = null;
+  let scoringEvents: ScoringEvent[] = [];
   let scoringEventsError = '';
   let scoringEventsRequest = 0;
   let importScores = false;
@@ -73,7 +73,7 @@
     try {
       const result = await scoreEventsApi.list(tenant);
       if (mounted && request === scoringEventsRequest) {
-        scoringEvents = result.events.map(({ id, name }) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
+        scoringEvents = result.events.sort((a, b) => a.name.localeCompare(b.name));
       }
     } catch (cause) {
       if (mounted && request === scoringEventsRequest) {
@@ -81,9 +81,11 @@
       }
     }
   }
-  function editEventStructure(eventName: string, division: string) {
-    const found = eventName && scoringEvents.find((event) => event.name.trim().toLowerCase() === eventName.trim().toLowerCase());
-    eventEditor = found ? { id: found.id, title: 'Edit ' + found.name, division } : { title: 'Edit event structure' };
+  function editEventStructure(eventName: string, division: string, addDivision = false) {
+    const found = findScoringEvent(scoringEvents, eventName);
+    eventEditor = found
+      ? { id: found.id, title: 'Edit ' + found.name, division, addDivision }
+      : { title: 'Edit event structure' };
   }
   function closeEventEditor() {
     eventEditor = null;
@@ -175,7 +177,7 @@
             <svelte:component this={module.default} tenantId={$tenantIdStore} {scope} showManager={false} showImport onCloseImport={(published: boolean) => { importScores = false; if (published) void loadScoringEvents(scope, canManageEvents); }} />
           {:else if eventEditor}
             <ScoreEventDialog title={eventEditor.title} wide onClose={closeEventEditor}>
-              <svelte:component this={module.default} tenantId={$tenantIdStore} {scope} initialEventId={eventEditor.id ?? ''} initialDivisionName={eventEditor.division ?? ''} />
+              <svelte:component this={module.default} tenantId={$tenantIdStore} {scope} initialEventId={eventEditor.id ?? ''} initialDivisionName={eventEditor.division ?? ''} initialAddDivision={eventEditor.addDivision ?? false} />
             </ScoreEventDialog>
           {/if}
         {/if}
@@ -207,7 +209,7 @@
     {:else if !blocked}<div class="score-empty"><span class="score-empty-icon" aria-hidden="true">0 : 0</span><h3>Start your first {teamChallenges ? 'challenge' : 'game'}</h3><button type="button" class="crm-ui-button-primary" on:click={newGame}>+ New {teamChallenges ? 'challenge' : 'game'}</button></div>{/if}
   {/if}
 </section>
-{#if setup && authorized}<LiveScoreSetup board={editing} event={linkedEvent} events={eventOptions} {teamChallenges} {busy} {error} onEditEventStructure={canManageEvents ? editEventStructure : undefined} onClose={() => { if (!busy) { setup = false; error = ''; } }} onSave={values => void mutate(values, editing || undefined)} />{/if}
+{#if setup && authorized}<LiveScoreSetup board={editing} event={linkedEvent} events={eventOptions} {scoringEvents} {teamChallenges} {busy} {error} onEditEventStructure={canManageEvents ? editEventStructure : undefined} onClose={() => { if (!busy) { setup = false; error = ''; } }} onSave={values => void mutate(values, editing || undefined)} />{/if}
 
 {#if placement && authorized}<LiveScorePlacement tenantId={$tenantIdStore} board={placement.board} start={placement.start} onClose={() => placement = null} onDone={() => {
   const request = placement; placement = null;

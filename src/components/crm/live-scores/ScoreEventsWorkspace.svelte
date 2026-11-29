@@ -15,6 +15,7 @@
   export let showManager = true;
   export let initialEventId = '';
   export let initialDivisionName = '';
+  export let initialAddDivision = false;
   export let showImport = false;
   export let onCloseImport: (published: boolean) => void = () => {};
 
@@ -22,6 +23,7 @@
   let directory: DirectoryTeam[] = [];
   let selectedEventId = initialEventId;
   let preferredDivision = initialDivisionName.trim().toLowerCase();
+  let openAddDivision = initialAddDivision;
   let selectedDivisionId = '';
   let selectedTeamId = '';
   let loading = true;
@@ -65,6 +67,8 @@
       selectedEventId = event?.id ?? '';
       selectedDivisionId = division?.id ?? '';
       selectedTeamId = team?.id ?? '';
+      if (openAddDivision && event?.id === initialEventId) addDivision(event);
+      openAddDivision = false;
     } catch (cause) {
       if (alive && loadVersion === version) error = cause instanceof Error ? cause.message : 'Event results could not be loaded.';
     } finally {
@@ -123,6 +127,10 @@
   const divisionPath = (event: ScoringEvent, division: ScoringDivision) => ({ ...eventPath(event), divisionId: division.id });
   const teamPath = (event: ScoringEvent, division: ScoringDivision, team: ScoringTeam) =>
     ({ ...divisionPath(event, division), teamId: team.id });
+
+  function addDivision(event: ScoringEvent) {
+    editName('Add division', 'Division name', (name) => ({ ...eventPath(event), action: 'division.add', name }));
+  }
 
   function eventActions(event: ScoringEvent) {
     const path = eventPath(event);
@@ -254,7 +262,7 @@
                       {/if}
                     </li>
                   {/each}
-                  <li><button type="button" class="score-text-button" on:click={() => editName('Add division', 'Division name', (name) => ({ ...eventPath(event), action: 'division.add', name }))}>+ Add division</button></li>
+                  <li><button type="button" class="score-text-button" on:click={() => addDivision(event)}>+ Add division</button></li>
                 </ul>
               {/if}
             </li>

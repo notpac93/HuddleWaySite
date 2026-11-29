@@ -22,12 +22,13 @@ const crmTabs = [
   'Settings',
 ];
 
-test.beforeEach(async ({ context }) => {
+test.beforeEach(async ({ context, baseURL }) => {
   if (process.env.PLAYWRIGHT_ISOLATED_ADMIN !== '1') return;
+  const localPorts = [new URL(baseURL ?? 'http://127.0.0.1:4347').port, new URL(authBaseUrl).port, new URL(firestoreBaseUrl).port, '28182'];
   await context.route('**/*', async (route) => {
     const url = new URL(route.request().url());
     if (!['http:', 'https:'].includes(url.protocol)) return route.continue();
-    if (url.hostname !== '127.0.0.1' || !['4347', '29099', '28181', '28182'].includes(url.port)) {
+    if (url.hostname !== '127.0.0.1' || !localPorts.includes(url.port)) {
       throw new Error(`Isolated admin browser attempted an external request: ${url.origin}${url.pathname}`);
     }
     // Specific backend fixtures registered on the page take precedence.
@@ -669,7 +670,7 @@ test('owner previews a Live Scores CSV and publishes it from the event hierarchy
     id: string; name: string; revision: number;
     divisions: { id: string; name: string; teams: { id: string; directoryId: string; name: string; challenges: { id: string; name: string; score: number | null }[] }[] }[];
   } = {
-    id: 'scoring-event-1', name: 'State Tech Games', revision: 1,
+    id: 'scoring-event-1', name: 'Fixture Practice', revision: 1,
     divisions: [{ id: 'middle', name: 'Middle School', teams: [{
       id: 'member', directoryId: 'team', name: 'Circuit Breakers',
       challenges: [{ id: 'challenge', name: 'Obstacle Course', score: 100 }],
@@ -705,7 +706,7 @@ test('owner previews a Live Scores CSV and publishes it from the event hierarchy
     const { rows, tenantId: actualTenantId } = route.request().postDataJSON();
     expect(actualTenantId).toBe(tenantId);
     expect(rows).toEqual([{
-      line: 2, event: 'State Tech Games', division: 'Middle School', team: 'Circuit Breakers', challenge: 'Obstacle Course', score: '100',
+      line: 2, event: 'Fixture Practice', division: 'Middle School', team: 'Circuit Breakers', challenge: 'Obstacle Course', score: '100',
     }]);
     await route.fulfill({ json: {
       id: 'import-1', rows: [{ ...rows[0], score: 100, effects: ['Create directory team', 'Add score 100'] }], errors: [], progress,
@@ -732,7 +733,7 @@ test('owner previews a Live Scores CSV and publishes it from the event hierarchy
   await expect(dialog.getByRole('link', { name: 'Download CSV template' })).toHaveAttribute('href', '/live-scores-template.csv');
   await dialog.getByLabel('CSV file').setInputFiles({
     name: 'scores.csv', mimeType: 'text/csv',
-    buffer: Buffer.from('Event Name,Division Name,Team Name,Challenge Name,Score\nState Tech Games,Middle School,Circuit Breakers,Obstacle Course,100'),
+    buffer: Buffer.from('Event Name,Division Name,Team Name,Challenge Name,Score\nFixture Practice,Middle School,Circuit Breakers,Obstacle Course,100'),
   });
   await expect(dialog.getByText('Create directory team')).toBeVisible();
   expect(published).toBe(false);
@@ -740,8 +741,8 @@ test('owner previews a Live Scores CSV and publishes it from the event hierarchy
   await expect(dialog.getByText('Final scores published.')).toBeVisible();
   await dialog.getByRole('button', { name: 'Done' }).click();
   await expect(page.getByRole('row', { name: /Obstacle Course 100/ })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Edit scoring event State Tech Games' }).click();
-  const editor = page.getByRole('dialog', { name: 'Edit State Tech Games' });
+  await page.getByRole('button', { name: 'Edit scoring event Fixture Practice' }).click();
+  const editor = page.getByRole('dialog', { name: 'Edit Fixture Practice' });
   await expect(editor.getByRole('row', { name: /Obstacle Course 100/ })).toBeVisible();
 
   await editor.getByRole('button', { name: '+ Add division', exact: true }).click();
@@ -779,6 +780,24 @@ test('owner previews a Live Scores CSV and publishes it from the event hierarchy
   const structure = page.getByRole('dialog', { name: 'Edit event structure' });
   await expect(structure.getByRole('button', { name: 'High School', exact: true })).toBeVisible();
   await structure.getByRole('button', { name: 'Close dialog' }).click();
+  await expect(boardSetup.getByLabel('Game', { exact: true })).toHaveValue('In-progress board name');
+
+  await boardSetup.getByRole('combobox', { name: 'Event', exact: true }).selectOption('event-e2e');
+  const boardDivision = boardSetup.getByLabel('Division', { exact: true });
+  await boardDivision.fill('Middle School');
+  await boardSetup.getByRole('button', { name: '+ Add division', exact: true }).click();
+  for (const name of ['Elementary', 'Open']) {
+    await expect(addDivision).toBeVisible();
+    await addDivision.getByLabel('Division name').fill(name);
+    await addDivision.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(addDivision).toBeHidden();
+    await expect(editor.getByRole('button', { name, exact: true })).toBeVisible();
+    if (name === 'Elementary') await editor.getByRole('button', { name: '+ Add division', exact: true }).click();
+  }
+  await editor.getByRole('button', { name: 'Close dialog' }).click();
+  await expect(boardDivision).toHaveValue('Middle School');
+  await expect(boardSetup.locator('datalist option')).toHaveCount(4);
+  await expect(boardSetup.locator('datalist option[value="Open"]')).toHaveCount(1);
   await expect(boardSetup.getByLabel('Game', { exact: true })).toHaveValue('In-progress board name');
 });
 

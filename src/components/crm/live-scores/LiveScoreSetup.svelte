@@ -2,14 +2,16 @@
   import { scoreModalViewport } from '../../../lib/ui/scoreModalViewport';
   import { modalFocus } from '../../../lib/ui/modalFocus';
   import type { LiveScoreBoard, ScoreEvent } from '../../../lib/api/LiveScoresApi';
+  import { findScoringEvent, type ScoringEvent } from '../../../lib/api/ScoreEventsApi';
   export let board: LiveScoreBoard | null = null;
   export let event: ScoreEvent | null = null;
   export let events: ScoreEvent[] = [];
+  export let scoringEvents: ScoringEvent[] = [];
   export let teamChallenges = false;
   export let busy = false;
   export let error = '';
   export let onClose: () => void;
-  export let onEditEventStructure: ((eventName: string, division: string) => void) | undefined = undefined;
+  export let onEditEventStructure: ((eventName: string, division: string, addDivision?: boolean) => void) | undefined = undefined;
   export let onSave: (values: Record<string, unknown>) => void;
   function workspaceOverlay(node: HTMLElement) {
     // Escape the main pane's stacking context while retaining tenant tokens.
@@ -25,6 +27,8 @@
   function addPlayer(i: number) { players[i] = [...players[i], { id: crypto.randomUUID(), name: '', points: 0 }]; players = players; }
   let display = board?.display || 'duel';
   let eventId = board?.eventId || event?.id || '';
+  $: eventName = eventId ? events.find((item) => item.id === eventId)?.title || event?.title || '' : '';
+  $: divisions = findScoringEvent(scoringEvents, eventName)?.divisions ?? [];
   $: locked = Boolean(board?.started || board?.status === 'live' || board?.status === 'final');
   $: isFinal = board?.status === 'final';
   $: canCorrectScores = board?.status === 'live' || isFinal;
@@ -51,9 +55,13 @@
       <div class="score-setup-grid">
         {#if !locked}<label>Participants<select aria-label="Participants" value={names.length} on:change={e => count(Number(e.currentTarget.value))}>{#each Array.from({ length: 7 }, (_, i) => i + 2) as n}<option value={n}>{n}</option>{/each}</select></label>{/if}
         <label>Event<select bind:value={eventId}><option value="">Standalone</option>{#each events as item (item.id)}<option value={item.id}>{item.title}</option>{/each}{#if eventId && !events.some(e => e.id === eventId)}<option value={eventId}>{event?.title || 'Linked event'}</option>{/if}</select></label>
-        <label>Division<input maxlength="80" bind:value={division} placeholder="e.g. Elementary" /></label>
+        <div>
+          <label>Division<input maxlength="80" bind:value={division} list={divisions.length ? 'score-setup-divisions' : undefined} placeholder="e.g. Elementary" /></label>
+          {#if divisions.length}<datalist id="score-setup-divisions">{#each divisions as item (item.id)}<option value={item.name}></option>{/each}</datalist>{/if}
+          {#if onEditEventStructure}<button type="button" class="score-text-button" disabled={busy} on:click={() => onEditEventStructure?.(eventName, division, true)}>+ Add division</button>{/if}
+        </div>
       </div>
-      {#if onEditEventStructure}<button type="button" class="score-text-button" disabled={busy} on:click={() => onEditEventStructure?.(events.find((item) => item.id === eventId)?.title || event?.title || '', division)}>Edit event structure</button>{/if}
+      {#if onEditEventStructure}<button type="button" class="score-text-button" disabled={busy} on:click={() => onEditEventStructure?.(eventName, division)}>Edit event structure</button>{/if}
       <div class="score-name-grid">{#each names as name, i}<label>Team {i + 1}<input aria-label={`Team ${i + 1}`} required maxlength={nameLimit} bind:value={names[i]} placeholder={`Team ${i + 1}`} /></label>{#if canCorrectScores}<label>Score<input aria-label={`${isFinal ? 'Final' : 'Live'} score for team ${i + 1}`} type="number" inputmode="numeric" min="0" max="999999" step="1" required bind:value={scores[i]} /></label>{/if}{/each}</div>
       {#if !teamChallenges}<div class="score-roster-setup">{#each names as name, i}<section><h3>{name || `Team ${i + 1}`}</h3>{#each players[i] || [] as player, j (player.id)}<label>Public player name<input required maxlength="40" bind:value={players[i][j].name} /></label>{/each}<button type="button" class="score-text-button" disabled={busy || (players[i]?.length || 0) >= 50} on:click={() => addPlayer(i)}>+ Player</button></section>{/each}</div>{/if}
       {#if !locked}<fieldset><legend>Display</legend><div class="score-display-options"><button type="button" aria-pressed={display === 'duel'} disabled={names.length !== 2} on:click={() => display = 'duel'}><span aria-hidden="true">▯ ▯</span>1v1</button><button type="button" aria-pressed={display === 'bars'} on:click={() => display = 'bars'}><span aria-hidden="true">▂ ▆ ▃</span>Bars</button></div></fieldset>{/if}
