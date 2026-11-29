@@ -24,14 +24,14 @@ describe('CRM interaction hardening source evidence', () => {
     expect(media).toContain('role="alert"');
   });
 
-  it('names app-tab toggles and exposes their current pressed state', () => {
+  it('names tab actions and exposes the tab options menu state', () => {
     const studio = source('MyAppStudio.svelte');
     const navigation = source('app-studio/NavigationPanel.svelte');
 
-    expect(navigation).toContain(
-      "`${tab.enabled ? 'Hide' : 'Show'} ${permanentTabName(tab)} tab`",
-    );
-    expect(navigation).toContain('aria-pressed={tab.enabled}');
+    expect(navigation).toContain("aria-label={'Options for ' + tab.label}");
+    expect(navigation).toContain('aria-expanded={menu === tab.key}');
+    expect(navigation).toContain("aria-label={'Hide ' + tab.label + ' tab'}");
+    expect(navigation).toContain("'Add ' + tab.label + ' tab'");
     expect(navigation).not.toContain('Route: {tab.route}');
     expect(studio).toContain('<AppPreviewFrame immersive');
     expect(studio).not.toContain('background-size: 20px 20px');
@@ -81,13 +81,13 @@ describe('CRM interaction hardening source evidence', () => {
       );
       return !hasBackdrop
         || !componentSource.match(
-          /class="(?:crm-ui-modal-panel-lg|crm-ui-event-(?:create|duplicate|edit)-panel|crm-ui-shell-(?:mobile-drawer|logout-panel)|relative z-10 [^"]*bg-white)/,
+          /class="(?:crm-ui-modal-panel-lg|crm-ui-event-(?:create|duplicate|edit)-panel|crm-ui-shell-(?:mobile-drawer|logout-panel)|relative z-10 [^"]*(?:bg-white|crm-modal-surface))/,
         );
     });
 
     expect(failures).toEqual([]);
     expect(crmStyles).toMatch(
-      /\.crm-ui-backdrop\s*\{\s*@apply fixed inset-0 z-0 [^}]*bg-gray-500\/75/,
+      /\.crm-ui-backdrop\s*\{\s*@apply fixed inset-0 z-0 [^}]*background-color: var\(--crm-modal-scrim/,
     );
     expect(crmStyles).toMatch(
       /\.crm-ui-modal-root\s*\{\s*@apply fixed inset-0 z-\[100\] overflow-y-auto/,

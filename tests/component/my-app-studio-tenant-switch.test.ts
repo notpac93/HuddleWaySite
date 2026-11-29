@@ -13,6 +13,8 @@ import type { Writable } from 'svelte/store';
 import { get } from 'svelte/store';
 import { portalDraftStore } from '../../src/lib/ui/portalDraftGuard';
 import { refreshActiveData } from '../../src/lib/crm/liveRefresh';
+import { resolveAppPreviewEnvironment } from '../../src/lib/crm/appPreviewProtocol';
+import { publicEnvironment, resolveCrmAppPreviewUrl } from '../../src/lib/config/publicEnvironment';
 import { nativeBridgeAvailable, setNativeWorkspaceNonce } from '../../src/lib/crm/nativeWorkspaceContext';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -102,9 +104,10 @@ const TestedMyAppStudio = MyAppStudio as unknown as Component;
 const tenants = tenantIdStore as Writable<string | null>;
 const configNames = new Map<string, string>();
 const configLogos = new Map<string, string>();
-const previewOrigin = process.env.PUBLIC_FIREBASE_PROJECT_ID === 'sports-team-apps'
-  ? 'https://huddleway-app-preview-prod.web.app'
-  : 'https://huddleway-app-preview-canary.web.app';
+const previewOrigin = resolveCrmAppPreviewUrl(publicEnvironment);
+const navigationPublishMessage = previewOrigin && resolveAppPreviewEnvironment(publicEnvironment) !== 'dev'
+  ? 'Published. The family app tab order was verified.'
+  : 'App configuration published and reloaded from the server.';
 
 function configurationSnapshot(tenantId: string) {
   return {
@@ -233,11 +236,11 @@ function previewResponse(
     type,
     protocolVersion: 1,
     tenantId: url.searchParams.get('forcedTenant'),
-    environment: process.env.PUBLIC_APP_PREVIEW_ENVIRONMENT || 'dev',
+    environment: resolveAppPreviewEnvironment(publicEnvironment),
     sessionId: url.searchParams.get('previewSession'),
     nonce: url.searchParams.get('previewNonce'),
-    sourceCommit: process.env.PUBLIC_APP_PREVIEW_COMMIT || 'local-unattested',
-    releaseId: process.env.PUBLIC_APP_PREVIEW_RELEASE_ID || 'local-unattested',
+    sourceCommit: publicEnvironment.PUBLIC_APP_PREVIEW_COMMIT || 'fixture-consumer-commit',
+    releaseId: publicEnvironment.PUBLIC_APP_PREVIEW_RELEASE_ID || 'fixture-consumer-release',
     capabilities: ['page-layout-v1', 'canvas-edit-v1'],
     ...(revision ? { revision } : {}),
   };
@@ -248,22 +251,51 @@ function dispatchPreviewResponse(
   payload: Record<string, unknown>,
 ) {
   window.dispatchEvent(new MessageEvent('message', {
-    origin: previewOrigin,
+    origin: new URL(preview.src).origin,
     source: preview.contentWindow,
     data: JSON.stringify(payload),
   }));
 }
 
-async function reviewAndPublish(buttonName: 'Publish App' | 'Retry Publish' = 'Publish App') {
-  await fireEvent.click(screen.getByRole('button', { name: buttonName }));
-  const review = await screen.findByRole('dialog', { name: 'Review family app publication' });
-  expect(within(review).getByRole('list').children.length).toBeGreaterThan(0);
+async function reviewAndPublish() {
+  await fireEvent.click(screen.getByRole('button', { name: 'Review changes' }));
+  const review = await screen.findByRole('dialog', { name: 'Publish app changes?' });
+  expect(within(review).getByRole('list', { name: 'Changes families will see' }).children.length).toBeGreaterThan(0);
   expect(within(review).queryByText(/No publishable changes were detected/)).toBeNull();
-  await fireEvent.click(screen.getByRole('checkbox', {
-    name: /I confirm these changes should be published/,
-  }));
-  await fireEvent.click(screen.getByRole('button', { name: 'Confirm and publish' }));
+  await publishReviewedChanges(review);
   return review;
+}
+
+async function publishReviewedChanges(review: HTMLElement) {
+  const publish = within(review).getByRole('button', { name: 'Publish changes' });
+  if (within(review).queryByText('Wait for the app preview to catch up before publishing.')) {
+    expect(publish).toBeDisabled();
+    const preview = screen.getByTitle(/ mobile app preview$/) as HTMLIFrameElement;
+    const postMessage = vi.spyOn(preview.contentWindow!, 'postMessage');
+    dispatchPreviewResponse(preview, previewResponse(preview, 'huddleway.crm.preview.ready'));
+    await waitFor(() => expect(postMessage).toHaveBeenCalled());
+    const { revision } = JSON.parse(String(postMessage.mock.calls.at(-1)?.[0]));
+    dispatchPreviewResponse(preview, previewResponse(preview, 'huddleway.crm.preview.applied', revision));
+    postMessage.mockRestore();
+    await waitFor(() => expect(publish).toBeEnabled());
+    vi.stubGlobal('fetch', vi.fn(async (url: URL) => {
+      const [tenantId, { navigationTabs }] = appMocks.publishAppConfiguration.mock.lastCall!;
+      expect(url.pathname).toBe('/public/page-bundle');
+      expect(url.searchParams.get('tenantId')).toBe(tenantId);
+      expect(url.searchParams.get('route')).toBe('/');
+      return Response.json({ bundle: { tenantId, aboveTheFold: { navigation: { tabs: navigationTabs } } } });
+    }));
+  }
+  await fireEvent.click(publish);
+}
+
+async function chooseTabAction(tab: string, action: string) {
+  await fireEvent.click(screen.getByRole('button', { name: 'Options for ' + tab }));
+  await fireEvent.click(screen.getByRole('button', { name: action }));
+}
+
+async function hideTab(tab: string) {
+  await chooseTabAction(tab, 'Hide ' + tab + ' tab');
 }
 
 async function openAppearanceSettings() {
@@ -403,14 +435,14 @@ describe('MyAppStudio tenant preview isolation', () => {
     await screen.findByTitle('Alpha League mobile app preview');
     await waitFor(() => expect(get(portalDraftStore)).toBeNull());
     await openAppearanceSettings();
-    expect(screen.getByRole('button', { name: 'Publish App' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Review changes' })).toBeDisabled();
     await fireEvent.click(screen.getByRole('button', { name: 'Pages' }));
     expect(screen.getByText('3 of 5 active')).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Show Teams tab' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Add Teams tab' })).toBeVisible();
     expect(get(portalDraftStore)).toBeNull();
-    await fireEvent.click(screen.getByRole('button', { name: 'Show Teams tab' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Add Teams tab' }));
     expect(get(portalDraftStore)?.id).toBe('my-app-configuration');
-    await fireEvent.click(screen.getByRole('button', { name: 'Hide Teams tab' }));
+    await hideTab('Teams');
     expect(get(portalDraftStore)).toBeNull();
     await fireEvent.click(screen.getByRole('button', { name: 'Branding' }));
     await fireEvent.input(screen.getByLabelText('App Name'), { target: { value: 'Edited app' } });
@@ -468,7 +500,7 @@ describe('MyAppStudio tenant preview isolation', () => {
     expect(appMocks.publishAppConfiguration).not.toHaveBeenCalled();
   });
 
-  it('loads navigation counts only in visible Pages tools and stops refreshing them on exit', async () => {
+  it('loads navigation counts only when tab options are open and stops refreshing them on exit', async () => {
     appMocks.crmOperationalPage.mockReset();
     appMocks.crmOperationalPage.mockResolvedValue({ records: [], hasMore: false });
     render(TestedMyAppStudio);
@@ -477,7 +509,9 @@ describe('MyAppStudio tenant preview isolation', () => {
     await openAppearanceSettings();
     expect(appMocks.crmOperationalPage).not.toHaveBeenCalled();
     await fireEvent.click(screen.getByRole('button', { name: 'Pages' }));
-    await waitFor(() => expect(appMocks.crmOperationalPage).toHaveBeenCalledTimes(2));
+    expect(appMocks.crmOperationalPage).not.toHaveBeenCalled();
+    await fireEvent.click(screen.getByRole('button', { name: 'Options for Schedule' }));
+    await waitFor(() => expect(appMocks.crmOperationalPage).toHaveBeenCalled());
     await fireEvent.click(screen.getByRole('button', { name: 'Back to app' }));
     appMocks.crmOperationalPage.mockClear();
     await refreshActiveData('pull');
@@ -524,9 +558,9 @@ describe('MyAppStudio tenant preview isolation', () => {
     await openAppearanceSettings();
     await fireEvent.change(await screen.findByLabelText('App appearance'), { target: { value: 'light' } });
     await reviewAndPublish();
-    await screen.findByText(/Consumer publication is pending/);
-    expect(screen.getByRole('button', { name: 'Retry Publish' })).toBeEnabled();
-    await reviewAndPublish('Retry Publish');
+    await screen.findByText(/family app update is still pending/i);
+    expect(screen.getByRole('button', { name: 'Review changes' })).toBeEnabled();
+    await reviewAndPublish();
     await waitFor(() => expect(appMocks.publishAppConfiguration).toHaveBeenCalledTimes(2));
   });
 
@@ -633,7 +667,7 @@ describe('MyAppStudio tenant preview isolation', () => {
         },
       },
     });
-    expect(screen.getByRole('button', { name: 'Publish App' }).getAttribute('style') || '')
+    expect(screen.getByRole('button', { name: 'Review changes' }).getAttribute('style') || '')
       .not.toContain('#ABCDEF');
     expect(screen.getByLabelText('Primary brand color hex value').getAttribute('style') || '')
       .not.toContain('#ABCDEF');
@@ -659,8 +693,8 @@ describe('MyAppStudio tenant preview isolation', () => {
     await fireEvent.click(await screen.findByRole('button', { name: 'Pages' }));
     expect(screen.getByText('5 of 5 active')).toBeVisible();
     expect(screen.getByRole('alert')).toHaveTextContent('preserved retired Events setting still uses 1 stored configuration slot');
-    expect(screen.getByRole('button', { name: 'Publish App' })).toBeDisabled();
-    await fireEvent.click(screen.getByRole('button', { name: 'Hide Staff tab' }));
+    expect(screen.getByRole('button', { name: 'Review changes' })).toBeDisabled();
+    await hideTab('Staff');
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByText('4 of 5 active')).toBeVisible();
     await reviewAndPublish();
@@ -695,22 +729,22 @@ describe('MyAppStudio tenant preview isolation', () => {
 
     await fireEvent.click(await screen.findByRole('button', { name: 'Pages' }));
     expect(screen.getByText('4 of 5 active')).toBeVisible();
-    expect(screen.getByRole('note', { name: 'Retired Events tab' })).toHaveTextContent('not an active family tab');
+    expect(screen.getByRole('note', { name: 'Retired Events tab' })).toHaveTextContent('Families use Schedule');
     expect(screen.queryByLabelText('Tab name for Events')).toBeNull();
     expect(screen.queryByRole('button', { name: /(?:Hide|Show|Move) Events/ })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Move Teams tab down' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Move Board tab up' })).toBeDisabled();
-    await fireEvent.click(screen.getByRole('button', { name: 'Move Home tab down' }));
-    await fireEvent.input(screen.getByLabelText('Tab name for Home'), {
-      target: { value: 'Start' },
-    });
-    await fireEvent.click(screen.getByRole('button', { name: 'Hide Teams tab' }));
+    await chooseTabAction('Home', 'Change position');
+    await fireEvent.change(screen.getByLabelText('Position'), { target: { value: '1' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    await chooseTabAction('Home', 'Rename');
+    await fireEvent.input(screen.getByLabelText('Tab name'), { target: { value: 'Start' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    await hideTab('Teams');
     expect(screen.getByText('3 of 5 active')).toBeVisible();
     await reviewAndPublish();
 
     expect(
       await screen.findByText(
-        'App configuration published and reloaded from the server.',
+        navigationPublishMessage,
       ),
     ).toBeVisible();
     expect(appMocks.publishAppConfiguration).toHaveBeenCalledWith(
@@ -727,7 +761,7 @@ describe('MyAppStudio tenant preview isolation', () => {
     );
   });
 
-  it('uses tenant-neutral permanent names for legacy team tabs', async () => {
+  it('reviews one Teams hub in place of legacy team tabs and offers Scores to any tenant', async () => {
     appMocks.appConfiguration.mockImplementation(async (tenantId: string) => ({
       ...configurationSnapshot(tenantId),
       configuration: {
@@ -735,23 +769,37 @@ describe('MyAppStudio tenant preview isolation', () => {
         navigationTabs: [
           { key: 'home', pageId: 'home_page', route: '/', label: 'Home', enabled: true },
           { key: 'esports', pageId: 'esports_page', route: '/team-esports', label: 'Esports', enabled: true },
+          { key: 'robotics', pageId: 'robotics_page', route: '/team-robotics', label: 'Robotics', enabled: true },
           { key: 'schedule', pageId: 'schedule_page', route: '/schedule', label: 'Schedule', enabled: true },
           { key: 'messaging', pageId: 'board_page', route: '/messaging', label: 'Board', enabled: true },
         ],
       },
     }));
+    appMocks.componentStudio.mockImplementation(async (tenantId: string) => ({
+      tenantId, definitions: [], versions: [],
+      pages: [{ id: 'basketball_page', title: 'Basketball', route: '/team-basketball', status: 'published', isVisible: true, components: [] }],
+    }));
     render(TestedMyAppStudio);
     await openAppearanceSettings();
 
     await fireEvent.click(await screen.findByRole('button', { name: 'Pages' }));
-    expect(screen.getAllByLabelText(/Tab name for/)).toHaveLength(4);
-    expect(screen.getByRole('heading', { name: 'Teams' })).toBeVisible();
-    expect(screen.getByLabelText('Tab name for Teams')).toHaveValue('Esports');
-    expect(screen.queryByRole('heading', { name: 'Esports' })).toBeNull();
-    expect(screen.queryByRole('heading', { name: 'Events' })).toBeNull();
-    expect(screen.queryByLabelText('Tab name for Events')).toBeNull();
+    expect(screen.getAllByRole('group', { name: 'Teams tab' })).toHaveLength(1);
+    expect(screen.queryByRole('group', { name: 'Esports tab' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Robotics tab' })).toBeNull();
+    await waitFor(() => expect(screen.queryByText('Loading published pages…')).toBeNull());
+    expect(screen.queryByRole('button', { name: 'Add Basketball tab' })).toBeNull();
     expect(screen.getByText('4 of 5 active')).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Publish App' })).toBeDisabled();
+    await fireEvent.click(screen.getByRole('button', { name: 'Add Scores tab' }));
+    expect(screen.getByRole('group', { name: 'Scores tab' })).toBeVisible();
+    await reviewAndPublish();
+    expect(appMocks.publishAppConfiguration).toHaveBeenCalledWith('tenant-a',
+      expect.objectContaining({ navigationTabs: [
+        expect.objectContaining({ route: '/' }),
+        expect.objectContaining({ route: '/teams', label: 'Teams', enabled: true }),
+        expect.objectContaining({ route: '/schedule' }),
+        expect.objectContaining({ route: '/messaging' }),
+        expect.objectContaining({ route: '/scores', enabled: true }),
+      ] }), expect.any(String), expect.any(String));
   });
 
   it('blocks publication when more than five app tabs are active', async () => {
@@ -777,11 +825,152 @@ describe('MyAppStudio tenant preview isolation', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       'The app can show up to five tabs.',
     );
-    expect(screen.getByRole('button', { name: 'Publish App' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Review changes' })).toBeDisabled();
 
-    await fireEvent.click(screen.getByRole('button', { name: 'Hide Staff tab' }));
+    await hideTab('Staff');
     expect(screen.getByText('5 of 5 active')).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Publish App' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Review changes' })).toBeEnabled();
+  });
+
+  it('adds a published page by drag, reviews its order, and publishes only to the selected tenant', async () => {
+    const stored = new Map<string, ReturnType<typeof configurationSnapshot>['configuration']['navigationTabs']>();
+    appMocks.appConfiguration.mockImplementation(async (tenantId: string) => {
+      const snapshot = configurationSnapshot(tenantId);
+      snapshot.configuration.navigationTabs = stored.get(tenantId) || snapshot.configuration.navigationTabs;
+      return snapshot;
+    });
+    appMocks.componentStudio.mockImplementation(async (tenantId: string) => ({
+      tenantId, definitions: [], versions: [],
+      pages: [
+        { id: 'resources_page', title: 'Resources', route: '/resources', status: 'published', isVisible: true, components: [] },
+        { id: 'contact_page', title: 'Private draft', route: '/contact', status: 'draft', isVisible: true, components: [] },
+      ],
+    }));
+    appMocks.publishAppConfiguration.mockImplementation(async (tenantId, data) => {
+      stored.set(tenantId, data.navigationTabs);
+      return publishResult();
+    });
+    render(TestedMyAppStudio);
+    await act(async () => { tenants.set('tenant-b'); });
+    await openAppearanceSettings();
+    await fireEvent.click(screen.getByRole('button', { name: 'Pages' }));
+    const source = await screen.findByRole('group', { name: 'Resources page' });
+    expect(within(screen.getByRole('region', { name: 'Available pages' })).queryByText('Private draft')).toBeNull();
+    await hideTab('Teams');
+    const target = screen.getByRole('group', { name: 'Schedule tab' });
+    const dataTransfer = { setData: vi.fn(), effectAllowed: '', dropEffect: '' };
+    await fireEvent.dragStart(source, { dataTransfer });
+    await fireEvent.dragOver(target, { dataTransfer });
+    await fireEvent.drop(target, { dataTransfer });
+    await fireEvent.click(screen.getByRole('button', { name: 'Review changes' }));
+    const dialog = screen.getByRole('dialog', { name: 'Publish app changes?' });
+    expect(within(dialog).getByText('Beta organization')).toBeVisible();
+    const tabs = within(dialog).getByRole('list', { name: 'Tab order after publishing' });
+    expect(tabs).toHaveTextContent('ResourcesSchedule');
+    await publishReviewedChanges(dialog);
+    await screen.findByText(navigationPublishMessage);
+    expect([...stored.keys()]).toEqual(['tenant-b']);
+    const order = stored.get('tenant-b')!.filter((tab) => tab.enabled).map((tab) => tab.key);
+    expect(order.indexOf('resources')).toBe(order.indexOf('schedule') - 1);
+    expect(stored.get('tenant-b')).toContainEqual(expect.objectContaining({ key: 'teams', enabled: false }));
+  });
+
+  it('lists built-in pages for STEM and publishes Teams beside Scores', async () => {
+    const stem = 'stem-it-up-sports';
+    const initial = configurationSnapshot(stem);
+    let navigationTabs = initial.configuration.navigationTabs;
+    appMocks.appConfiguration.mockImplementation(async () => ({
+      ...initial, configuration: { ...initial.configuration, navigationTabs },
+    }));
+    appMocks.publishAppConfiguration.mockImplementation(async (_tenantId, data) => {
+      navigationTabs = data.navigationTabs;
+      return publishResult();
+    });
+    await act(async () => { tenants.set(stem); });
+    render(TestedMyAppStudio);
+    await openAppearanceSettings();
+    await fireEvent.click(screen.getByRole('button', { name: 'Pages' }));
+    expect(screen.queryByRole('button', { name: 'Options for Teams' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Options for Scores' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Review changes' })).toBeDisabled();
+    for (const label of ['Teams', 'Resources', 'Staff', 'My Events', 'Account', 'Contact']) {
+      expect(await screen.findByRole('button', { name: `Add ${label} tab` })).toBeEnabled();
+    }
+    await fireEvent.click(screen.getByRole('button', { name: 'Add Teams tab' }));
+    expect(screen.getByText('5 of 5 active')).toBeVisible();
+    const teams = screen.getByRole('group', { name: 'Teams tab' });
+    const available = screen.getByRole('region', { name: 'Available pages' });
+    const drag = { setData: vi.fn(), effectAllowed: '', dropEffect: '' };
+    await fireEvent.dragStart(teams, { dataTransfer: drag });
+    await fireEvent.dragOver(available, { dataTransfer: drag });
+    expect(within(available).getByText('Drop Teams here to hide it from the draft.')).toBeVisible();
+    await fireEvent.drop(available, { dataTransfer: drag });
+    expect(within(available).getByRole('group', { name: 'Teams page' })).toBeVisible();
+    await fireEvent.click(screen.getByRole('button', { name: 'Add Teams tab' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Replace a tab with Staff' }));
+    await fireEvent.change(screen.getByRole('combobox', { name: 'Tab to replace' }), { target: { value: 'schedule' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Replace tab' }));
+    expect(screen.getByRole('group', { name: 'Staff tab' })).toBeVisible();
+    await reviewAndPublish();
+    await screen.findByText(navigationPublishMessage);
+    expect(navigationTabs).toEqual(expect.arrayContaining([
+      expect.objectContaining({ key: 'teams', enabled: true }),
+      expect.objectContaining({ key: 'scores', enabled: true }),
+      expect.objectContaining({ key: 'staff', enabled: true }),
+      expect.objectContaining({ key: 'schedule', enabled: false }),
+    ]));
+    expect(screen.getByRole('button', { name: 'Options for Teams' })).toBeVisible();
+  });
+
+  it('lets a program use its fifth visible slot while keeping the retired entry', async () => {
+    const stem = 'stem-it-up-sports';
+    appMocks.componentStudio.mockImplementation(async (tenantId: string) => ({
+      tenantId, definitions: [], versions: [],
+      pages: [{ id: 'resources_page', title: 'Resources', route: '/resources', status: 'published', isVisible: true, components: [] }],
+    }));
+    await act(async () => { tenants.set(stem); });
+    render(TestedMyAppStudio);
+    await openAppearanceSettings();
+    await fireEvent.click(screen.getByRole('button', { name: 'Pages' }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Add Resources tab' }));
+    expect(screen.getByText('5 of 5 active')).toBeVisible();
+    expect(screen.getByRole('note', { name: 'Retired Events tab' })).toBeVisible();
+    await reviewAndPublish();
+    expect(appMocks.publishAppConfiguration).toHaveBeenCalledWith(stem, expect.objectContaining({
+      navigationTabs: expect.arrayContaining([
+        expect.objectContaining({ key: 'resources', enabled: true }),
+        expect.objectContaining({ key: 'events', enabled: false }),
+      ]),
+    }), expect.any(String), expect.any(String));
+  });
+
+  it('reviews only the Scores addition when the retired Events entry gives up its stored slot', async () => {
+    render(TestedMyAppStudio);
+    await openAppearanceSettings();
+    await fireEvent.click(screen.getByRole('button', { name: 'Pages' }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Add Scores tab' }));
+    expect(screen.getByText('5 of 5 active')).toBeVisible();
+    await fireEvent.click(screen.getByRole('button', { name: 'Review changes' }));
+    const review = await screen.findByRole('dialog', { name: 'Publish app changes?' });
+    const changes = within(review).getByRole('list', { name: 'Changes families will see' });
+    expect(within(changes).getAllByRole('listitem').map(item => item.textContent?.trim()))
+      .toEqual(['Add Scores to the app navigation.']);
+    const tabOrder = within(review).getByRole('list', { name: 'Tab order after publishing' });
+    expect(tabOrder).not.toHaveTextContent('Events');
+    await publishReviewedChanges(review);
+    expect(appMocks.publishAppConfiguration).toHaveBeenCalledWith('tenant-a', expect.objectContaining({
+      navigationTabs: expect.arrayContaining([
+        expect.objectContaining({ key: 'scores', enabled: true }),
+        expect.objectContaining({ key: 'events', enabled: false }),
+      ]),
+    }), expect.any(String), expect.any(String));
+  });
+
+  it('omits tab editing from the Admin app workspace', async () => {
+    render(TestedMyAppStudio, { allowNavigationEditing: false });
+    await openAppearanceSettings();
+    expect(screen.queryByRole('button', { name: 'Pages' })).toBeNull();
+    expect(appMocks.componentStudio).toHaveBeenCalledTimes(1);
   });
 
   it('resends the authoritative draft after the selected tenant preview is ready', async () => {
@@ -842,19 +1031,16 @@ describe('MyAppStudio tenant preview isolation', () => {
     await fireEvent.input(nameInput, {
       target: { value: 'Alpha League Updated' },
     });
-    const publish = screen.getByRole('button', { name: 'Publish App' });
+    const publish = screen.getByRole('button', { name: 'Review changes' });
     await fireEvent.click(publish);
     expect(appMocks.publishAppConfiguration).not.toHaveBeenCalled();
-    await fireEvent.click(screen.getByRole('checkbox', {
-      name: /I confirm these changes should be published/,
-    }));
-    await fireEvent.click(screen.getByRole('button', { name: 'Confirm and publish' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Publish changes' }));
 
     expect(appMocks.publishAppConfiguration).toHaveBeenCalledTimes(1);
     expect(nameInput).toBeDisabled();
     expect(screen.getByLabelText('Primary brand color')).toBeDisabled();
     expect(
-      screen.getByRole('button', { name: 'Publishing...' }),
+      screen.getByRole('button', { name: 'Publishing…' }),
     ).toBeDisabled();
     pending.resolve();
 
@@ -924,7 +1110,7 @@ describe('MyAppStudio tenant preview isolation', () => {
     expect(alert).not.toHaveTextContent('publish-support-8');
     expect(alert).not.toHaveTextContent('raw provider detail');
 
-    await reviewAndPublish('Retry Publish');
+    await reviewAndPublish();
     await screen.findByText(
       'App configuration published and reloaded from the server.',
     );
@@ -959,7 +1145,7 @@ describe('MyAppStudio tenant preview isolation', () => {
     pending.resolve(publishResult());
     await pending.promise;
     expect(screen.getByLabelText('App Name')).toHaveValue('Beta League');
-    expect(screen.getByRole('button', { name: 'Publish App' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Review changes' })).toBeDisabled();
   });
 
   it('loads a prior published version as an unpublished rollback draft', async () => {
@@ -990,6 +1176,6 @@ describe('MyAppStudio tenant preview isolation', () => {
     expect(screen.getByText(
       /Version 2 is loaded as an unpublished rollback draft/,
     )).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Publish App' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Review changes' })).toBeEnabled();
   });
 });

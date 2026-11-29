@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { buildCrmThemeTokens, type CrmThemePalette } from '../../src/lib/ui/crmTheme';
 
 const projectId = process.env.PLAYWRIGHT_FIREBASE_PROJECT_ID || 'demo-huddleway-crm';
 if (!/^demo-[a-z0-9-]+$/.test(projectId)) throw new Error('Browser fixtures require a demo Firebase project.');
@@ -192,7 +193,7 @@ async function signIn(page: Page, email: string) {
   await expect(page.locator('astro-dev-toolbar')).toHaveCount(0);
 }
 
-async function mockAuthenticatedBackend(page: Page, tenantId: string) {
+async function mockAuthenticatedBackend(page: Page, tenantId: string, branding?: CrmThemePalette & { logoUrl?: string }) {
   const operationalResponses: Record<string, Record<string, unknown>> = {
     '/admin/owner-onboarding/vocabulary': { programProfile: null },
     '/admin/live-scores': { boards: [] },
@@ -258,10 +259,10 @@ async function mockAuthenticatedBackend(page: Page, tenantId: string) {
         exists: true,
         branding: {
           name: 'Fixture Athletics',
-          logoUrl: null,
-          primaryColor: '',
-          secondaryColor: '',
-          tertiaryColor: '',
+          logoUrl: branding?.logoUrl ?? null,
+          primaryColor: branding?.primary ?? '',
+          secondaryColor: branding?.secondary ?? '',
+          tertiaryColor: branding?.tertiary ?? '',
         },
         requestId: 'e2e-tenant-branding',
       }),
@@ -486,6 +487,75 @@ async function openCrmTab(page: Page, tab: string, mobile: boolean) {
   }
 }
 
+test('tenant colors and white logo backgrounds carry through the score import', async ({ page }, testInfo) => {
+  const suffix = `workspace-colors-${testInfo.project.name}`;
+  const { email } = await seedVerifiedOwner(suffix);
+  const palette = { primary: '#0B5C42', secondary: '#0F2747', tertiary: '#F4B41A' };
+  const logoUrl = '/fixture-organization.svg';
+  await page.route(`**${logoUrl}`, (route) => route.fulfill({
+    contentType: 'image/svg+xml',
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="36" height="20"><rect width="36" height="20" fill="green"/></svg>',
+  }));
+  const tenantId = `e2e-tenant-${suffix}`;
+  await mockAuthenticatedBackend(page, tenantId, { ...palette, logoUrl });
+  await page.route('**/admin/live-scores/import-final', (route) => {
+    const { title, names, scores } = route.request().postDataJSON();
+    return route.fulfill({ json: {
+      board: { id: 'fixture-result', tenantId, title, names, scores, display: 'bars', status: 'final',
+        revision: 0, started: true, importedFromCsv: true },
+    } });
+  });
+  await signIn(page, email);
+
+  await expect(page.locator('.crm-ui-shell-root')).toHaveAttribute('data-branding-state', 'ready');
+  const dashboard = page.locator('.crm-branded-workspace').filter({ hasText: 'Quick Actions' });
+  const theme = buildCrmThemeTokens(palette);
+  const pixels = (hex: string) => [1, 3, 5].map((index) => parseInt(hex.slice(index, index + 2), 16)).join(', ');
+  for (const stop of [theme.workspaceBackground, theme.workspaceGlow, theme.workspaceShade]) {
+    await expect(dashboard).toHaveCSS('background-image', new RegExp(`rgb\\(${pixels(stop)}\\)`));
+  }
+  await expect(dashboard.getByRole('heading', { name: 'Dashboard', exact: true })).toHaveCSS('color', 'rgb(255, 255, 255)');
+  await expect(dashboard.locator('img.crm-auth-watermark')).toHaveAttribute('src', logoUrl);
+
+  const tenantGradient = await dashboard.evaluate(node => getComputedStyle(node).backgroundImage);
+  await openCrmTab(page, 'Teams', Boolean(testInfo.project.use.isMobile));
+  await page.getByRole('button', { name: 'Import CSV' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Import teams & scores' });
+  const logo = dialog.locator('.crm-auth-brand-mark img');
+  await expect(logo).toHaveAttribute('src', logoUrl);
+  await expect(logo).toHaveJSProperty('naturalWidth', 36);
+  await expect(dialog.locator('img.crm-auth-watermark')).toHaveAttribute('src', logoUrl);
+  await expect(dialog.locator('.crm-auth-brand-mark')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  const panel = dialog.locator('.import-panel');
+  await expect(panel).toHaveCSS('background-image', tenantGradient);
+
+  await dialog.getByLabel('Choose CSV file').setInputFiles({
+    name: 'scores.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('Team Name,Score\nFixture Falcons,14\n'),
+  });
+  await expect(dialog.getByRole('textbox', { name: 'Scoring event title' })).toBeVisible();
+  await expect(panel).toHaveCSS('background-image', tenantGradient);
+  await dialog.getByRole('textbox', { name: 'Scoring event title' }).fill('Fixture challenge');
+  await dialog.getByRole('button', { name: 'Publish 1 score' }).click();
+  await dialog.getByRole('button', { name: 'Done' }).click();
+
+  const receipt = page.locator('[data-crm-toast]').filter({ hasText: 'Past scores imported' });
+  await expect(receipt).toBeVisible();
+  const modalSurface = await page.locator('.crm-ui-shell-root').evaluate(root => {
+    const sample = document.createElement('div');
+    sample.style.backgroundColor = 'var(--crm-modal-surface)';
+    root.append(sample);
+    const color = getComputedStyle(sample).backgroundColor;
+    sample.remove();
+    return color;
+  });
+  expect(modalSurface).not.toBe('rgba(0, 0, 0, 0)');
+  await expect(receipt).toHaveCSS('background-color', modalSurface);
+  await page.getByRole('button', { name: 'Create team' }).click();
+  await expect(page.locator('.team-editor')).toHaveCSS('background-color', modalSurface);
+});
+
 test('verified owner can use the authenticated CRM shell by keyboard and mobile navigation', async ({
   page,
 }, testInfo) => {
@@ -651,7 +721,7 @@ test('event tap-to-edit stays compact and saves automatic season enrollment', as
     const records = collection === 'events' ? [{
       id: 'event-e2e', tenantId, title: 'Winter Basketball Kickoff', lifecycleStatus: 'published',
       isDeleted: false, isVisible: true, teamId: 'team-e2e',
-      date: '2030-12-04T23:00:00.000Z', endDate: '2030-12-05T00:30:00.000Z',
+      date: '2030-12-04T18:00:00.000Z', endDate: '2030-12-04T19:30:00.000Z',
       priceCents: 1700, currency: 'USD', registrationMethod: 'easy',
       paymentTerms: { mode: 'pay_in_full', currency: 'USD' },
     }] : [{ id: 'winter-e2e', tenantId, name: 'Winter Skills Series', status: 'active', teamId: 'team-e2e' }];
@@ -706,6 +776,7 @@ test('event tap-to-edit stays compact and saves automatic season enrollment', as
 });
 
 async function openAppSettings(page: Page) {
+  if (await page.getByRole('navigation', { name: 'My App sections' }).isVisible()) return;
   const toolbar = page.locator('[aria-label="App edit mode"]');
   if (!await toolbar.isVisible()) await page.getByRole('button', { name: 'Edit', exact: true }).click();
   const settings = toolbar.getByRole('button', { name: 'Appearance & navigation', exact: true });
@@ -737,6 +808,22 @@ test('admin tabs survive repeated visits, reload, and unsaved My App navigation'
   await expect(page.getByRole('heading', { name: 'Operations Portal' })).toHaveCount(0);
 
   await openCrmTab(page, 'My App', mobile);
+  if (!mobile) {
+    await expect(page.getByRole('heading', { name: 'My App', exact: true })).toHaveCount(1);
+    const sidebar = page.locator('aside[data-sidebar-expanded]');
+    await expect(sidebar).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Admin tabs', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0);
+    await page.getByRole('navigation', { name: 'My App sections' }).getByRole('button', { name: 'Branding', exact: true }).click();
+    const editor = page.getByRole('region', { name: 'Edit app' });
+    const preview = page.getByRole('heading', { name: 'Consumer app preview' });
+    await expect(editor).toBeVisible();
+    await expect(editor.getByRole('heading', { name: 'Branding' })).toBeVisible();
+    await expect(preview).toBeVisible();
+    const editorBounds = await editor.boundingBox();
+    const previewBounds = await preview.boundingBox();
+    expect(editorBounds!.x + editorBounds!.width).toBeLessThan(previewBounds!.x);
+  }
   await openAppSettings(page);
   for (const section of ['Pages', 'Version history', 'Branding']) {
     await page.getByRole('navigation', { name: 'My App sections' }).getByRole('button', { name: section, exact: true }).click();
@@ -745,14 +832,19 @@ test('admin tabs survive repeated visits, reload, and unsaved My App navigation'
   }
   await page.getByRole('navigation', { name: 'My App sections' }).getByRole('button', { name: 'Components', exact: true }).click();
   await expect(page.locator('[aria-label="App edit mode"]')).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'My App sections' })).toBeHidden();
+  if (mobile) await expect(page.getByRole('navigation', { name: 'My App sections' })).toBeHidden();
+  else await expect(page.getByRole('navigation', { name: 'My App sections' })).toBeVisible();
   await openAppSettings(page);
   await page.getByRole('navigation', { name: 'My App sections' }).getByRole('button', { name: 'Branding', exact: true }).click();
   const appName = page.getByLabel('App Name', { exact: true });
   await appName.fill('Unsaved test name');
-  await page.getByRole('button', { name: 'Back to app', exact: true }).click();
-  await page.getByRole('button', { name: 'Admin tabs', exact: true }).click();
-  const events = page.getByRole('navigation', { name: 'Admin quick access' }).getByRole('button', { name: 'Schedule', exact: true });
+  const events = (mobile
+    ? page.getByRole('navigation', { name: 'Admin quick access' })
+    : page.locator('aside[data-sidebar-expanded] nav')).getByRole('button', { name: 'Schedule', exact: true });
+  if (mobile) {
+    await page.getByRole('button', { name: 'Back to app', exact: true }).click();
+    await page.getByRole('button', { name: 'Admin tabs', exact: true }).click();
+  }
   await events.click();
   const guard = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: 'Keep editing', exact: true }) });
   await expect(guard).toBeVisible();
@@ -760,7 +852,7 @@ test('admin tabs survive repeated visits, reload, and unsaved My App navigation'
   await guard.getByRole('button', { name: 'Keep editing', exact: true }).click();
   await openAppSettings(page);
   await expect(appName).toHaveValue('Unsaved test name');
-  await page.getByRole('button', { name: 'Back to app', exact: true }).click();
+  if (mobile) await page.getByRole('button', { name: 'Back to app', exact: true }).click();
   if (await page.getByRole('button', { name: 'Admin tabs', exact: true }).isVisible()) {
     await page.getByRole('button', { name: 'Admin tabs', exact: true }).click();
   }
@@ -769,6 +861,7 @@ test('admin tabs survive repeated visits, reload, and unsaved My App navigation'
   await expect(page.getByRole('heading', { name: 'Schedule', exact: true, level: 1 }).first()).toBeVisible();
   await openCrmTab(page, 'My App', mobile);
   await openAppSettings(page);
+  if (!mobile) await page.getByRole('navigation', { name: 'My App sections' }).getByRole('button', { name: 'Branding', exact: true }).click();
   await page.getByRole('button', { name: 'Restore', exact: true }).click();
   await expect(appName).toHaveValue('Unsaved test name');
   expect(errors).toEqual([]);

@@ -8,6 +8,7 @@
   export let currentProgram = '';
   export let onNavigate: (name: string) => void;
   export let onSwitchProgram: (id: string) => void;
+  export let onReportIssue: (() => void) | undefined = undefined;
   export let onSignOut: () => void;
 </script>
 
@@ -28,6 +29,9 @@
       <select id="more-program" value={currentProgram} on:change={(event) => { const selected = event.currentTarget.value; event.currentTarget.value = currentProgram; onSwitchProgram(selected); }}>
         {#each programs as program}<option value={program.id}>{program.name}</option>{/each}
       </select>
+    {/if}
+    {#if onReportIssue}
+      <button type="button" class="crm-ui-button-secondary" on:click={onReportIssue}>Report an issue</button>
     {/if}
     <button type="button" class="sign-out" on:click={onSignOut}>Sign out</button>
   </div>

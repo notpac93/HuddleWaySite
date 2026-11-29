@@ -5,11 +5,11 @@
   import { programProfileStore, programTermsStore, programTabLabel, type ProgramProfile } from '../../lib/crm/programVocabulary';
   import { onDestroy, onMount, setContext, tick } from 'svelte';
   import { get, writable } from 'svelte/store';
-  import { SECTION_NAVIGATION, type SectionNavigation } from '../../lib/crm/sectionNavigation';
-  import { auth } from '../../lib/firebase';
-  import { signOut } from 'firebase/auth';
-  import { backendClient } from '../../lib/api/backendClient';
+  import { CRM_WORKSPACE, CRM_DEFAULT_LOGO, useDefaultLogo, type CrmWorkspaceContext } from '../../lib/crm/workspaceContext';
   import { publicEnvironment, resolveBackendUrl } from '../../lib/config/publicEnvironment';
+  import { auth } from '../../lib/firebase';
+  import { endAdminSession } from '../../lib/crm/adminEntryContext';
+  import { backendClient } from '../../lib/api/backendClient';
   import {
     tenantIdStore,
     availableTenants,
@@ -30,8 +30,11 @@
   import AdminQuickAccess from './AdminQuickAccess.svelte';
   import { MY_APP_NAVIGATION, type MyAppNavigation } from '../../lib/crm/myAppNavigation';
   import AdminMoreScreen from './AdminMoreScreen.svelte';
+  import { isTrustedNativeWorkspaceContext } from '../../lib/crm/nativeWorkspaceContext';
 
   export let activeTab = 'Dashboard';
+  export let canReportIssue = false;
+  export let desktopMyApp = true;
   export let tabs: any[] = [];
   export let activeTeam: any = null;
   export let onExitTeam = () => {};
@@ -41,18 +44,25 @@
   };
 
   let showLogoutModal = false;
+  let issueReportTenant: string | null = null;
+  $: if (issueReportTenant && (!canReportIssue || issueReportTenant !== $tenantIdStore)) issueReportTenant = null;
   let showOrgSwitcher = false;
   let showGlobalSearch = false;
   let showMobileMenu = false;
   let showMore = false;
   let showAdminTabs = false;
-  setContext<MyAppNavigation>(MY_APP_NAVIGATION, { dismiss: () => showAdminTabs = false });
-  $: immersiveApp = activeTab === 'My App' && !showMore;
+  const desktopDashboard = writable(false);
+  setContext<MyAppNavigation>(MY_APP_NAVIGATION, { dismiss: () => showAdminTabs = false, desktopDashboard });
+  $: useDesktopDashboard = viewportReady && desktopMyApp && !isMobileViewport;
+  $: desktopDashboard.set(useDesktopDashboard);
+  $: immersiveApp = activeTab === 'My App' && !showMore && !useDesktopDashboard;
   let mobileMenuOpener: HTMLButtonElement | null = null;
   let isMobileViewport = false;
+  let viewportReady = false;
   const quickAccessNames = new Set(['Dashboard', 'Events', 'Messages', 'My App']);
   const sectionNavigationAvailable = writable(false);
-  setContext<SectionNavigation>(SECTION_NAVIGATION, { available: sectionNavigationAvailable, openMore });
+  const logo = writable<string | null>(null);
+  setContext<CrmWorkspaceContext>(CRM_WORKSPACE, { available: sectionNavigationAvailable, openMore, logo });
   $: sectionNavigationAvailable.set(!quickAccessNames.has(activeTab));
   $: moreTabs = tabs.filter((tab) => !quickAccessNames.has(tab.name));
   let mobileMenuTrigger: HTMLButtonElement | null = null;
@@ -75,7 +85,8 @@
     const mobileViewport = window.matchMedia('(max-width: 767px)');
     const updateViewport = () => {
       isMobileViewport = mobileViewport.matches;
-      if (!isMobileViewport) { showMobileMenu = false; showMore = false; }
+      viewportReady = true;
+      if (!isMobileViewport) { showMobileMenu = false; showMore = false; showAdminTabs = false; }
     };
     updateViewport();
     mobileViewport.addEventListener('change', updateViewport);
@@ -105,7 +116,7 @@
         await $portalDraftStore.onDiscard();
         clearPortalDraft($portalDraftStore.id);
       }
-      await signOut(auth);
+      await endAdminSession(auth);
       showLogoutModal = false;
     } catch {
       console.error('Sign out failed.');
@@ -132,9 +143,7 @@
   }
 
   let appName = 'HuddleWay';
-  let logoUrl: string | null = null;
-  const defaultLogoUrl = '/logo.webp';
-  let resolvedLogoUrl = defaultLogoUrl;
+  $: logoCrossOrigin = $logo?.startsWith(`${resolveBackendUrl(publicEnvironment)}/`) ? 'anonymous' : undefined;
   let brandingState: 'idle' | 'ready' | 'missing' | 'error' | 'permission' = 'idle';
   let brandingMessage = '';
   let unsubscribeTenant = () => {};
@@ -148,9 +157,9 @@
     unsubscribeTenant();
   });
 
-  function resetBranding() {
+  function resetBranding(resolvedLogo: string | null = CRM_DEFAULT_LOGO) {
     appName = 'HuddleWay';
-    logoUrl = null;
+    logo.set(resolvedLogo);
     themeTokens = buildCrmThemeTokens(null);
   }
 
@@ -163,32 +172,20 @@
     return generation === brandingGeneration && get(tenantIdStore) === tenantId;
   }
 
-  function resolveLogoUrl(value: any) {
+  function resolveLogoUrl(value: string | null | undefined) {
     const candidate = typeof value === 'string' ? value.trim() : '';
     if (!candidate || candidate === 'null' || candidate === 'undefined') {
-      return defaultLogoUrl;
+      return CRM_DEFAULT_LOGO;
     }
 
     // The mobile app stores its bundled HuddleWay logo as an asset path.
     // Browsers cannot load Flutter bundle paths, so use the equivalent CRM asset.
     if (candidate.startsWith('assets/images/branding/')) {
-      return defaultLogoUrl;
+      return CRM_DEFAULT_LOGO;
     }
 
     return candidate;
   }
-
-  function handleLogoError(event: Event) {
-    const image = event.currentTarget;
-    if (image && image.getAttribute('src') !== defaultLogoUrl) {
-      image.src = defaultLogoUrl;
-    }
-  }
-
-  $: resolvedLogoUrl = resolveLogoUrl(logoUrl);
-  // API images require CORS mode under the backend resource policy.
-  // Other hosted logos retain normal image loading without a CORS requirement.
-  $: logoCrossOrigin = resolvedLogoUrl.startsWith(`${resolveBackendUrl(publicEnvironment)}/`) ? 'anonymous' : undefined;
 
   async function loadProgramProfile(tenantId: string, generation: number) {
     try {
@@ -202,7 +199,7 @@
 
   async function loadTenantBranding(tenantId: string | null) {
     const generation = beginBrandingRequest();
-    resetBranding();
+    resetBranding(tenantId ? null : CRM_DEFAULT_LOGO);
     programProfileStore.set({ tenantId: tenantId || '', profile: null });
     if (tenantId) void loadProgramProfile(tenantId, generation);
     brandingState = 'idle';
@@ -215,7 +212,7 @@
         if (snapshot.exists && snapshot.branding) {
           const data = snapshot.branding;
           appName = data.name || 'Organization name unavailable';
-          logoUrl = data.logoUrl || null;
+          logo.set(resolveLogoUrl(data.logoUrl));
           themeTokens = buildCrmThemeTokens({
             primary: data.primaryColor,
             secondary: data.secondaryColor,
@@ -383,6 +380,17 @@
     showMobileMenu = true;
   }
 
+  function openIssueReport() {
+    if (!canReportIssue || !$tenantIdStore || issueReportTenant) return;
+    if (showMobileMenu) closeMobileMenu();
+    issueReportTenant = $tenantIdStore;
+  }
+
+  function handleNativeIssueReport() {
+    if (!isTrustedNativeWorkspaceContext() || document.querySelector('[aria-modal="true"]')) return;
+    openIssueReport();
+  }
+
   function openMore() {
     if (showMore) return;
     runWithDraftGuard(() => {
@@ -399,6 +407,10 @@
   }
 
   onMount(startLiveRefresh);
+  onMount(() => {
+    window.addEventListener('huddleway:open-issue-report', handleNativeIssueReport);
+    return () => window.removeEventListener('huddleway:open-issue-report', handleNativeIssueReport);
+  });
 </script>
 
 <svelte:window on:keydown={handleGlobalShortcut} on:beforeunload={handleBeforeUnload} />
@@ -423,13 +435,13 @@
       >
         <div class="crm-ui-shell-mobile-header">
           <img
-            crossorigin={logoCrossOrigin} src={resolvedLogoUrl}
+            crossorigin={logoCrossOrigin} src={$logo ?? undefined} style:visibility={$logo ? undefined : 'hidden'}
             width="32"
             height="32"
             decoding="async"
-            on:error={handleLogoError}
+            on:error={useDefaultLogo}
             alt=""
-            class="h-8 w-8 shrink-0 object-contain"
+            class="crm-logo-badge h-8 w-8 shrink-0 object-contain"
           />
           <h2 id="mobile-navigation-title" class="min-w-0 flex-1 truncate text-lg font-bold">{appName}</h2>
           <button
@@ -474,6 +486,11 @@
               </button>
             {/each}
           {/if}
+          {#if canReportIssue}
+            <button type="button" class="crm-theme-sidebar-idle flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-semibold" on:click={openIssueReport}>
+              <Icon name="messages" size={20} />Report an issue
+            </button>
+          {/if}
           <button
             type="button"
             class="crm-ui-shell-mobile-signout"
@@ -492,14 +509,14 @@
   >
     <div class="crm-theme-sidebar-divider flex h-[73px] items-center {isSidebarExpanded ? 'gap-3 px-4' : 'justify-center px-3'}">
       <img
-        crossorigin={logoCrossOrigin} src={resolvedLogoUrl}
+        crossorigin={logoCrossOrigin} src={$logo ?? undefined} style:visibility={$logo ? undefined : 'hidden'}
         width="32"
         height="32"
         decoding="async"
         fetchpriority="high"
-        on:error={handleLogoError}
+        on:error={useDefaultLogo}
         alt="{appName} logo"
-        class="w-8 h-8 object-contain shrink-0"
+        class="crm-logo-badge w-8 h-8 object-contain shrink-0"
       />
       {#if isSidebarExpanded}
         <span class="min-w-0 flex-1 truncate text-xl font-bold tracking-tight">{appName}</span>
@@ -540,6 +557,12 @@
     </nav>
 
     <div class="crm-ui-shell-account">
+      {#if canReportIssue}
+        <button type="button" class="crm-theme-sidebar-idle flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-sm font-semibold {isSidebarExpanded ? '' : 'justify-center'}" aria-label="Report an issue" title={isSidebarExpanded ? undefined : 'Report an issue'} on:click={openIssueReport}>
+          <Icon name="messages" size={20} />
+          {#if isSidebarExpanded}Report an issue{/if}
+        </button>
+      {/if}
       <div class="flex w-full items-center {isSidebarExpanded ? 'justify-between' : 'justify-center'}">
         <button
           type="button"
@@ -608,7 +631,7 @@
       </button>
       {#if isMobileViewport}
         <div class="flex min-w-0 flex-1 items-center gap-2.5">
-          <img crossorigin={logoCrossOrigin} src={resolvedLogoUrl} alt="Program logo" on:error={handleLogoError} class="h-9 w-9 shrink-0 rounded-xl object-contain" />
+          <img crossorigin={logoCrossOrigin} src={$logo ?? undefined} style:visibility={$logo ? undefined : 'hidden'} alt="Program logo" on:error={useDefaultLogo} class="crm-logo-badge h-9 w-9 shrink-0 object-contain" />
           <span class="truncate text-sm font-semibold text-gray-950">{appName}</span>
         </div>
       {:else}
@@ -655,6 +678,7 @@
           currentProgram={$tenantIdStore || ''}
           onNavigate={setActiveTab}
           onSwitchProgram={switchTenant}
+          onReportIssue={canReportIssue ? openIssueReport : undefined}
           onSignOut={() => showLogoutModal = true}
         />
       {/if}
@@ -679,6 +703,23 @@
       moreSelected={showMore}
     />
     </div>
+  {/if}
+
+  {#if issueReportTenant}
+    {#await import('./AdminIssueReport.svelte') then { default: IssueReport }}
+      <svelte:component this={IssueReport} tenantId={issueReportTenant} onClose={() => issueReportTenant = null} />
+    {:catch}
+      <div class="crm-ui-modal-root" role="dialog" aria-modal="true" aria-label="Report an issue">
+        <div class="crm-ui-modal-shell">
+          <button type="button" class="crm-ui-backdrop" tabindex="-1" aria-label="Close report" on:click={() => issueReportTenant = null}></button>
+          <span class="crm-ui-modal-spacer" aria-hidden="true">&#8203;</span>
+          <div class="crm-ui-event-edit-panel" tabindex="-1" use:modalFocus={{ onEscape: () => issueReportTenant = null }}>
+            <p role="alert">Could not open the report. Try again.</p>
+            <button type="button" class="crm-ui-button-secondary mt-4" on:click={() => issueReportTenant = null}>Close</button>
+          </div>
+        </div>
+      </div>
+    {/await}
   {/if}
 
   <!-- Logout Confirmation Modal -->

@@ -1,3 +1,4 @@
+import { isRetiredNavigationTab } from '../../../lib/ui/appConfigurationReview';
 import { normalizeGlassAppearance, validGlassAppearance } from '../../../lib/ui/glassAppearance';
 import type { CrmAppConfiguration } from "../../../lib/api/BackendApi";
 
@@ -46,6 +47,16 @@ export const initialTabs: NavigationTabDraft[] = [
 
 export const maxActiveTabs = 5;
 
+export const optionalNavigationTabs: NavigationTabDraft[] = [
+  { ...initialTabs[1], enabled: false },
+  { key: 'scores', pageId: 'scores_page', route: '/scores', label: 'Scores', enabled: false },
+  { key: 'resources', pageId: 'resources_page', route: '/resources', label: 'Resources', enabled: false },
+  { key: 'staff', pageId: 'staff_page', route: '/staff', label: 'Staff', enabled: false },
+  { key: 'my-events', pageId: 'my_events_page', route: '/my-events', label: 'My Events', enabled: false },
+  { key: 'account', pageId: 'account_page', route: '/account', label: 'Account', enabled: false },
+  { key: 'contact', pageId: 'contact_page', route: '/contact', label: 'Contact', enabled: false },
+];
+
 const missingTabPriority = ["home", "teams", "schedule", "messaging"];
 const permanentTabNames: Record<string, string> = {
   home: "Home",
@@ -53,21 +64,77 @@ const permanentTabNames: Record<string, string> = {
   events: "Events",
   messaging: "Board",
   schedule: "Schedule",
+  scores: "Scores",
   resources: "Resources",
   staff: "Staff",
+  "my-events": "My Events",
   account: "Account",
   contact: "Contact",
 };
 
-// Matches the Consumer route retirement policy; preserve historical payloads.
-export function isRetiredNavigationTab(tab: NavigationTabDraft) {
-  const route = tab.route.trim();
-  const withLeadingSlash = route.startsWith('/') ? route : `/${route}`;
-  return withLeadingSlash.replace(/\/$/, '') === '/events';
+export function visibleNavigationSignature(tabs: NavigationTabDraft[]) {
+  return JSON.stringify(tabs.filter((tab) => tab.enabled && !isRetiredNavigationTab(tab))
+    .map(({ key, pageId, route, label }) => [key, pageId, route, label.trim()]));
+}
+
+export async function verifyPublishedNavigation(
+  backendUrl: string,
+  tenantId: string,
+  tabs: NavigationTabDraft[],
+) {
+  const url = new URL('/public/page-bundle', backendUrl);
+  url.search = new URLSearchParams({ tenantId, route: '/' }).toString();
+  try {
+    const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(8000) });
+    if (!response.ok) return false;
+    const { bundle } = await response.json();
+    return bundle?.tenantId === tenantId &&
+      Array.isArray(bundle.aboveTheFold?.navigation?.tabs) &&
+      visibleNavigationSignature(bundle.aboveTheFold.navigation.tabs) === visibleNavigationSignature(tabs);
+  } catch {
+    return false;
+  }
 }
 
 export function permanentTabName(tab: NavigationTabDraft) {
-  return permanentTabNames[tab.key] || "Teams";
+  return isTeamTab(tab) ? "Teams" : permanentTabNames[tab.key] || tab.label;
+}
+
+function usesProgramScores(tenantId: string) {
+  return tenantId === 'stem-it-up' || tenantId === 'stem-it-up-sports';
+}
+
+function isTeamTab(tab: NavigationTabDraft) {
+  return tab.route === '/teams' || /^\/team-[a-z0-9-]+$/.test(tab.route);
+}
+
+export function portalNavigationTabs(tenantId: string, saved: NavigationTabDraft[]) {
+  const tabs = saved.map((tab) => ({ ...tab }));
+  if (!usesProgramScores(tenantId)) return tabs;
+  const scoresConfigured = tabs.some((tab) => tab.route === '/scores');
+  if (scoresConfigured) return tabs;
+  const teamIndex = tabs.findIndex((tab) => tab.enabled && isTeamTab(tab));
+  for (const tab of tabs) {
+    if (isTeamTab(tab)) tab.enabled = false;
+  }
+  if (teamIndex >= 0 ||
+      tabs.filter((tab) => tab.enabled && !isRetiredNavigationTab(tab)).length < maxActiveTabs) {
+    const position = teamIndex >= 0 ? teamIndex : tabs.findIndex((tab) => tab.route === '/') + 1;
+    tabs.splice(position, 0, { key: 'scores', pageId: 'scores_page', route: '/scores', label: 'Scores', enabled: true });
+  }
+  return tabs;
+}
+
+export function useSingleTeamsTab(tabs: NavigationTabDraft[]) {
+  const hub = tabs.find((tab) => tab.route === '/teams');
+  const firstEnabledTeam = tabs.find((tab) => tab.enabled && isTeamTab(tab));
+  const hubIsActive = hub?.enabled || Boolean(firstEnabledTeam);
+  const anchor = hub?.enabled ? hub : firstEnabledTeam ?? hub;
+  return tabs.flatMap((tab) => {
+    if (!isTeamTab(tab)) return [tab];
+    if (tab !== anchor) return [];
+    return [{ ...(hub ?? initialTabs[1]), enabled: hubIsActive }];
+  });
 }
 
 export function completeFiveTabSlots(tabs: NavigationTabDraft[]) {

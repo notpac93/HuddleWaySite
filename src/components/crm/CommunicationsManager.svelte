@@ -1,4 +1,5 @@
 <script lang="ts">
+  import CrmLogo from './ui/CrmLogo.svelte';
   import { toast } from './ui/toast';
   import { registerLiveRefresh } from '../../lib/crm/liveRefresh';
   import { onMount as mountRefresh } from 'svelte';
@@ -1274,7 +1275,7 @@
     <div class="flex min-h-full items-center justify-center p-4">
       <button
         type="button"
-        class="fixed inset-0 z-0 h-full w-full bg-slate-950/70"
+        class="crm-ui-backdrop"
         aria-label="Close delete confirmation"
         tabindex="-1"
         disabled={Boolean(recallingMessageId)}
@@ -1310,8 +1311,8 @@
   </div>
 {/if}
 
-<div class="crm-ui-message-root crm-message-workspace crm-auth-shell">
-  <div class="crm-auth-watermark" aria-hidden="true"></div>
+<div class="crm-ui-message-root crm-message-workspace crm-auth-shell crm-workspace-backdrop">
+  <CrmLogo class="crm-auth-watermark" />
   <header class="crm-message-header">
     <div><h2>Messages</h2></div>
     {#if isAdding && composerKind !== 'direct' && composerKind !== 'email'}

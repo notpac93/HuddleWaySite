@@ -1,11 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   contrastRatio,
   describeAppConfigurationChanges,
   hasDuplicateTabLabels,
   readableTextColor,
 } from '../../src/lib/ui/appConfigurationReview';
-import { completeFiveTabSlots, validAppConfiguration } from '../../src/components/crm/app-studio/appConfigurationDraft';
+import { completeFiveTabSlots, validAppConfiguration, verifyPublishedNavigation } from '../../src/components/crm/app-studio/appConfigurationDraft';
 import type { CrmAppConfiguration } from '../../src/lib/api/BackendApi';
 
 const baseline: CrmAppConfiguration = {
@@ -21,6 +21,28 @@ const baseline: CrmAppConfiguration = {
 };
 
 describe('app configuration publication review', () => {
+  it('verifies the rendered order against the selected tenant’s public home bundle', async () => {
+    const [home, retired] = baseline.navigationTabs;
+    const staff = { key: 'staff', pageId: 'staff_page', route: '/staff', label: 'Staff', enabled: true };
+    const fetchBundle = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        bundle: { tenantId: 'tenant-a', aboveTheFold: { navigation: { tabs: [home, staff] } } },
+      })))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        bundle: { tenantId: 'tenant-a', aboveTheFold: { navigation: { tabs: [staff, home] } } },
+      })));
+    vi.stubGlobal('fetch', fetchBundle);
+    try {
+      await expect(verifyPublishedNavigation('https://api.example.test', 'tenant-a', [home, retired, staff])).resolves.toBe(true);
+      await expect(verifyPublishedNavigation('https://api.example.test', 'tenant-a', [home, retired, staff])).resolves.toBe(false);
+      const [url, options] = fetchBundle.mock.calls[0];
+      expect(url.searchParams.get('tenantId')).toBe('tenant-a');
+      expect(options.cache).toBe('no-store');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('suggests missing current tabs while preserving the historical stored-entry limit', () => {
     const tabs = [
       ...baseline.navigationTabs,
@@ -37,22 +59,27 @@ describe('app configuration publication review', () => {
   });
 
   it('describes every changed family-facing value', () => {
-    const changes = describeAppConfigurationChanges(baseline, {
+    const board = { key: 'messaging', pageId: 'board', route: '/messaging', label: 'Board', enabled: true };
+    const changes = describeAppConfigurationChanges({
+      ...baseline,
+      navigationTabs: [...baseline.navigationTabs, board],
+    }, {
       ...baseline,
       name: 'Falcons Club',
       appStyle: 'dark',
       primaryColor: '#123456',
       navigationTabs: [
         { ...baseline.navigationTabs[0], label: 'Start' },
-        { ...baseline.navigationTabs[1], enabled: false },
+        baseline.navigationTabs[1],
+        { ...board, enabled: false },
       ],
     });
     expect(changes).toEqual(expect.arrayContaining([
-      'App name: “Falcons” → “Falcons Club”',
-      'Primary color: #000000 → #123456',
-      'App appearance: system → dark',
-      'Home tab label: “Home” → “Start”',
-      'Hide Events in the family app.',
+      'App name · “Falcons Club”',
+      'Primary color · #123456',
+      'Appearance · dark',
+      'Rename a tab to “Start”',
+      'Hide Board in the family app.',
     ]));
   });
 
