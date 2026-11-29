@@ -103,8 +103,8 @@
     const count = publishedScoreCount(item);
     const affected = count === 1 ? '1 published score' : count + ' published scores';
     editItem({
-      kind: 'confirm', title: 'Remove ' + level, submitLabel: 'Remove ' + level,
-      message: 'Remove “' + item.name + '”? This withdraws ' + affected + '.' +
+      kind: 'confirm', title: 'Delete ' + level, submitLabel: 'Delete ' + level,
+      message: 'Delete “' + item.name + '” and its connected scoring records? This withdraws ' + affected + '.' +
         (level === 'team' ? ' The team stays in the program’s Teams directory.' : ''),
       command: () => command(count),
     });
@@ -119,7 +119,6 @@
     const path = eventPath(event);
     return [
       { label: 'Rename event', run: () => editName('Rename event', 'Event name', (name) => ({ ...path, action: 'event.rename', name }), event.name) },
-      { label: 'Remove event', run: () => remove('event', event, (withdrawn) => ({ ...path, action: 'event.remove', withdrawn })) },
     ];
   }
 
@@ -127,7 +126,6 @@
     const path = divisionPath(event, division);
     return [
       { label: 'Rename division', run: () => editName('Rename division', 'Division name', (name) => ({ ...path, action: 'division.rename', name }), division.name) },
-      { label: 'Remove division', run: () => remove('division', division, (withdrawn) => ({ ...path, action: 'division.remove', withdrawn })) },
     ];
   }
 
@@ -150,7 +148,7 @@
           command: () => ({ ...path, action: 'score.clear' }),
         }),
       }] : []),
-      { label: 'Remove challenge', run: () => remove('challenge', challenge, (withdrawn) => ({ ...path, action: 'challenge.remove', withdrawn })) },
+      { label: 'Delete challenge', run: () => remove('challenge', challenge, (withdrawn) => ({ ...path, action: 'challenge.remove', withdrawn })) },
     ];
   }
 
@@ -223,6 +221,7 @@
                   <span class="score-event-chevron" aria-hidden="true">{selectedEventId === event.id ? '▾' : '▸'}</span>{event.name}
                 </button>
                 <ScoreEventActions label={'Actions for event ' + event.name} items={eventActions(event)} />
+                <span><button type="button" class="score-icon" aria-label={'Delete event ' + event.name} on:click={() => remove('event', event, (withdrawn) => ({ ...eventPath(event), action: 'event.remove', withdrawn }))}>×</button></span>
               </div>
               {#if selectedEventId === event.id}
                 <ul>
@@ -233,15 +232,14 @@
                           <span class="score-event-chevron" aria-hidden="true">{selectedDivisionId === division.id ? '▾' : '▸'}</span>{division.name}
                         </button>
                         <ScoreEventActions label={'Actions for division ' + division.name} items={divisionActions(event, division)} />
+                        <span><button type="button" class="score-icon" aria-label={'Delete division ' + division.name} on:click={() => remove('division', division, (withdrawn) => ({ ...divisionPath(event, division), action: 'division.remove', withdrawn }))}>×</button></span>
                       </div>
                       {#if selectedDivisionId === division.id}
                         <ul>
                           {#each division.teams as team (team.id)}
                             <li class="score-event-tree-row">
                               <button type="button" aria-pressed={selectedTeamId === team.id} on:click={() => selectedTeamId = team.id}>{team.name}</button>
-                              <ScoreEventActions label={'Actions for team ' + team.name} items={[
-                                { label: 'Remove team', run: () => remove('team', team, (withdrawn) => ({ ...teamPath(event, division, team), action: 'team.remove', withdrawn })) },
-                              ]} />
+                              <span><button type="button" class="score-icon" aria-label={'Delete team ' + team.name} on:click={() => remove('team', team, (withdrawn) => ({ ...teamPath(event, division, team), action: 'team.remove', withdrawn }))}>×</button></span>
                             </li>
                           {/each}
                           <li><button type="button" class="score-text-button" on:click={() => addTeam(event, division)}>+ Add team</button></li>

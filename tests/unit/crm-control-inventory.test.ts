@@ -78,7 +78,7 @@ const reviewedControlCounts: Record<string, number> = {
   "live-scores/ScoreEventDialog.svelte": 1,
   "live-scores/ScoreEventEditor.svelte": 8,
   "live-scores/ScoreEventImport.svelte": 4,
-  "live-scores/ScoreEventsWorkspace.svelte": 10,
+  "live-scores/ScoreEventsWorkspace.svelte": 13,
   "messages/AnnouncementPublishReview.svelte": 4,
   "messages/CompactAnnouncementComposer.svelte": 14,
   "messages/CompactMessageComposer.svelte": 15,
@@ -209,7 +209,7 @@ describe('exhaustive CRM control inventory', () => {
     );
 
     expect(actual).toEqual(reviewedControlCounts);
-    expect(Object.values(actual).reduce((sum, count) => sum + count, 0)).toBe(926);
+    expect(Object.values(actual).reduce((sum, count) => sum + count, 0)).toBe(929);
   });
 
   it('keeps every inventoried CRM component reachable from a production entry point', () => {

@@ -39,12 +39,11 @@ describe('Event results', () => {
       : routeList(route));
     render(Workspace, { tenantId: 'tenant-a', scope: 'owner:tenant-a' });
     expect(await screen.findByRole('cell', { name: '0' })).toBeVisible();
-    await fireEvent.click(screen.getByLabelText('Actions for team Circuit Breakers'));
-    await fireEvent.click(screen.getByRole('button', { name: 'Remove team' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Delete team Circuit Breakers' }));
     const dialog = within(screen.getByRole('dialog'));
     expect(dialog.getByText(/withdraws 1 published score/)).toBeVisible();
     expect(dialog.getByText(/stays in the program’s Teams directory/)).toBeVisible();
-    await fireEvent.click(dialog.getByRole('button', { name: 'Remove team' }));
+    await fireEvent.click(dialog.getByRole('button', { name: 'Delete team' }));
     await waitFor(() => expect(request).toHaveBeenCalledWith(base + '/mutations', {
       method: 'POST',
       body: expect.objectContaining({
