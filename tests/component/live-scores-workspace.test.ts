@@ -187,7 +187,7 @@ describe('Live Scores workspace', () => {
     api.save.mockResolvedValue(board({ status: 'live', started: true, division: 'Varsity', eventId: 'event-1', scores: [8, 0], revision: 1 }));
     await fireEvent.input(screen.getByLabelText('Division'), { target: { value: 'Varsity' } });
     await fireEvent.input(screen.getByLabelText('Live score for team 1'), { target: { value: '8' } });
-    await fireEvent.click(screen.getByRole('button', { name: 'Save', exact: true }));
+    await fireEvent.click(screen.getByRole('button', { name: /^Save$/ }));
     await waitFor(() => expect(api.save).toHaveBeenLastCalledWith('tenant-a', expect.objectContaining({
       action: 'edit', revision: 0, division: 'Varsity', eventId: 'event-1', scores: [8, 0],
     }), 'game-1'));
