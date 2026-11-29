@@ -12,6 +12,9 @@
 
   export let tenantId: string;
   export let scope: string;
+  export let showManager = true;
+  export let showImport = false;
+  export let onCloseImport: (published: boolean) => void = () => {};
 
   let events: ScoringEvent[] = [];
   let directory: DirectoryTeam[] = [];
@@ -23,7 +26,7 @@
   let error = '';
   let editorError = '';
   let edit: ScoreEventEdit | null = null;
-  let importing = false;
+  let published = false;
   let alive = false;
   let loadVersion = 0;
   let operationId = '';
@@ -37,7 +40,7 @@
 
   onMount(() => {
     alive = true;
-    void load();
+    if (showManager) void load();
     return () => { alive = false; };
   });
 
@@ -198,9 +201,9 @@
 
 <svelte:head><link rel="stylesheet" href={styles} /></svelte:head>
 
-<div class="score-event-workspace" aria-label="Event results">
+{#if showManager}
+<div class="score-event-workspace" aria-label="Manage scoring events">
   <div class="score-event-toolbar">
-    <button type="button" class="crm-ui-button-secondary" on:click={() => { notice = ''; importing = true; }}>Import CSV</button>
     <button type="button" class="crm-ui-button-primary" on:click={() => editName('New event', 'Event name', (name) => ({ action: 'event.add', name }))}>+ New event</button>
   </div>
 
@@ -208,11 +211,9 @@
   {#if error}<p class="score-error" role="alert">{error} <button type="button" class="score-text-button" on:click={() => void load()}>Retry</button></p>{/if}
   {#if loading && !events.length}
     <p class="score-empty" role="status">Loading event results…</p>
-  {:else if !error || events.length}
+  {:else if events.length}
     <div class="score-event-layout">
       <nav class="score-event-panel" aria-label="Events and divisions">
-        <h3>Events and divisions</h3>
-        {#if !events.length}<p>Create an event or import scores from a CSV.</p>{/if}
         <ul class="score-event-tree">
           {#each events as event (event.id)}
             <li>
@@ -255,11 +256,11 @@
         </ul>
       </nav>
 
-      <section class="score-event-panel" aria-label="Team scores">
-        {#if selectedEvent && selectedDivision && selectedTeam}
-          {@const event = selectedEvent}
-          {@const division = selectedDivision}
-          {@const team = selectedTeam}
+      {#if selectedEvent && selectedDivision && selectedTeam}
+        {@const event = selectedEvent}
+        {@const division = selectedDivision}
+        {@const team = selectedTeam}
+        <section class="score-event-panel" aria-label="Team scores">
           <div class="score-event-heading">
             <div><p>{event.name} / {division.name}</p><h3>{team.name}</h3></div>
             <button type="button" class="crm-ui-button-secondary" on:click={() => editName('Add challenge', 'Challenge name', (name) => ({ ...teamPath(event, division, team), action: 'challenge.add', name }))}>+ Add challenge</button>
@@ -283,14 +284,18 @@
               </tbody>
             </table>
           {:else}<p>Add a challenge to enter this team’s scores.</p>{/if}
-        {:else}
-          <h3>Team scores</h3>
-          <p>Select a team within a division to manage its challenges and scores.</p>
-        {/if}
-      </section>
+        </section>
+      {/if}
     </div>
   {/if}
 
   {#if edit}<ScoreEventEditor {edit} teams={availableTeams} {busy} error={editorError} onClose={closeEditor} onSave={(command) => void save(command)} />{/if}
-  {#if importing}<ScoreEventImport {tenantId} {scope} onClose={() => importing = false} onPublished={() => void load()} />{/if}
 </div>
+{/if}
+{#if showImport}
+  <ScoreEventImport {tenantId} {scope} onClose={() => {
+    onCloseImport(published);
+    if (published) void load();
+    published = false;
+  }} onPublished={() => published = true} />
+{/if}

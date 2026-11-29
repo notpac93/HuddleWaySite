@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import { BackendApiError } from '../../../lib/api/BackendApi';
   import { scoreEventsApi, type ScoreImportReview } from '../../../lib/api/ScoreEventsApi';
-  import { parseScoreEventCsv, scoreEventCsvTemplate } from '../../../lib/ui/scoreEventCsv';
+  import { parseScoreEventCsv } from '../../../lib/ui/scoreEventCsv';
   import ScoreEventDialog from './ScoreEventDialog.svelte';
 
   export let tenantId: string;
@@ -16,7 +16,6 @@
   let applying = false;
   let stale = false;
   let alive = false;
-  const templateUrl = 'data:text/csv;charset=utf-8,' + encodeURIComponent(scoreEventCsvTemplate);
   $: storageKey = 'huddleway.score-event-import:' + scope;
 
   function remember(id: string | null) {
@@ -112,7 +111,6 @@
   {#if !review?.progress?.done}
     <div class="score-event-csv-controls">
       <label>CSV file<input type="file" accept=".csv,text/csv" disabled={working || applying} on:change={(event) => void selectFile(event.currentTarget)} /></label>
-      <a class="crm-ui-button-secondary" href={templateUrl} download="live-scores-template.csv">Download CSV template</a>
     </div>
     {#if !review}<p>Use one row per team and challenge. Repeat the full event, division, and team names on each row.</p>{/if}
   {/if}
@@ -157,6 +155,7 @@
   {/if}
 
   <footer>
+    <a class="score-event-template" href="/live-scores-template.csv" download="live-scores-template.csv" aria-label="Download CSV template">CSV template</a>
     <button type="button" class="crm-ui-button-secondary" disabled={applying} on:click={onClose}>{review?.progress?.done ? 'Done' : 'Close'}</button>
     {#if review?.id && !review.progress?.done}
       <button type="button" class="crm-ui-button-primary" disabled={working || applying || stale} on:click={() => void publish()}>{applying ? 'Publishing…' : 'Publish final scores'}</button>

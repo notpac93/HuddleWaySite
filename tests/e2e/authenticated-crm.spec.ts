@@ -692,9 +692,19 @@ test('owner previews a Live Scores CSV and publishes it from the event hierarchy
   });
   await signIn(page, email);
   await openCrmTab(page, 'Live Scores', Boolean(testInfo.project.use.isMobile));
-  await expect(page.getByRole('button', { name: 'Event results', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Manage events', exact: true })).toHaveAttribute('aria-expanded', 'false');
   await page.getByRole('button', { name: 'Import CSV', exact: true }).click();
   const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  const centerOffset = await dialog.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    return Math.max(
+      Math.abs((rect.left + rect.right - innerWidth) / 2),
+      Math.abs((rect.top + rect.bottom - innerHeight) / 2),
+    );
+  });
+  expect(centerOffset).toBeLessThan(4);
+  await expect(dialog.getByRole('link', { name: 'Download CSV template' })).toHaveAttribute('href', '/live-scores-template.csv');
   await dialog.getByLabel('CSV file').setInputFiles({
     name: 'scores.csv', mimeType: 'text/csv',
     buffer: Buffer.from('Event Name,Division Name,Team Name,Challenge Name,Score\nState Tech Games,Middle School,Circuit Breakers,Obstacle Course,100'),
@@ -706,7 +716,6 @@ test('owner previews a Live Scores CSV and publishes it from the event hierarchy
   await dialog.getByRole('button', { name: 'Done' }).click();
   await expect(page.getByRole('button', { name: 'State Tech Games', exact: true })).toBeVisible();
   await expect(page.getByRole('row', { name: /Obstacle Course 100/ })).toBeVisible();
-  await page.getByRole('button', { name: 'Live boards', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Start your first game' })).toBeVisible();
 });
 

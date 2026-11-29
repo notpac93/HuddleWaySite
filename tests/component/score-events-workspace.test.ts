@@ -80,8 +80,7 @@ describe('Event results', () => {
       if (route === base + '/imports/import-1/apply') return apply();
       return routeList(route);
     });
-    render(Workspace, { tenantId: 'tenant-a', scope: 'owner:tenant-a' });
-    await fireEvent.click(screen.getByRole('button', { name: 'Import CSV' }));
+    render(Workspace, { tenantId: 'tenant-a', scope: 'owner:tenant-a', showManager: false, showImport: true });
     const dialog = within(screen.getByRole('dialog'));
     expect(dialog.getByRole('link', { name: 'Download CSV template' })).toHaveAttribute('download', 'live-scores-template.csv');
     const file = new File([''], 'results.csv', { type: 'text/csv' });

@@ -26,6 +26,8 @@
   let eventId = board?.eventId || event?.id || '';
   $: locked = Boolean(board?.started || board?.status === 'live' || board?.status === 'final');
   $: isFinal = board?.status === 'final';
+  $: canCorrectScores = board?.status === 'live' || isFinal;
+  const nameLimit = board?.importedFromCsv ? 160 : 40;
   function count(value: number) {
     names = Array.from({ length: value }, (_, i) => names[i] || '');
     players = Array.from({ length: value }, (_, i) => players[i] || []);
@@ -34,10 +36,9 @@
   function submit() {
     onSave({ title: title.trim(), names: names.map(n => n.trim()), display,
       eventId: eventId || null,
-      ...(teamChallenges
-        ? { division: division.trim() || null }
-        : { players: players.map(team => team.map(p => ({ ...p, name: p.name.trim() }))) }),
-      ...(isFinal ? { scores } : {}),
+      division: division.trim() || null,
+      ...(!teamChallenges ? { players: players.map(team => team.map(p => ({ ...p, name: p.name.trim() }))) } : {}),
+      ...(canCorrectScores ? { scores } : {}),
       ...(board ? { action: 'edit', revision: board.revision } : {}) });
   }
 </script>
@@ -46,14 +47,12 @@
     <form on:submit|preventDefault={submit}>
       <header><h2 id="score-setup-title">{isFinal ? 'Final score' : board ? (teamChallenges ? 'Challenge details' : 'Game details') : (teamChallenges ? 'New challenge' : 'New game')}</h2><button type="button" class="score-icon" aria-label={teamChallenges ? 'Close challenge setup' : 'Close game setup'} disabled={busy} on:click={onClose}>×</button></header>
       <label>{teamChallenges ? 'Challenge' : 'Game'}<input required maxlength="80" bind:value={title} placeholder={teamChallenges ? 'Challenge name' : 'Game name'} /></label>
-      {#if !locked}
-        <div class="score-setup-grid">
-          <label>Participants<select aria-label="Participants" value={names.length} on:change={e => count(Number(e.currentTarget.value))}>{#each Array.from({ length: 7 }, (_, i) => i + 2) as n}<option value={n}>{n}</option>{/each}</select></label>
-          <label>Event<select bind:value={eventId}><option value="">Standalone</option>{#each events as item (item.id)}<option value={item.id}>{item.title}</option>{/each}{#if event && !events.some(e => e.id === event?.id)}<option value={event.id}>{event.title}</option>{/if}</select></label>
-        </div>
-      {/if}
-      {#if teamChallenges}<label>Division<input maxlength="80" bind:value={division} placeholder="e.g. Elementary" /></label>{/if}
-      <div class="score-name-grid">{#each names as name, i}<label>Team {i + 1}<input aria-label={`Team ${i + 1}`} required maxlength="40" bind:value={names[i]} placeholder={`Team ${i + 1}`} /></label>{#if isFinal}<label>Score<input aria-label={`Final score for team ${i + 1}`} type="number" inputmode="numeric" min="0" max="999999" step="1" required bind:value={scores[i]} /></label>{/if}{/each}</div>
+      <div class="score-setup-grid">
+        {#if !locked}<label>Participants<select aria-label="Participants" value={names.length} on:change={e => count(Number(e.currentTarget.value))}>{#each Array.from({ length: 7 }, (_, i) => i + 2) as n}<option value={n}>{n}</option>{/each}</select></label>{/if}
+        <label>Event<select bind:value={eventId}><option value="">Standalone</option>{#each events as item (item.id)}<option value={item.id}>{item.title}</option>{/each}{#if eventId && !events.some(e => e.id === eventId)}<option value={eventId}>{event?.title || 'Linked event'}</option>{/if}</select></label>
+        <label>Division<input maxlength="80" bind:value={division} placeholder="e.g. Elementary" /></label>
+      </div>
+      <div class="score-name-grid">{#each names as name, i}<label>Team {i + 1}<input aria-label={`Team ${i + 1}`} required maxlength={nameLimit} bind:value={names[i]} placeholder={`Team ${i + 1}`} /></label>{#if canCorrectScores}<label>Score<input aria-label={`${isFinal ? 'Final' : 'Live'} score for team ${i + 1}`} type="number" inputmode="numeric" min="0" max="999999" step="1" required bind:value={scores[i]} /></label>{/if}{/each}</div>
       {#if !teamChallenges}<div class="score-roster-setup">{#each names as name, i}<section><h3>{name || `Team ${i + 1}`}</h3>{#each players[i] || [] as player, j (player.id)}<label>Public player name<input required maxlength="40" bind:value={players[i][j].name} /></label>{/each}<button type="button" class="score-text-button" disabled={busy || (players[i]?.length || 0) >= 50} on:click={() => addPlayer(i)}>+ Player</button></section>{/each}</div>{/if}
       {#if !locked}<fieldset><legend>Display</legend><div class="score-display-options"><button type="button" aria-pressed={display === 'duel'} disabled={names.length !== 2} on:click={() => display = 'duel'}><span aria-hidden="true">▯ ▯</span>1v1</button><button type="button" aria-pressed={display === 'bars'} on:click={() => display = 'bars'}><span aria-hidden="true">▂ ▆ ▃</span>Bars</button></div></fieldset>{/if}
       {#if error}<p role="alert" class="score-error">{error}</p>{/if}

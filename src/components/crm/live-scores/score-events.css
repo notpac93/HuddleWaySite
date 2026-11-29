@@ -98,6 +98,10 @@
 .score-event-table-scroll { overflow: auto; max-block-size: 45dvh; }
 
 .score-event-dialog {
+  position:fixed;
+  inset:0;
+  margin:auto;
+  height:fit-content;
   width: min(480px, calc(100vw - 24px));
   max-width: none;
   max-height: calc(100dvh - 24px);
@@ -129,3 +133,6 @@
   .score-event-layout { grid-template-columns: minmax(0, 1fr); }
   .score-event-dialog :is(input, select) { font-size: 16px; }
 }
+
+.score-event-template { margin-inline-end:auto; padding:6px 8px; font-size:.8rem; color:var(--crm-brand-link, #003366); border:1px solid var(--crm-border, #dbe2ea); border-radius:8px; }
+.score-event-workspace { margin-bottom:16px; }
