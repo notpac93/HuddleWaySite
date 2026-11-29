@@ -29,6 +29,7 @@ describe('Live Scores workspace', () => {
     api.list.mockResolvedValue([board()]); api.place.mockRejectedValueOnce(new Error('Publishing failed'));
     api.save.mockResolvedValue(board({ status: 'live', started: true }));
     render(Workspace);
+    await fireEvent.click(screen.getByRole('button', { name: 'Live boards' }));
     await fireEvent.click(await screen.findByRole('button', { name: '● Start live' }));
     const publish = await screen.findByRole('button', { name: 'Publish & start' });
     await waitFor(() => expect(publish).not.toBeDisabled()); await fireEvent.click(publish);
@@ -39,6 +40,7 @@ describe('Live Scores workspace', () => {
   });
   it('publishes an already-running game without restarting or changing its score', async () => {
     api.list.mockResolvedValue([board({ status: 'live', started: true, scores: [7, 3] })]); render(Workspace);
+    await fireEvent.click(screen.getByRole('button', { name: 'Live boards' }));
     await fireEvent.click(await screen.findByRole('button', { name: 'Show in app' }));
     const publish = await screen.findByRole('button', { name: 'Publish scores' });
     await waitFor(() => expect(publish).not.toBeDisabled()); await fireEvent.click(publish);
@@ -55,6 +57,7 @@ describe('Live Scores workspace', () => {
       return originalInterval(handler, delay, ...args) as unknown as ReturnType<typeof setInterval>;
     });
     render(Workspace);
+    await fireEvent.click(screen.getByRole('button', { name: 'Live boards' }));
     const emptyState = await screen.findByRole('heading', { name: 'Start your first game' });
     api.list.mockClear();
     let resolveRefresh!: (value: LiveScoreBoard[]) => void;
@@ -69,10 +72,13 @@ describe('Live Scores workspace', () => {
   });
   it('shows loading again when switching to a different program', async () => {
     render(Workspace);
+    await fireEvent.click(screen.getByRole('button', { name: 'Live boards' }));
     await screen.findByRole('heading', { name: 'Start your first game' });
     let resolveNew!: (value: LiveScoreBoard[]) => void;
     api.list.mockImplementationOnce(() => new Promise(resolve => resolveNew = resolve));
     tenant.set('tenant-b');
+    await tick();
+    await fireEvent.click(screen.getByRole('button', { name: 'Live boards' }));
     await screen.findByText('Loading scores…');
     expect(screen.queryByRole('heading', { name: 'Start your first game' })).toBeNull();
     resolveNew([]);
@@ -84,6 +90,7 @@ describe('Live Scores workspace', () => {
     const pane = document.createElement('main');
     shell.appendChild(pane); document.body.appendChild(shell);
     const view = render(Workspace, { target: pane });
+    await fireEvent.click(screen.getByRole('button', { name: 'Live boards' }));
     await screen.findByRole('heading', { name: 'Start your first game' });
     await fireEvent.click(screen.getAllByRole('button', { name: /New game/ })[0]);
     const dialog = screen.getByRole('dialog');
@@ -101,6 +108,7 @@ describe('Live Scores workspace', () => {
       return game;
     });
     render(Workspace);
+    await fireEvent.click(screen.getByRole('button', { name: 'Live boards' }));
     await screen.findByRole('heading', { name: 'Start your first game' });
     await fireEvent.click(screen.getAllByRole('button', { name: /New game/ })[0]);
     const form = within(screen.getByRole('dialog'));
@@ -162,6 +170,7 @@ describe('Live Scores workspace', () => {
     api.list.mockResolvedValue([live]);
     api.save.mockResolvedValue({ ...live, division: 'Elementary' });
     render(Workspace);
+    await fireEvent.click(screen.getByRole('button', { name: 'Live boards' }));
     await fireEvent.click(await screen.findByRole('button', { name: 'Select HuddleWay' }));
     expect(screen.queryByRole('button', { name: /Legacy Player/ })).toBeNull();
     await fireEvent.click(screen.getByRole('button', { name: 'Edit Robotics · Middle School' }));
@@ -218,10 +227,12 @@ describe('Live Scores workspace', () => {
     let resolveOld!: (value: LiveScoreBoard[]) => void;
     api.list.mockImplementation((id: string) => id === 'tenant-a' ? new Promise(resolve => resolveOld = resolve) : Promise.resolve([]));
     render(Workspace);
+    await fireEvent.click(screen.getByRole('button', { name: 'Live boards' }));
     await waitFor(() => expect(api.list).toHaveBeenCalledWith('tenant-a'));
     tenant.set('tenant-b');
     await waitFor(() => expect(api.list).toHaveBeenCalledWith('tenant-b'));
     resolveOld([board({ title: 'Private old game' })]);
+    await fireEvent.click(screen.getByRole('button', { name: 'Live boards' }));
     await screen.findByRole('heading', { name: 'Start your first game' });
     expect(screen.queryByText('Private old game')).toBeNull();
     expect(get(tenant)).toBe('tenant-b');

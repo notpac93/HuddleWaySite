@@ -7,12 +7,6 @@ export type ScoringTeam = DirectoryTeam & { directoryId: string; challenges: Sco
 export type ScoringDivision = { id: string; name: string; teams: ScoringTeam[] };
 export type ScoringEvent = { id: string; name: string; revision: number; divisions: ScoringDivision[] };
 
-export function findScoringEvent(events: ScoringEvent[], name: string): ScoringEvent | undefined {
-  const key = (value: string) => value.trim().replace(/\s+/g, ' ').toLowerCase();
-  const nameKey = key(name);
-  return nameKey ? events.find((event) => key(event.name) === nameKey) : undefined;
-}
-
 type EditPath = { eventId: string; revision: number };
 type DivisionPath = EditPath & { divisionId: string };
 type TeamPath = DivisionPath & { teamId: string };

@@ -38,6 +38,9 @@ describe('Event results', () => {
       ? Promise.resolve({ eventId: event.id, withdrawn: 1 })
       : routeList(route));
     render(Workspace, { tenantId: 'tenant-a', scope: 'owner:tenant-a' });
+    await fireEvent.click(await screen.findByRole('button', { name: 'State Tech Games', exact: true }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Middle School', exact: true }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Circuit Breakers', exact: true }));
     expect(await screen.findByRole('cell', { name: '0' })).toBeVisible();
     await fireEvent.click(screen.getByRole('button', { name: 'Delete team Circuit Breakers' }));
     const dialog = within(screen.getByRole('dialog'));
@@ -58,7 +61,9 @@ describe('Event results', () => {
       ? Promise.resolve({ eventId: event.id, createdId: 'new-membership', withdrawn: 0 })
       : routeList(route));
     render(Workspace, { tenantId: 'tenant-a', scope: 'owner:tenant-a' });
-    await fireEvent.click(await screen.findByRole('button', { name: '+ Add team' }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'State Tech Games', exact: true }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Middle School', exact: true }));
+    await fireEvent.click(screen.getByRole('button', { name: '+ Add team' }));
     const dialog = within(screen.getByRole('dialog'));
     expect(dialog.getByRole('option', { name: 'Robo Hawks' })).toBeVisible();
     expect(dialog.queryByRole('option', { name: 'Circuit Breakers' })).toBeNull();
@@ -80,7 +85,8 @@ describe('Event results', () => {
       if (route === base + '/imports/import-1/apply') return apply();
       return routeList(route);
     });
-    render(Workspace, { tenantId: 'tenant-a', scope: 'owner:tenant-a', showManager: false, showImport: true });
+    render(Workspace, { tenantId: 'tenant-a', scope: 'owner:tenant-a' });
+    await fireEvent.click(screen.getByRole('button', { name: 'Import CSV', exact: true }));
     const dialog = within(screen.getByRole('dialog'));
     expect(dialog.getByRole('link', { name: 'Download CSV template' })).toHaveAttribute('download', 'live-scores-template.csv');
     const file = new File([''], 'results.csv', { type: 'text/csv' });

@@ -65,3 +65,5 @@
 .live-scores-workspace .score-player-list{padding:0 16px 12px}.live-scores-workspace .score-player-list button{width:100%;margin-top:6px;font-size:1rem}.live-scores-workspace .score-player-list strong{font-size:1.25rem}.score-roster-setup section{margin:12px 0;padding:12px;border:1px solid var(--crm-border,#d6e0eb);border-radius:14px}
 
 .score-workspace-actions { display:flex; flex-wrap:wrap; gap:8px; }
+.score-workspace-header.score-boards-header { margin-bottom: 10px; }
+.score-workspace-header .score-boards-toggle { flex: 1; text-align: start; padding: 6px; color: inherit; background: transparent; border: 0; box-shadow: none; font: inherit; font-weight: 650; }

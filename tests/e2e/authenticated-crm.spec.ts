@@ -692,6 +692,9 @@ test('owner previews a Live Scores CSV and publishes it from the event hierarchy
       } else if (body.action === 'challenge.add') {
         const team = division.teams.find((item) => item.id === body.teamId)!;
         team.challenges.push({ id: createdId, name: body.name, score: null });
+      } else if (body.action === 'score.set') {
+        const team = division.teams.find((item) => item.id === body.teamId)!;
+        team.challenges.find((item) => item.id === body.challengeId)!.score = body.score;
       } else {
         throw new Error('Unexpected scoring change ' + body.action);
       }
@@ -740,65 +743,58 @@ test('owner previews a Live Scores CSV and publishes it from the event hierarchy
   await dialog.getByRole('button', { name: 'Publish final scores' }).click();
   await expect(dialog.getByText('Final scores published.')).toBeVisible();
   await dialog.getByRole('button', { name: 'Done' }).click();
-  await expect(page.getByRole('row', { name: /Obstacle Course 100/ })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Edit scoring event Fixture Practice' }).click();
-  const editor = page.getByRole('dialog', { name: 'Edit Fixture Practice' });
-  await expect(editor.getByRole('row', { name: /Obstacle Course 100/ })).toBeVisible();
+  const eventButton = page.getByRole('button', { name: 'Fixture Practice', exact: true });
+  await expect(eventButton).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByRole('button', { name: '+ Add division', exact: true })).toHaveCount(0);
+  await eventButton.click();
+  const divisions = page.getByRole('region', { name: 'Divisions for Fixture Practice' });
+  const middleSchool = divisions.getByRole('button', { name: 'Middle School', exact: true });
 
-  await editor.getByRole('button', { name: '+ Add division', exact: true }).click();
   const addDivision = page.getByRole('dialog', { name: 'Add division', exact: true });
-  await addDivision.getByLabel('Division name').fill('High School');
-  await addDivision.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(addDivision).toBeHidden();
-  await expect(editor.getByRole('button', { name: 'High School', exact: true })).toBeVisible();
-  await editor.getByRole('button', { name: 'Middle School', exact: true }).click();
+  for (const name of ['High School', 'Elementary']) {
+    await divisions.getByRole('button', { name: '+ Add division', exact: true }).click();
+    await addDivision.getByLabel('Division name').fill(name);
+    await addDivision.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(addDivision).toBeHidden();
+    await expect(divisions.getByRole('button', { name, exact: true })).toHaveAttribute('aria-expanded', 'true');
+  }
 
-  await editor.getByRole('button', { name: '+ Add team', exact: true }).click();
+  await middleSchool.click();
+  const teams = divisions.getByRole('region', { name: 'Teams in Middle School' });
+  await teams.getByRole('button', { name: 'Circuit Breakers', exact: true }).click();
+  await expect(teams.getByRole('row', { name: /Obstacle Course 100/ })).toBeVisible();
+
+  await teams.getByRole('button', { name: '+ Add team', exact: true }).click();
   const addTeam = page.getByRole('dialog', { name: 'Add team to Middle School' });
   await addTeam.getByLabel('Program team').selectOption('robo');
   await addTeam.getByRole('button', { name: 'Add team', exact: true }).click();
   await expect(addTeam).toBeHidden();
-  await expect(editor.getByRole('button', { name: 'Circuit Breakers', exact: true })).toBeVisible();
-  await expect(editor.getByRole('button', { name: 'Robo Hawks', exact: true })).toBeVisible();
+  await expect(teams.getByRole('button', { name: 'Circuit Breakers', exact: true })).toBeVisible();
+  await expect(teams.getByRole('button', { name: 'Robo Hawks', exact: true })).toHaveAttribute('aria-expanded', 'true');
 
+  const challenges = teams.getByRole('region', { name: 'Challenges for Robo Hawks' });
   for (const name of ['Design Review', 'Robot Relay']) {
-    await editor.getByRole('button', { name: '+ Add challenge', exact: true }).click();
+    await challenges.getByRole('button', { name: '+ Add challenge', exact: true }).click();
     const addChallenge = page.getByRole('dialog', { name: 'Add challenge', exact: true });
     await addChallenge.getByLabel('Challenge name').fill(name);
     await addChallenge.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(addChallenge).toBeHidden();
-    await expect(editor.getByRole('rowheader', { name })).toBeVisible();
+    await expect(challenges.getByRole('rowheader', { name, exact: true })).toBeVisible();
   }
-  await expect(editor.getByRole('rowheader', { name: 'Design Review' })).toBeVisible();
-  await editor.getByRole('button', { name: 'Close dialog' }).click();
-  await expect(page.getByRole('heading', { name: 'Start your first game' })).toBeVisible();
+  await challenges.getByRole('button', { name: 'Add score for Design Review', exact: true }).click();
+  const addScore = page.getByRole('dialog', { name: 'Add score for Design Review', exact: true });
+  await addScore.getByRole('spinbutton').fill('0');
+  await addScore.getByRole('button', { name: 'Save final score', exact: true }).click();
+  await expect(challenges.getByRole('row', { name: /Design Review 0/ })).toBeVisible();
+  await eventButton.click();
+  await expect(divisions).toBeHidden();
 
+  await page.getByRole('button', { name: 'Live boards', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Start your first game' })).toBeVisible();
   await page.getByRole('button', { name: '+ New game', exact: true }).first().click();
   const boardSetup = page.getByRole('dialog', { name: 'New game' });
-  await boardSetup.getByLabel('Game', { exact: true }).fill('In-progress board name');
-  await boardSetup.getByRole('button', { name: 'Edit event structure' }).click();
-  const structure = page.getByRole('dialog', { name: 'Edit event structure' });
-  await expect(structure.getByRole('button', { name: 'High School', exact: true })).toBeVisible();
-  await structure.getByRole('button', { name: 'Close dialog' }).click();
-  await expect(boardSetup.getByLabel('Game', { exact: true })).toHaveValue('In-progress board name');
-
-  await boardSetup.getByRole('combobox', { name: 'Event', exact: true }).selectOption('event-e2e');
-  const boardDivision = boardSetup.getByLabel('Division', { exact: true });
-  await boardDivision.fill('Middle School');
-  await boardSetup.getByRole('button', { name: '+ Add division', exact: true }).click();
-  for (const name of ['Elementary', 'Open']) {
-    await expect(addDivision).toBeVisible();
-    await addDivision.getByLabel('Division name').fill(name);
-    await addDivision.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(addDivision).toBeHidden();
-    await expect(editor.getByRole('button', { name, exact: true })).toBeVisible();
-    if (name === 'Elementary') await editor.getByRole('button', { name: '+ Add division', exact: true }).click();
-  }
-  await editor.getByRole('button', { name: 'Close dialog' }).click();
-  await expect(boardDivision).toHaveValue('Middle School');
-  await expect(boardSetup.locator('datalist option')).toHaveCount(4);
-  await expect(boardSetup.locator('datalist option[value="Open"]')).toHaveCount(1);
-  await expect(boardSetup.getByLabel('Game', { exact: true })).toHaveValue('In-progress board name');
+  await expect(boardSetup.getByRole('button', { name: 'Edit event structure' })).toHaveCount(0);
+  await expect(boardSetup.getByLabel('Division', { exact: true })).toBeVisible();
 });
 
 test('event tap-to-edit stays compact and saves automatic season enrollment', async ({ page }, testInfo) => {

@@ -12,26 +12,19 @@
 
   export let tenantId: string;
   export let scope: string;
-  export let showManager = true;
-  export let initialEventId = '';
-  export let initialDivisionName = '';
-  export let initialAddDivision = false;
-  export let showImport = false;
-  export let onCloseImport: (published: boolean) => void = () => {};
 
   let events: ScoringEvent[] = [];
   let directory: DirectoryTeam[] = [];
-  let selectedEventId = initialEventId;
-  let preferredDivision = initialDivisionName.trim().toLowerCase();
-  let openAddDivision = initialAddDivision;
+  let selectedEventId = '';
   let selectedDivisionId = '';
   let selectedTeamId = '';
+  let showImport = false;
+  let published = false;
   let loading = true;
   let busy = false;
   let error = '';
   let editorError = '';
   let edit: ScoreEventEdit | null = null;
-  let published = false;
   let alive = false;
   let loadVersion = 0;
   let operationId = '';
@@ -40,12 +33,11 @@
 
   $: selectedEvent = events.find((event) => event.id === selectedEventId);
   $: selectedDivision = selectedEvent?.divisions.find((division) => division.id === selectedDivisionId);
-  $: selectedTeam = selectedDivision?.teams.find((team) => team.id === selectedTeamId);
   $: availableTeams = directory.filter((team) => !selectedDivision?.teams.some((member) => member.directoryId === team.id));
 
   onMount(() => {
     alive = true;
-    if (showManager) void load();
+    void load();
     return () => { alive = false; };
   });
 
@@ -58,17 +50,11 @@
       if (!alive || loadVersion !== version) return;
       events = result.events.sort((a, b) => a.name.localeCompare(b.name));
       directory = result.teams.sort((a, b) => a.name.localeCompare(b.name));
-      const event = events.find((row) => row.id === selectedEventId) ?? events[0];
-      const division = event?.divisions.find((row) => row.id === selectedDivisionId)
-        ?? (preferredDivision ? event?.divisions.find((row) => row.name.trim().toLowerCase() === preferredDivision) : undefined)
-        ?? event?.divisions[0];
-      preferredDivision = '';
-      const team = division?.teams.find((row) => row.id === selectedTeamId) ?? division?.teams[0];
-      selectedEventId = event?.id ?? '';
-      selectedDivisionId = division?.id ?? '';
-      selectedTeamId = team?.id ?? '';
-      if (openAddDivision && event?.id === initialEventId) addDivision(event);
-      openAddDivision = false;
+      const event = events.find((row) => row.id === selectedEventId);
+      const division = event?.divisions.find((row) => row.id === selectedDivisionId);
+      if (!event) selectedEventId = '';
+      if (!division) selectedDivisionId = '';
+      if (!division?.teams.some((row) => row.id === selectedTeamId)) selectedTeamId = '';
     } catch (cause) {
       if (alive && loadVersion === version) error = cause instanceof Error ? cause.message : 'Event results could not be loaded.';
     } finally {
@@ -77,22 +63,13 @@
   }
 
   function selectEvent(event: ScoringEvent) {
-    if (selectedEventId === event.id) {
-      selectedEventId = selectedDivisionId = selectedTeamId = '';
-      return;
-    }
-    selectedEventId = event.id;
-    selectedDivisionId = event.divisions[0]?.id ?? '';
-    selectedTeamId = event.divisions[0]?.teams[0]?.id ?? '';
+    selectedEventId = selectedEventId === event.id ? '' : event.id;
+    selectedDivisionId = selectedTeamId = '';
   }
 
   function selectDivision(division: ScoringDivision) {
-    if (selectedDivisionId === division.id) {
-      selectedDivisionId = selectedTeamId = '';
-      return;
-    }
-    selectedDivisionId = division.id;
-    selectedTeamId = division.teams[0]?.id ?? '';
+    selectedDivisionId = selectedDivisionId === division.id ? '' : division.id;
+    selectedTeamId = '';
   }
 
   function editItem(spec: ScoreEventEdit) {
@@ -215,101 +192,98 @@
 
 <svelte:head><link rel="stylesheet" href={styles} /></svelte:head>
 
-{#if showManager}
-<div class="score-event-workspace" aria-label="Manage scoring events">
-  <div class="score-event-toolbar">
+<header class="score-workspace-header">
+  <h2 class="crm-ui-page-title" id="live-scores-title">Live Scores</h2>
+  <div class="score-workspace-actions">
+    <button type="button" class="crm-ui-button-secondary" on:click={() => { published = false; showImport = true; }}>Import CSV</button>
     <button type="button" class="crm-ui-button-primary" on:click={() => editName('New event', 'Event name', (name) => ({ action: 'event.add', name }))}>+ New event</button>
   </div>
+</header>
 
+<div class="score-event-workspace" aria-label="Scoring events">
   {#if notice}<p class="score-event-notice" role="status">{notice}</p>{/if}
   {#if error}<p class="score-error" role="alert">{error} <button type="button" class="score-text-button" on:click={() => void load()}>Retry</button></p>{/if}
   {#if loading && !events.length}
-    <p class="score-empty" role="status">Loading event results…</p>
-  {:else if events.length}
-    <div class="score-event-layout">
-      <nav class="score-event-panel" aria-label="Events and divisions">
-        <ul class="score-event-tree">
-          {#each events as event (event.id)}
-            <li>
-              <div class="score-event-tree-row">
-                <button type="button" aria-expanded={selectedEventId === event.id} on:click={() => selectEvent(event)}>
-                  <span class="score-event-chevron" aria-hidden="true">{selectedEventId === event.id ? '▾' : '▸'}</span>{event.name}
-                </button>
-                <ScoreEventActions label={'Actions for event ' + event.name} items={eventActions(event)} />
-                <span><button type="button" class="score-icon" aria-label={'Delete event ' + event.name} on:click={() => remove('event', event, (withdrawn) => ({ ...eventPath(event), action: 'event.remove', withdrawn }))}>×</button></span>
-              </div>
-              {#if selectedEventId === event.id}
-                <ul>
-                  {#each event.divisions as division (division.id)}
-                    <li>
-                      <div class="score-event-tree-row">
-                        <button type="button" aria-expanded={selectedDivisionId === division.id} on:click={() => selectDivision(division)}>
-                          <span class="score-event-chevron" aria-hidden="true">{selectedDivisionId === division.id ? '▾' : '▸'}</span>{division.name}
-                        </button>
-                        <ScoreEventActions label={'Actions for division ' + division.name} items={divisionActions(event, division)} />
-                        <span><button type="button" class="score-icon" aria-label={'Delete division ' + division.name} on:click={() => remove('division', division, (withdrawn) => ({ ...divisionPath(event, division), action: 'division.remove', withdrawn }))}>×</button></span>
-                      </div>
-                      {#if selectedDivisionId === division.id}
-                        <ul>
-                          {#each division.teams as team (team.id)}
-                            <li class="score-event-tree-row">
-                              <button type="button" aria-pressed={selectedTeamId === team.id} on:click={() => selectedTeamId = team.id}>{team.name}</button>
-                              <span><button type="button" class="score-icon" aria-label={'Delete team ' + team.name} on:click={() => remove('team', team, (withdrawn) => ({ ...teamPath(event, division, team), action: 'team.remove', withdrawn }))}>×</button></span>
-                            </li>
-                          {/each}
-                          <li><button type="button" class="score-text-button" on:click={() => addTeam(event, division)}>+ Add team</button></li>
-                        </ul>
-                      {/if}
-                    </li>
-                  {/each}
-                  <li><button type="button" class="score-text-button" on:click={() => addDivision(event)}>+ Add division</button></li>
-                </ul>
-              {/if}
-            </li>
-          {/each}
-        </ul>
-      </nav>
+    <p class="score-empty" role="status">Loading scoring events…</p>
+  {/if}
 
-      {#if selectedEvent && selectedDivision && selectedTeam}
-        {@const event = selectedEvent}
-        {@const division = selectedDivision}
-        {@const team = selectedTeam}
-        <section class="score-event-panel" aria-label="Team scores">
+  {#each events as event (event.id)}
+    <section class="score-event-card">
+      <div class="score-event-tree-row score-event-banner">
+        <button type="button" aria-expanded={selectedEventId === event.id} on:click={() => selectEvent(event)}>
+          <span class="score-event-chevron" aria-hidden="true">{selectedEventId === event.id ? '▾' : '▸'}</span>{event.name}
+        </button>
+        <ScoreEventActions label={'Actions for event ' + event.name} items={eventActions(event)} />
+        <button type="button" class="score-icon" aria-label={'Delete event ' + event.name} on:click={() => remove('event', event, (withdrawn) => ({ ...eventPath(event), action: 'event.remove', withdrawn }))}>×</button>
+      </div>
+      {#if selectedEventId === event.id}
+        <section class="score-event-divisions" aria-label={'Divisions for ' + event.name}>
           <div class="score-event-heading">
-            <div><p>{event.name} / {division.name}</p><h3>{team.name}</h3></div>
-            <button type="button" class="crm-ui-button-secondary" on:click={() => editName('Add challenge', 'Challenge name', (name) => ({ ...teamPath(event, division, team), action: 'challenge.add', name }))}>+ Add challenge</button>
+            <h3>Divisions</h3>
+            <button type="button" class="score-text-button" on:click={() => addDivision(event)}>+ Add division</button>
           </div>
-          {#if team.challenges.length}
-            <table class="score-event-table">
-              <thead><tr><th scope="col">Challenge</th><th scope="col">Score</th><th scope="col">Actions</th></tr></thead>
-              <tbody>
-                {#each team.challenges as challenge (challenge.id)}
-                  <tr>
-                    <th scope="row">{challenge.name}</th>
-                    <td class="score-event-number">{challenge.score ?? '—'}</td>
-                    <td>
-                      <div class="score-event-row-actions">
-                        <button type="button" class="score-text-button" aria-label={(challenge.score === null ? 'Add score for ' : 'Edit score for ') + challenge.name} on:click={() => editScore(event, division, team, challenge)}>{challenge.score === null ? 'Add score' : 'Edit'}</button>
-                        <ScoreEventActions label={'Actions for challenge ' + challenge.name} items={challengeActions(event, division, team, challenge)} />
+          {#each event.divisions as division (division.id)}
+            <div class="score-event-tree-row" class:expanded={selectedDivisionId === division.id}>
+              <button type="button" aria-expanded={selectedDivisionId === division.id} on:click={() => selectDivision(division)}>
+                <span class="score-event-chevron" aria-hidden="true">{selectedDivisionId === division.id ? '▾' : '▸'}</span>{division.name}
+              </button>
+              <ScoreEventActions label={'Actions for division ' + division.name} items={divisionActions(event, division)} />
+              <button type="button" class="score-icon" aria-label={'Delete division ' + division.name} on:click={() => remove('division', division, (withdrawn) => ({ ...divisionPath(event, division), action: 'division.remove', withdrawn }))}>×</button>
+            </div>
+            {#if selectedDivisionId === division.id}
+              <section class="score-event-level" aria-label={'Teams in ' + division.name}>
+                <div class="score-event-heading">
+                  <h3>Teams</h3>
+                  <button type="button" class="score-text-button" on:click={() => addTeam(event, division)}>+ Add team</button>
+                </div>
+                {#each division.teams as team (team.id)}
+                  <div class="score-event-tree-row" class:expanded={selectedTeamId === team.id}>
+                    <button type="button" aria-expanded={selectedTeamId === team.id} on:click={() => selectedTeamId = selectedTeamId === team.id ? '' : team.id}>
+                      <span class="score-event-chevron" aria-hidden="true">{selectedTeamId === team.id ? '▾' : '▸'}</span>{team.name}
+                    </button>
+                    <button type="button" class="score-icon" aria-label={'Delete team ' + team.name} on:click={() => remove('team', team, (withdrawn) => ({ ...teamPath(event, division, team), action: 'team.remove', withdrawn }))}>×</button>
+                  </div>
+                  {#if selectedTeamId === team.id}
+                    <section class="score-event-level" aria-label={'Challenges for ' + team.name}>
+                      <div class="score-event-heading">
+                        <h3>Challenges</h3>
+                        <button type="button" class="score-text-button" on:click={() => editName('Add challenge', 'Challenge name', (name) => ({ ...teamPath(event, division, team), action: 'challenge.add', name }))}>+ Add challenge</button>
                       </div>
-                    </td>
-                  </tr>
+                      {#if team.challenges.length}
+                        <table class="score-event-scores" aria-label={'Scores for ' + team.name}>
+                          <tbody>
+                            {#each team.challenges as challenge (challenge.id)}
+                              <tr>
+                                <th scope="row">{challenge.name}</th>
+                                <td class="score-event-number">{challenge.score ?? '—'}</td>
+                                <td>
+                                  <div class="score-event-row-actions">
+                                    <button type="button" class="score-text-button" aria-label={(challenge.score === null ? 'Add score for ' : 'Edit score for ') + challenge.name} on:click={() => editScore(event, division, team, challenge)}>{challenge.score === null ? 'Add score' : 'Edit'}</button>
+                                    <ScoreEventActions label={'Actions for challenge ' + challenge.name} items={challengeActions(event, division, team, challenge)} />
+                                  </div>
+                                </td>
+                              </tr>
+                            {/each}
+                          </tbody>
+                        </table>
+                      {/if}
+                    </section>
+                  {/if}
                 {/each}
-              </tbody>
-            </table>
-          {:else}<p>Add a challenge to enter this team’s scores.</p>{/if}
+              </section>
+            {/if}
+          {/each}
         </section>
       {/if}
-    </div>
-  {/if}
+    </section>
+  {/each}
 
   {#if edit}<ScoreEventEditor {edit} teams={availableTeams} {busy} error={editorError} onClose={closeEditor} onSave={(command) => void save(command)} />{/if}
 </div>
-{/if}
+
 {#if showImport}
   <ScoreEventImport {tenantId} {scope} onClose={() => {
-    onCloseImport(published);
+    showImport = false;
     if (published) void load();
-    published = false;
   }} onPublished={() => published = true} />
 {/if}
