@@ -10,7 +10,6 @@
   export let onScore: (participant: number, delta: number, playerId?: string) => void;
   export let onAction: (action: 'start' | 'finish' | 'undo') => void;
   export let onEdit: () => void;
-  export let onPlace: () => void = () => {};
   let selected = 0;
   let expanded: number | null = null;
   let playerId: string | undefined;
@@ -49,7 +48,6 @@
     <button class="score-icon" type="button" aria-label={`Edit ${boardLabel}`} disabled={busy || !canEdit} on:click={onEdit}>✎</button>
   </header>
   {#if canEdit}
-    <button type="button" class="score-text-button" disabled={busy} on:click={onPlace}>Show in app</button>
     {#if publicLink}
       <button type="button" class="score-text-button" on:click={copyPublicLink}>Copy public link</button>
       {#if copiedLink === publicLink}<span class="score-text-button" role="status">Link copied</span>{/if}
