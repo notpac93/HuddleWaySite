@@ -5,9 +5,7 @@
   import { publicEventScoreLink } from '../../lib/crm/publicEventScoreLink';
   import { registerLiveRefresh } from '../../lib/crm/liveRefresh';
   import { liveScoresApi, type LiveScoreBoard, type ScoreEvent } from '../../lib/api/LiveScoresApi';
-  import LiveScoreSetup from './live-scores/LiveScoreSetup.svelte';
   import LiveScoreControl from './live-scores/LiveScoreControl.svelte';
-  import RemoveScoreTeam from './live-scores/RemoveScoreTeam.svelte';
   import './live-scores/live-scores.css';
 
   export let launch: { token: number; scope: string; event: ScoreEvent | null } | null = null;
@@ -84,7 +82,10 @@
   }
   function newGame() { editing = null; linkedEvent = null; error = ''; setup = true; }
   function edit(board: LiveScoreBoard) { editing = board; linkedEvent = null; error = ''; setup = true; }
-  function removeTeam(board: LiveScoreBoard) { error = ''; removing = board; }
+  function removeTeam(board: LiveScoreBoard) {
+    error = '';
+    removing = board;
+  }
   function scoreValues(board: LiveScoreBoard, participant: number, delta: number, playerId?: string) {
     return { action: 'score', participant, delta, playerId, ...(board.rosterRevision ? { rosterRevision: board.rosterRevision } : {}) };
   }
@@ -173,15 +174,26 @@
   {/if}
 {/snippet}
 {#if setup && authorized}
-  <LiveScoreSetup board={editing} event={linkedEvent} events={eventOptions} {teamChallenges} {busy} {error}
-    {canManageEvents}
-    onClose={() => { if (!busy) { setup = false; error = ''; } }}
-    onSave={(values, manageDivision) => void mutate(values, editing || undefined, undefined, manageDivision)} />
+  {#await import('./live-scores/LiveScoreSetup.svelte') then module}
+    <svelte:component this={module.default} board={editing} event={linkedEvent} events={eventOptions} {teamChallenges} {busy} {error}
+      {canManageEvents}
+      onClose={() => { if (!busy) { setup = false; error = ''; } }}
+      onSave={(values, manageDivision) => void mutate(values, editing || undefined, undefined, manageDivision)} />
+  {:catch}
+    {@render dialogLoadError()}
+  {/await}
 {/if}
 {#if removing && authorized}
-  <RemoveScoreTeam board={removing} {busy} {error}
-    onClose={() => { removing = null; error = ''; }}
-    onRemove={(participant) => {
-      if (removing) void mutate({ action: 'removeTeam', participant, revision: removing.revision }, removing);
-    }} />
+  {#await import('./live-scores/RemoveScoreTeam.svelte') then module}
+    <svelte:component this={module.default} board={removing} {busy} {error}
+      onClose={() => { removing = null; error = ''; }}
+      onRemove={(participant) => {
+        if (removing) void mutate({ action: 'removeTeam', participant, revision: removing.revision }, removing);
+      }} />
+  {:catch}
+    {@render dialogLoadError()}
+  {/await}
 {/if}
+{#snippet dialogLoadError()}
+  <div class="score-error" role="alert">Live Scores tools could not be opened. <button type="button" class="score-text-button" on:click={() => window.location.reload()}>Reload</button></div>
+{/snippet}

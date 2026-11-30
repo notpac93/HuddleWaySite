@@ -71,7 +71,7 @@ describe('Live Scores workspace', () => {
     });
     render(Workspace);
     await fireEvent.click(await screen.findByRole('button', { name: 'Edit Testing · Middle School' }));
-    const dialog = within(screen.getByRole('dialog', { name: 'Game details' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Game details' }));
     expect(dialog.getByLabelText('Division 1')).toHaveValue('Middle School');
     await fireEvent.input(dialog.getByLabelText('Event name'), { target: { value: 'State Tech Games' } });
     await fireEvent.input(dialog.getByLabelText('Division 2'), { target: { value: 'Elementary' } });
@@ -93,7 +93,8 @@ describe('Live Scores workspace', () => {
     await tick();
     render(Workspace);
     await fireEvent.click(await screen.findByRole('button', { name: 'Edit U14 basketball' }));
-    expect(screen.queryByRole('button', { name: '+ Add division' })).toBeNull();
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(dialog.queryByRole('button', { name: '+ Add division' })).toBeNull();
     expect(scoreEventsRequest).not.toHaveBeenCalled();
   });
 
@@ -125,7 +126,7 @@ describe('Live Scores workspace', () => {
     api.save.mockResolvedValue({ ...final, names: ['HuddleWay'], scores: [8], display: 'bars', revision: 4, rosterRevision: 4 });
     render(Workspace);
     await fireEvent.click(await screen.findByRole('button', { name: 'Remove team' }));
-    const dialog = within(screen.getByRole('dialog', { name: 'Remove team from game' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Remove team from game' }));
     const confirm = dialog.getByRole('button', { name: 'Remove team' });
     expect(confirm).toBeDisabled();
     await fireEvent.change(dialog.getByLabelText('Team to remove'), { target: { selectedIndex: 2 } });
@@ -192,7 +193,7 @@ describe('Live Scores workspace', () => {
     const view = render(Workspace, { target: pane });
     await screen.findByRole('heading', { name: 'Start your first game' });
     await fireEvent.click(screen.getAllByRole('button', { name: /New game/ })[0]);
-    const dialog = screen.getByRole('dialog');
+    const dialog = await screen.findByRole('dialog');
     expect(dialog.parentElement?.parentElement).toBe(shell);
     expect(pane.contains(dialog)).toBe(false);
     await fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
@@ -209,7 +210,7 @@ describe('Live Scores workspace', () => {
     render(Workspace);
     await screen.findByRole('heading', { name: 'Start your first game' });
     await fireEvent.click(screen.getAllByRole('button', { name: /New game/ })[0]);
-    const form = within(screen.getByRole('dialog'));
+    const form = within(await screen.findByRole('dialog'));
     await fireEvent.input(form.getByLabelText('Event name'), { target: { value: 'Pickup game' } });
     await fireEvent.input(form.getByLabelText('Team 1'), { target: { value: 'HuddleWay' } });
     await fireEvent.input(form.getByLabelText('Team 2'), { target: { value: 'Westside' } });
@@ -264,7 +265,7 @@ describe('Live Scores workspace', () => {
     await fireEvent.click(await screen.findByRole('button', { name: 'Select HuddleWay' }));
     expect(screen.queryByRole('button', { name: /Legacy Player/ })).toBeNull();
     await fireEvent.click(screen.getByRole('button', { name: 'Edit Robotics · Middle School' }));
-    const form = within(screen.getByRole('dialog'));
+    const form = within(await screen.findByRole('dialog'));
     expect(form.getByLabelText('Division 1')).toHaveValue('Middle School');
     expect(form.queryByLabelText('Public player name')).toBeNull();
     await fireEvent.input(form.getByLabelText('Division 1'), { target: { value: 'Elementary' } });
@@ -280,9 +281,10 @@ describe('Live Scores workspace', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.queryByRole('button', { name: /Bars/ })).toBeNull();
     await fireEvent.click(screen.getByRole('button', { name: 'Edit U14 basketball' }));
-    expect(screen.queryByLabelText('Participants')).toBeNull();
-    expect(screen.queryByRole('button', { name: /Bars/ })).toBeNull();
-    expect(screen.getByLabelText('Team 1')).toHaveValue('HuddleWay');
+    const setup = within(await screen.findByRole('dialog'));
+    expect(setup.queryByLabelText('Participants')).toBeNull();
+    expect(setup.queryByRole('button', { name: /Bars/ })).toBeNull();
+    expect(setup.getByLabelText('Team 1')).toHaveValue('HuddleWay');
     api.save.mockResolvedValue(board({ status: 'live', started: true, division: 'Varsity', eventId: 'event-1', scores: [8, 0], revision: 1 }));
     await fireEvent.input(screen.getByLabelText('Division 1'), { target: { value: 'Varsity' } });
     await fireEvent.input(screen.getByLabelText('Live score for team 1'), { target: { value: '8' } });
@@ -301,7 +303,7 @@ describe('Live Scores workspace', () => {
     expect(screen.queryByRole('button', { name: /Start live/ })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Add 1 point' })).toBeNull();
     await fireEvent.click(screen.getByRole('button', { name: 'Edit U14 basketball' }));
-    const dialog = within(screen.getByRole('dialog'));
+    const dialog = within(await screen.findByRole('dialog'));
     expect(dialog.getByRole('heading', { name: 'Final score' })).toBeVisible();
     expect(screen.queryByLabelText('Participants')).toBeNull();
     expect(dialog.getByLabelText('Final score for team 1')).toHaveValue(4);

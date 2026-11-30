@@ -135,22 +135,6 @@
     });
   }
 
-  function teamActions(event: ScoringEvent, division: ScoringDivision, team: ScoringTeam) {
-    const destinations = event.divisions.filter((item) => canMove(division, item, team));
-    const path = teamPath(event, division, team);
-    return [
-      ...(destinations.length ? [{ label: 'Move team', run: () => editItem({
-        kind: 'move', title: 'Move ' + team.name, submitLabel: 'Move team', field: 'Destination division', options: destinations,
-        command: (destinationDivisionId) => ({ ...path, action: 'team.move', destinationDivisionId }),
-      }) }] : []),
-      ...(team.score != null ? [{ label: 'Clear team score', run: () => editItem({
-        kind: 'confirm', title: 'Clear team score', submitLabel: 'Clear score',
-        message: 'Withdraw the published score for “' + team.name + '”?',
-        command: () => ({ ...path, action: 'team.score.clear' }),
-      }) }] : []),
-    ];
-  }
-
   function canMove(source: ScoringDivision, destination: ScoringDivision, team: ScoringTeam) {
     return source.id !== destination.id && !destination.teams.some((item) =>
       item.directoryId === team.directoryId || item.name.toLowerCase() === team.name.toLowerCase());
@@ -163,19 +147,11 @@
 
   function moveTeamHere(event: ScoringEvent, destination: ScoringDivision, options: ReturnType<typeof incomingTeams>) {
     editItem({
-      kind: 'move', title: 'Move a team to ' + destination.name, submitLabel: 'Move team', field: 'Team to move', options,
+      kind: 'move', title: 'Move a team to ' + destination.name, submitLabel: 'Move team', options,
       command: (id) => {
         const { source, team } = options.find((option) => option.id === id)!;
         return { ...teamPath(event, source, team), action: 'team.move', destinationDivisionId: destination.id };
       },
-    });
-  }
-
-  function editTeamScore(event: ScoringEvent, division: ScoringDivision, team: ScoringTeam) {
-    editItem({
-      kind: 'score', title: (team.score == null ? 'Add score for ' : 'Edit score for ') + team.name,
-      score: team.score ?? null, submitLabel: 'Save final score',
-      command: (score) => ({ ...teamPath(event, division, team), action: 'team.score.set', score }),
     });
   }
 
@@ -195,11 +171,14 @@
     ];
   }
 
-  function editScore(event: ScoringEvent, division: ScoringDivision, team: ScoringTeam, challenge: ScoringChallenge) {
+  function editScore(event: ScoringEvent, division: ScoringDivision, team: ScoringTeam, challenge?: ScoringChallenge) {
+    const path = teamPath(event, division, team);
+    const item = challenge ?? team;
     editItem({
-      kind: 'score', title: (challenge.score === null ? 'Add score for ' : 'Edit score for ') + challenge.name,
-      score: challenge.score, submitLabel: 'Save final score',
-      command: (score) => ({ ...teamPath(event, division, team), action: 'score.set', challengeId: challenge.id, score }),
+      kind: 'score', title: (item.score == null ? 'Add score for ' : 'Edit score for ') + item.name,
+      score: item.score ?? null, submitLabel: 'Save final score',
+      command: (score) => challenge ? { ...path, action: 'score.set', challengeId: challenge.id, score }
+        : { ...path, action: 'team.score.set', score },
     });
   }
 
@@ -294,18 +273,14 @@
               </div>
             </div>
             {#each division.teams as team (team.id)}
-              {@const actions = teamActions(event, division, team)}
               <div class="score-event-tree-row">
                 <h4>{team.name}</h4>
-                {#if actions.length}
-                  <ScoreEventActions label={'Actions for team ' + team.name} items={actions} />
-                {/if}
                 <button type="button" class="score-icon" aria-label={'Delete team ' + team.name} on:click={() => remove('team', team, (withdrawn) => ({ ...teamPath(event, division, team), action: 'team.remove', withdrawn }))}>×</button>
               </div>
               <div class="score-event-level">
                 <div class="score-event-heading">
                   {#if team.score != null}<span>Team score <strong>{team.score}</strong></span>{/if}
-                  <button type="button" class="score-text-button" aria-label={(team.score == null ? 'Add team score for ' : 'Edit team score for ') + team.name} on:click={() => editTeamScore(event, division, team)}>{team.score == null ? 'Add team score' : 'Edit team score'}</button>
+                  <button type="button" class="score-text-button" aria-label={(team.score == null ? 'Add team score for ' : 'Edit team score for ') + team.name} on:click={() => editScore(event, division, team)}>{team.score == null ? 'Add team score' : 'Edit team score'}</button>
                 </div>
               </div>
               <section class="score-event-level" aria-label={'Challenges for ' + team.name}>

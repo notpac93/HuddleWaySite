@@ -25,7 +25,6 @@ export type ScoreEventCommand =
     | { action: 'team.remove'; withdrawn: number }
     | { action: 'team.move'; destinationDivisionId: string }
     | { action: 'team.score.set'; score: number }
-    | { action: 'team.score.clear' }
     | { action: 'challenge.add'; name: string }
   ))
   | (ChallengePath & (

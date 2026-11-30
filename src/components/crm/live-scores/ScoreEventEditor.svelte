@@ -6,7 +6,7 @@
     | { kind: 'name' | 'event'; field: string; name?: string; command: (name: string, divisions: string[]) => ScoreEventCommand }
     | { kind: 'team'; command: (value: { name: string } | { directoryId: string }) => ScoreEventCommand }
     | { kind: 'score'; score: number | null; command: (score: number) => ScoreEventCommand }
-    | { kind: 'move'; field: string; options: { id: string; name: string }[]; command: (id: string) => ScoreEventCommand }
+    | { kind: 'move'; options: { id: string; name: string }[]; command: (id: string) => ScoreEventCommand }
     | { kind: 'confirm'; message: string; command: () => ScoreEventCommand }
   );
 </script>
@@ -81,9 +81,9 @@
         <input type="number" inputmode="numeric" min="0" max="999999" step="1" bind:value={score} required disabled={busy} />
       </label>
     {:else if edit.kind === 'move'}
-      <label>{edit.field}
+      <label>Team to move
         <select bind:value={destinationId} required disabled={busy}>
-          <option value="">Choose an option</option>
+          <option value="">Select a team</option>
           {#each edit.options as option (option.id)}<option value={option.id}>{option.name}</option>{/each}
         </select>
       </label>
