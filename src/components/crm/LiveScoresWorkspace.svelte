@@ -23,6 +23,7 @@
   let editing: LiveScoreBoard | null = null;
   let showBoards = false;
   let linkedEvent: ScoreEvent | null = null;
+  let divisionRefresh = 0;
   let mounted = false;
   let loadedScope = '';
   let generation = 0;
@@ -123,7 +124,7 @@
         <div role="status" class="score-empty">Loading scoring tools…</div>
       {:then module}
         {#if module}
-          <svelte:component this={module.default} tenantId={$tenantIdStore} {scope} />
+          <svelte:component this={module.default} tenantId={$tenantIdStore} {scope} {divisionRefresh} />
         {/if}
       {:catch}
         <h2 class="crm-ui-page-title" id="live-scores-title">Live Scores</h2>
@@ -161,7 +162,13 @@
   {/if}
   {/if}
 </section>
-{#if setup && authorized}<LiveScoreSetup board={editing} event={linkedEvent} events={eventOptions} {teamChallenges} {busy} {error} onClose={() => { if (!busy) { setup = false; error = ''; } }} onSave={values => void mutate(values, editing || undefined)} />{/if}
+{#if setup && authorized}
+  <LiveScoreSetup board={editing} event={linkedEvent} events={eventOptions} {teamChallenges} {busy} {error}
+    divisionTenant={canManageEvents ? $tenantIdStore : null}
+    onDivisionAdded={() => divisionRefresh++}
+    onClose={() => { if (!busy) { setup = false; error = ''; } }}
+    onSave={values => void mutate(values, editing || undefined)} />
+{/if}
 
 {#if placement && authorized}<LiveScorePlacement tenantId={$tenantIdStore} board={placement.board} start={placement.start} onClose={() => placement = null} onDone={() => {
   const request = placement; placement = null;

@@ -794,7 +794,22 @@ test('owner previews a Live Scores CSV and publishes it from the event hierarchy
   await page.getByRole('button', { name: '+ New game', exact: true }).first().click();
   const boardSetup = page.getByRole('dialog', { name: 'New game' });
   await expect(boardSetup.getByRole('button', { name: 'Edit event structure' })).toHaveCount(0);
-  await expect(boardSetup.getByLabel('Division', { exact: true })).toBeVisible();
+  await boardSetup.getByLabel('Division', { exact: true }).fill('Middle School');
+  await boardSetup.getByRole('button', { name: '+ Add division', exact: true }).click();
+  await boardSetup.getByLabel('Scoring event', { exact: true }).selectOption(event.id);
+  for (const name of ['Junior', 'Senior']) {
+    await boardSetup.getByLabel('New division name').fill(name);
+    await boardSetup.getByRole('button', { name: 'Add division', exact: true }).click();
+    await expect(boardSetup.getByRole('status')).toHaveText(name + ' added to Fixture Practice.');
+  }
+  await expect(boardSetup.getByLabel('Division', { exact: true })).toHaveValue('Middle School');
+  await expect(page.getByRole('dialog')).toHaveCount(1);
+  await boardSetup.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(boardSetup.getByLabel('New division name')).toBeHidden();
+  await boardSetup.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await eventButton.click();
+  await expect(divisions.getByRole('button', { name: 'Junior', exact: true })).toBeVisible();
+  await expect(divisions.getByRole('button', { name: 'Senior', exact: true })).toBeVisible();
 });
 
 test('event tap-to-edit stays compact and saves automatic season enrollment', async ({ page }, testInfo) => {

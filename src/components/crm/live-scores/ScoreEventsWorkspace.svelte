@@ -12,6 +12,7 @@
 
   export let tenantId: string;
   export let scope: string;
+  export let divisionRefresh = 0;
 
   let events: ScoringEvent[] = [];
   let directory: DirectoryTeam[] = [];
@@ -30,10 +31,15 @@
   let operationId = '';
   let lastCommand = '';
   let notice = '';
+  let loadedDivisionRefresh = divisionRefresh;
 
   $: selectedEvent = events.find((event) => event.id === selectedEventId);
   $: selectedDivision = selectedEvent?.divisions.find((division) => division.id === selectedDivisionId);
   $: availableTeams = directory.filter((team) => !selectedDivision?.teams.some((member) => member.directoryId === team.id));
+  $: if (alive && divisionRefresh !== loadedDivisionRefresh) {
+    loadedDivisionRefresh = divisionRefresh;
+    void load();
+  }
 
   onMount(() => {
     alive = true;

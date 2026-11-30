@@ -3,8 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { tick } from 'svelte';
 import { get } from 'svelte/store';
 const api = vi.hoisted(() => ({ list: vi.fn(), save: vi.fn(), placement: vi.fn(), place: vi.fn() }));
+const scoreEventsRequest = vi.hoisted(() => vi.fn());
 vi.mock('../../src/lib/api/LiveScoresApi', () => ({ liveScoresApi: api }));
-vi.mock('../../src/lib/api/backendClient', () => ({ backendClient: { request: vi.fn().mockResolvedValue({ events: [], teams: [] }) } }));
+vi.mock('../../src/lib/api/backendClient', () => ({ backendClient: { request: scoreEventsRequest } }));
 vi.mock('../../src/lib/authStore', async () => {
   const { writable } = await import('svelte/store');
   return { tenantIdStore: writable('tenant-a'), activeTenantRole: writable('owner'), userStore: writable({ uid: 'user-a' }) };
@@ -25,6 +26,57 @@ function board(values = {}): LiveScoreBoard {
 beforeEach(() => { tenant.set('tenant-a'); role.set('owner'); api.list.mockReset().mockResolvedValue([]); api.save.mockReset(); api.placement.mockReset().mockResolvedValue([{ id: 'home', title: 'Home', route: '/', recommended: true, placed: false }, { id: 'schedule', title: 'Schedule', route: '/schedule', recommended: true, placed: false }, { id: 'team', title: 'Falcons', route: '/team-falcons', recommended: true, placed: false }]); api.place.mockReset().mockResolvedValue({}); });
 afterEach(() => vi.restoreAllMocks());
 describe('Live Scores workspace', () => {
+  beforeEach(() => scoreEventsRequest.mockReset().mockResolvedValue({ events: [], teams: [] }));
+
+  it('adds sibling divisions from standalone Game details and keeps the game and scores intact', async () => {
+    const live = board({ title: 'Testing', division: 'Middle School', status: 'live', started: true, scores: [6, 1] });
+    api.list.mockResolvedValue([live]);
+    const event = { id: 'scoring-1', name: 'State Tech Games', revision: 4,
+      divisions: [{ id: 'middle', name: 'Middle School', teams: [] }] };
+    scoreEventsRequest.mockImplementation(async (path, options) => {
+      if (path === '/admin/score-events/mutations') {
+        expect(options.body.revision).toBe(event.revision);
+        event.divisions.push({ id: options.body.name, name: options.body.name, teams: [] });
+        event.revision++;
+        return { eventId: event.id, createdId: options.body.name };
+      }
+      return structuredClone({ events: [event], teams: [] });
+    });
+    render(Workspace);
+    await fireEvent.click(screen.getByRole('button', { name: 'Live boards' }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Edit Testing · Middle School' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Game details' }));
+    await fireEvent.click(dialog.getByRole('button', { name: '+ Add division' }));
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    await fireEvent.change(await dialog.findByLabelText('Scoring event'), { target: { value: event.id } });
+    for (const name of ['Elementary', 'High School']) {
+      await fireEvent.input(dialog.getByLabelText('New division name'), { target: { value: name } });
+      await fireEvent.click(dialog.getByRole('button', { name: 'Add division' }));
+      await dialog.findByText(name + ' added to State Tech Games.');
+      await waitFor(() => expect(dialog.getByLabelText('New division name')).toBeEnabled());
+    }
+    expect(dialog.getByLabelText('Division')).toHaveValue('Middle School');
+    expect(dialog.getByLabelText('Live score for team 1')).toHaveValue(6);
+    expect(api.save).not.toHaveBeenCalled();
+    await fireEvent.click(dialog.getByRole('button', { name: 'Done' }));
+    await fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'State Tech Games' }));
+    const divisions = within(screen.getByRole('region', { name: 'Divisions for State Tech Games' }));
+    for (const name of ['Middle School', 'Elementary', 'High School']) {
+      expect(await divisions.findByRole('button', { name })).toBeVisible();
+    }
+  });
+
+  it('keeps division creation out of the editor role’s game setup', async () => {
+    role.set('editor');
+    api.list.mockResolvedValue([board({ status: 'live', started: true })]);
+    await tick();
+    render(Workspace);
+    await fireEvent.click(await screen.findByRole('button', { name: 'Edit U14 basketball' }));
+    expect(screen.queryByRole('button', { name: '+ Add division' })).toBeNull();
+    expect(scoreEventsRequest).not.toHaveBeenCalled();
+  });
+
   it('explains the empty hierarchy and identifies a live board’s event, division, and teams', async () => {
     api.list.mockResolvedValue([board({ title: 'Qualifier', eventId: 'event-1', division: 'Middle School' })]);
     render(Workspace);
