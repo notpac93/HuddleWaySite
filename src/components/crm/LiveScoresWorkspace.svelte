@@ -21,7 +21,6 @@
   let error = '';
   let setup = false;
   let editing: LiveScoreBoard | null = null;
-  let showBoards = false;
   let linkedEvent: ScoreEvent | null = null;
   let divisionRefresh = 0;
   let mounted = false;
@@ -46,7 +45,6 @@
 
   function bindScope(next: string) {
     loadedScope = next;
-    showBoards = false;
     generation++;
     sequence++;
     boards = []; selected = ''; undo = {}; placement = null; setup = false; linkedEvent = null; editing = null;
@@ -74,7 +72,6 @@
   }
   function consumeLaunch(request: NonNullable<typeof launch>) {
     consumedLaunch = request.token;
-    showBoards = true;
     const existing = request.event ? boards.find(b => b.eventId === request.event?.id && b.status !== 'final') || boards.find(b => b.eventId === request.event?.id) : null;
     all = false;
     if (existing) selected = existing.id;
@@ -92,6 +89,7 @@
       boards = [saved, ...boards.filter(b => b.id !== saved.id)]; selected = saved.id;
       if (score) undo = { ...undo, [saved.id]: { ...score, revision: saved.revision } };
       else { const next = { ...undo }; delete next[saved.id]; undo = next; }
+      if (Object.hasOwn(values, 'scoringEvent')) divisionRefresh++;
       setup = false; editing = null; linkedEvent = null;
     } catch (e) {
       if (gen === generation) {
@@ -121,24 +119,19 @@
     {#key scope}
       {#await eventWorkspace}
         <h2 class="crm-ui-page-title" id="live-scores-title">Live Scores</h2>
-        <div role="status" class="score-empty">Loading scoring tools…</div>
+        {@render liveBoards()}
       {:then module}
         {#if module}
-          <svelte:component this={module.default} tenantId={$tenantIdStore} {scope} {divisionRefresh} />
+          <svelte:component this={module.default} tenantId={$tenantIdStore} {scope} {divisionRefresh}>
+            {@render liveBoards()}
+          </svelte:component>
         {/if}
       {:catch}
         <h2 class="crm-ui-page-title" id="live-scores-title">Live Scores</h2>
         <div class="score-error" role="alert">Scoring tools could not be opened. <button type="button" class="score-text-button" on:click={() => window.location.reload()}>Reload</button></div>
+        {@render liveBoards()}
       {/await}
     {/key}
-    <div class="score-workspace-header score-boards-header">
-      <button type="button" class="score-boards-toggle" aria-expanded={showBoards} on:click={() => showBoards = !showBoards}>
-        <span aria-hidden="true">{showBoards ? '▾' : '▸'}</span> Live boards
-      </button>
-      {#if showBoards}
-        <button type="button" class="crm-ui-button-primary" disabled={busy || blocked} on:click={newGame}>+ New {teamChallenges ? 'challenge' : 'game'}</button>
-      {/if}
-    </div>
   {:else}
     <header class="score-workspace-header">
       <h2 class="crm-ui-page-title" id="live-scores-title">Live Scores</h2>
@@ -146,8 +139,16 @@
         <button type="button" class="crm-ui-button-primary" disabled={busy || blocked} on:click={newGame}>+ New {teamChallenges ? 'challenge' : 'game'}</button>
       {/if}
     </header>
+    {@render liveBoards()}
   {/if}
-  {#if !canManageEvents || showBoards}
+</section>
+{#snippet liveBoards()}
+  {#if canManageEvents}
+    <div class="score-workspace-header score-boards-header">
+      <h3>Live boards</h3>
+      <button type="button" class="crm-ui-button-primary" disabled={busy || blocked} on:click={newGame}>+ New {teamChallenges ? 'challenge' : 'game'}</button>
+    </div>
+  {/if}
   {#if !authorized}<div role="status" class="score-empty">Live Scores is unavailable for this account.</div>
   {:else if loading}<div role="status" class="score-empty">Loading scores…</div>
   {:else}
@@ -157,15 +158,13 @@
         {#each boards as board (board.id)}<button type="button" class:active={selected === board.id && !all} aria-pressed={selected === board.id && !all} on:click={() => { selected = board.id; all = false; }}>{#if board.status === 'live'}<span class="score-live-dot" aria-hidden="true"></span>{/if}{board.title}{board.division ? ` · ${board.division}` : ''}</button>{/each}
         {#if boards.length > 1}<button type="button" class:active={all} aria-pressed={all} on:click={() => all = !all}>All {teamChallenges ? 'challenges' : 'games'}</button>{/if}
       </nav>
-      <div class="score-controls-grid">{#each visible as board (board.id)}<LiveScoreControl {board} eventName={eventOptions.find(event => event.id === board.eventId)?.title} {busy} {teamChallenges} canEdit={authorized && !blocked} undoAvailable={undo[board.id]?.revision === board.revision} onEdit={() => edit(board)} onPlace={() => placement = { board, start: false, scope }} onScore={(participant, delta, playerId) => void mutate({ action: 'score', participant, delta, playerId }, board, { participant, delta, playerId })} onAction={name => action(board, name)} />{/each}</div>
+      <div class="score-controls-grid">{#each visible as board (board.id)}<LiveScoreControl {board} eventName={board.scoringEventName || eventOptions.find(event => event.id === board.eventId)?.title} {busy} {teamChallenges} canEdit={authorized && !blocked} undoAvailable={undo[board.id]?.revision === board.revision} onEdit={() => edit(board)} onPlace={() => placement = { board, start: false, scope }} onScore={(participant, delta, playerId) => void mutate({ action: 'score', participant, delta, playerId }, board, { participant, delta, playerId })} onAction={name => action(board, name)} />{/each}</div>
     {:else if !blocked}<div class="score-empty"><span class="score-empty-icon" aria-hidden="true">0 : 0</span><h3>Start your first {teamChallenges ? 'challenge' : 'game'}</h3><button type="button" class="crm-ui-button-primary" on:click={newGame}>+ New {teamChallenges ? 'challenge' : 'game'}</button></div>{/if}
   {/if}
-  {/if}
-</section>
+{/snippet}
 {#if setup && authorized}
   <LiveScoreSetup board={editing} event={linkedEvent} events={eventOptions} {teamChallenges} {busy} {error}
-    divisionTenant={canManageEvents ? $tenantIdStore : null}
-    onDivisionAdded={() => divisionRefresh++}
+    {canManageEvents}
     onClose={() => { if (!busy) { setup = false; error = ''; } }}
     onSave={values => void mutate(values, editing || undefined)} />
 {/if}

@@ -3,7 +3,7 @@
 
   type EditBase = { title: string; submitLabel: string };
   export type ScoreEventEdit = EditBase & (
-    | { kind: 'name'; field: string; name?: string; command: (name: string) => ScoreEventCommand }
+    | { kind: 'name' | 'event'; field: string; name?: string; command: (name: string, divisions: string[]) => ScoreEventCommand }
     | { kind: 'team'; command: (value: { name: string } | { directoryId: string }) => ScoreEventCommand }
     | { kind: 'score'; score: number | null; command: (score: number) => ScoreEventCommand }
     | { kind: 'confirm'; message: string; command: () => ScoreEventCommand }
@@ -13,6 +13,7 @@
 <script lang="ts">
   import type { DirectoryTeam } from '../../../lib/api/ScoreEventsApi';
   import ScoreEventDialog from './ScoreEventDialog.svelte';
+  import ScoreDivisionFields from './ScoreDivisionFields.svelte';
 
   export let edit: ScoreEventEdit;
   export let teams: DirectoryTeam[] = [];
@@ -21,7 +22,8 @@
   export let onClose: () => void;
   export let onSave: (command: ScoreEventCommand) => void;
 
-  let name = edit.kind === 'name' ? edit.name ?? '' : '';
+  let name = edit.kind === 'name' || edit.kind === 'event' ? edit.name ?? '' : '';
+  let divisions = ['', ''];
   let score = edit.kind === 'score' ? edit.score ?? undefined : undefined;
   let teamId = '';
   let teamMode: 'existing' | 'new' = teams.length ? 'existing' : 'new';
@@ -30,7 +32,8 @@
     if (busy) return;
     switch (edit.kind) {
       case 'name':
-        if (name.trim()) onSave(edit.command(name.trim()));
+      case 'event':
+        if (name.trim()) onSave(edit.command(name.trim(), divisions.map(value => value.trim()).filter(Boolean)));
         break;
       case 'team':
         if (teamMode === 'existing' && teamId) onSave(edit.command({ directoryId: teamId }));
@@ -48,8 +51,9 @@
 
 <ScoreEventDialog title={edit.title} {busy} {onClose}>
   <form on:submit|preventDefault={submit}>
-    {#if edit.kind === 'name'}
+    {#if edit.kind === 'name' || edit.kind === 'event'}
       <label>{edit.field}<input bind:value={name} maxlength="80" required disabled={busy} /></label>
+      {#if edit.kind === 'event'}<ScoreDivisionFields bind:names={divisions} {busy} />{/if}
     {:else if edit.kind === 'team'}
       <div class="score-event-team-choices" aria-label="Team source">
         <button type="button" class="crm-ui-button-secondary" aria-pressed={teamMode === 'existing'} disabled={busy || !teams.length} on:click={() => teamMode = 'existing'}>Choose team</button>

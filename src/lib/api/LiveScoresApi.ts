@@ -11,6 +11,8 @@ export interface LiveScoreBoard {
   status: 'draft' | 'live' | 'final';
   display: 'duel' | 'bars';
   eventId?: string | null;
+  scoringEventId?: string | null;
+  scoringEventName?: string | null;
   division?: string | null;
   revision: number;
   started: boolean;

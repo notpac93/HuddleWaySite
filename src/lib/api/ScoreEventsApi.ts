@@ -13,7 +13,7 @@ type TeamPath = DivisionPath & { teamId: string };
 type ChallengePath = TeamPath & { challengeId: string };
 
 export type ScoreEventCommand =
-  | { action: 'event.add'; name: string }
+  | { action: 'event.add'; name: string; divisions?: string[] }
   | (EditPath & ({ action: 'event.rename' | 'division.add'; name: string } | { action: 'event.remove'; withdrawn: number }))
   | (DivisionPath & (
     | { action: 'division.rename'; name: string }

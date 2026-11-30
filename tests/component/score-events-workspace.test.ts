@@ -33,14 +33,29 @@ beforeEach(() => {
 });
 
 describe('Event results', () => {
+  it('creates an event with multiple divisions from an empty workspace', async () => {
+    request.mockImplementation((route) => route === base + '/mutations'
+      ? Promise.resolve({ eventId: 'new-event', withdrawn: 0 })
+      : Promise.resolve({ events: [], teams: [] }));
+    render(Workspace, { tenantId: 'tenant-a', scope: 'owner:tenant-a' });
+    await waitFor(() => expect(screen.queryByText('Loading scoring events…')).toBeNull());
+    expect(screen.queryByText('No scoring events yet.')).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: '+ New event' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await fireEvent.input(dialog.getByLabelText('Event name'), { target: { value: 'Spring Open' } });
+    await fireEvent.input(dialog.getByLabelText('Division 1'), { target: { value: 'Junior' } });
+    await fireEvent.input(dialog.getByLabelText('Division 2'), { target: { value: 'Senior' } });
+    await fireEvent.click(dialog.getByRole('button', { name: 'Create event' }));
+    await waitFor(() => expect(request).toHaveBeenCalledWith(base + '/mutations', {
+      method: 'POST', body: expect.objectContaining({ action: 'event.add', name: 'Spring Open', divisions: ['Junior', 'Senior'] }),
+    }));
+  });
+
   it('shows zero, submits the withdrawal count and leaves the team in the directory', async () => {
     request.mockImplementation((route) => route === base + '/mutations'
       ? Promise.resolve({ eventId: event.id, withdrawn: 1 })
       : routeList(route));
     render(Workspace, { tenantId: 'tenant-a', scope: 'owner:tenant-a' });
-    await fireEvent.click(await screen.findByRole('button', { name: 'State Tech Games' }));
-    await fireEvent.click(screen.getByRole('button', { name: 'Middle School' }));
-    await fireEvent.click(screen.getByRole('button', { name: 'Circuit Breakers' }));
     expect(await screen.findByRole('cell', { name: '0' })).toBeVisible();
     await fireEvent.click(screen.getByRole('button', { name: 'Delete team Circuit Breakers' }));
     const dialog = within(screen.getByRole('dialog'));
@@ -61,9 +76,7 @@ describe('Event results', () => {
       ? Promise.resolve({ eventId: event.id, createdId: 'new-membership', withdrawn: 0 })
       : routeList(route));
     render(Workspace, { tenantId: 'tenant-a', scope: 'owner:tenant-a' });
-    await fireEvent.click(await screen.findByRole('button', { name: 'State Tech Games' }));
-    await fireEvent.click(screen.getByRole('button', { name: 'Middle School' }));
-    await fireEvent.click(screen.getByRole('button', { name: '+ Add team' }));
+    await fireEvent.click(await screen.findByRole('button', { name: '+ Add team' }));
     const dialog = within(screen.getByRole('dialog'));
     expect(dialog.getByRole('option', { name: 'Robo Hawks' })).toBeVisible();
     expect(dialog.queryByRole('option', { name: 'Circuit Breakers' })).toBeNull();
