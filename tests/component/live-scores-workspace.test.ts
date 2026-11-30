@@ -32,7 +32,7 @@ describe('Live Scores workspace', () => {
   it('copies the stable public score link after the linked event is published', async () => {
     api.list.mockResolvedValue([board({ eventId: 'event-1' })]);
     const events = eventsStore as Writable<any[]>;
-    const draft = { id: 'event-1', title: 'U14 basketball', tenantId: 'tenant-a', isVisible: true, lifecycleStatus: 'draft' };
+    const draft = { id: 'event-1', title: 'U14 basketball', isVisible: true, lifecycleStatus: 'draft' };
     const writeText = vi.fn().mockResolvedValue(undefined);
     events.set([draft]);
     const clipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
@@ -40,6 +40,9 @@ describe('Live Scores workspace', () => {
     try {
       render(Workspace);
       await screen.findByRole('button', { name: 'Show in app' });
+      expect(screen.queryByRole('button', { name: 'Copy public link' })).toBeNull();
+      events.set([{ ...draft, lifecycleStatus: 'published', publishAt: '2999-01-01T00:00:00Z' }]);
+      await tick();
       expect(screen.queryByRole('button', { name: 'Copy public link' })).toBeNull();
       events.set([{ ...draft, lifecycleStatus: 'published' }]);
       await fireEvent.click(await screen.findByRole('button', { name: 'Copy public link' }));

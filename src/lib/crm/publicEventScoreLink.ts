@@ -2,7 +2,6 @@ import { publicEnvironment, resolveCrmAppPreviewUrl } from '../config/publicEnvi
 
 interface PublicScoreEvent {
   id: string;
-  tenantId?: string;
   lifecycleStatus?: string;
   isVisible?: boolean;
   isDeleted?: boolean;
@@ -12,7 +11,7 @@ interface PublicScoreEvent {
 const validId = /^[\w-]{1,150}$/;
 
 export function publicEventScoreLink(tenantId: string, event?: PublicScoreEvent) {
-  if (!event || event.tenantId !== tenantId || !validId.test(tenantId) ||
+  if (!event || !validId.test(tenantId) ||
       !validId.test(event.id) || event.lifecycleStatus?.toLowerCase() !== 'published' ||
       event.isVisible !== true || event.isDeleted === true ||
       (event.publishAt && !(Date.parse(event.publishAt) <= Date.now()))) return '';
