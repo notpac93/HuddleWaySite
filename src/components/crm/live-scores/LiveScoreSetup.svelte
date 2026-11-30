@@ -2,7 +2,6 @@
   import { scoreModalViewport } from '../../../lib/ui/scoreModalViewport';
   import { modalFocus } from '../../../lib/ui/modalFocus';
   import type { LiveScoreBoard, ScoreEvent } from '../../../lib/api/LiveScoresApi';
-  import LiveScoreDivisionEditor from './LiveScoreDivisionEditor.svelte';
   export let board: LiveScoreBoard | null = null;
   export let event: ScoreEvent | null = null;
   export let events: ScoreEvent[] = [];
@@ -28,6 +27,7 @@
   let display = board?.display || 'duel';
   let eventId = board?.eventId || event?.id || '';
   let showDivisionEditor = false;
+  let divisionEditor: Promise<typeof import('./LiveScoreDivisionEditor.svelte')>;
   let savingDivision = false;
   let addDivisionButton: HTMLButtonElement;
   $: divisionEditorOpen = Boolean(showDivisionEditor && divisionTenant);
@@ -54,6 +54,14 @@
     showDivisionEditor = false;
     addDivisionButton?.focus();
   }
+  function toggleDivisionEditor() {
+    if (divisionEditorOpen) {
+      closeDivisionEditor();
+    } else {
+      divisionEditor = import('./LiveScoreDivisionEditor.svelte');
+      showDivisionEditor = true;
+    }
+  }
 </script>
 <div class="score-modal-backdrop" use:scoreModalViewport use:workspaceOverlay>
   <div class="score-modal" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="score-setup-title" use:modalFocus={{ onEscape: () => { if (!busy && !savingDivision) { if (divisionEditorOpen) closeDivisionEditor(); else onClose(); } }, initialFocusSelector: 'input' }}>
@@ -67,12 +75,18 @@
           <label>Division<input maxlength="80" bind:value={division} placeholder="e.g. Elementary" /></label>
           {#if divisionTenant}
             <button type="button" class="score-text-button" aria-expanded={divisionEditorOpen} bind:this={addDivisionButton}
-              disabled={busy || savingDivision} on:click={() => divisionEditorOpen ? closeDivisionEditor() : showDivisionEditor = true}>+ Add division</button>
+              disabled={busy || savingDivision} on:click={toggleDivisionEditor}>+ Add division</button>
           {/if}
         </div>
       </div>
       {#if divisionEditorOpen && divisionTenant}
-        <LiveScoreDivisionEditor tenantId={divisionTenant} {linkedEventName} bind:saving={savingDivision} {onDivisionAdded} onDone={closeDivisionEditor} />
+        {#await divisionEditor}
+          <p role="status">Opening division editor…</p>
+        {:then module}
+          <svelte:component this={module.default} tenantId={divisionTenant} {linkedEventName} bind:saving={savingDivision} {onDivisionAdded} onDone={closeDivisionEditor} />
+        {:catch}
+          <p role="alert" class="score-error">The division editor could not be opened.</p>
+        {/await}
       {/if}
       <div class="score-name-grid">{#each names as name, i}<label>Team {i + 1}<input aria-label={`Team ${i + 1}`} required maxlength={nameLimit} bind:value={names[i]} placeholder={`Team ${i + 1}`} /></label>{#if canCorrectScores}<label>Score<input aria-label={`${isFinal ? 'Final' : 'Live'} score for team ${i + 1}`} type="number" inputmode="numeric" min="0" max="999999" step="1" required bind:value={scores[i]} /></label>{/if}{/each}</div>
       {#if !teamChallenges}<div class="score-roster-setup">{#each names as name, i}<section><h3>{name || `Team ${i + 1}`}</h3>{#each players[i] || [] as player, j (player.id)}<label>Public player name<input required maxlength="40" bind:value={players[i][j].name} /></label>{/each}<button type="button" class="score-text-button" disabled={busy || (players[i]?.length || 0) >= 50} on:click={() => addPlayer(i)}>+ Player</button></section>{/each}</div>{/if}

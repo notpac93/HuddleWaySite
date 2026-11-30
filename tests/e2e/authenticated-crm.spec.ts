@@ -796,7 +796,7 @@ test('owner previews a Live Scores CSV and publishes it from the event hierarchy
   await expect(boardSetup.getByRole('button', { name: 'Edit event structure' })).toHaveCount(0);
   await boardSetup.getByLabel('Division', { exact: true }).fill('Middle School');
   await boardSetup.getByRole('button', { name: '+ Add division', exact: true }).click();
-  await boardSetup.getByLabel('Scoring event', { exact: true }).selectOption(event.id);
+  await boardSetup.getByRole('combobox', { name: 'Scoring event', exact: true }).selectOption(event.id);
   for (const name of ['Junior', 'Senior']) {
     await boardSetup.getByLabel('New division name').fill(name);
     await boardSetup.getByRole('button', { name: 'Add division', exact: true }).click();

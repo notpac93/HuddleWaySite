@@ -88,7 +88,7 @@
   }
 </script>
 
-<fieldset class="division-editor" disabled={saving}>
+<fieldset disabled={saving}>
   <legend>Add division to a scoring event</legend>
   {#if events.length}
     <label>Scoring event
@@ -120,10 +120,3 @@
     {/if}
   </footer>
 </fieldset>
-
-<style>
-  .division-editor { padding: 12px; border: 1px solid var(--crm-border, #dce3ec); border-radius: 12px; }
-  .division-editor legend { padding: 0 4px; }
-  .division-editor p { margin: 0 0 8px; font-size: .875rem; }
-  .division-editor footer { margin-top: 0; }
-</style>
