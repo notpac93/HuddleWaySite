@@ -6,6 +6,7 @@
     | { kind: 'name' | 'event'; field: string; name?: string; command: (name: string, divisions: string[]) => ScoreEventCommand }
     | { kind: 'team'; command: (value: { name: string } | { directoryId: string }) => ScoreEventCommand }
     | { kind: 'score'; score: number | null; command: (score: number) => ScoreEventCommand }
+    | { kind: 'move'; field: string; options: { id: string; name: string }[]; command: (id: string) => ScoreEventCommand }
     | { kind: 'confirm'; message: string; command: () => ScoreEventCommand }
   );
 </script>
@@ -26,6 +27,7 @@
   let divisions = ['', ''];
   let score = edit.kind === 'score' ? edit.score ?? undefined : undefined;
   let teamId = '';
+  let destinationId = '';
   let teamMode: 'existing' | 'new' = teams.length ? 'existing' : 'new';
 
   function submit() {
@@ -41,6 +43,9 @@
         break;
       case 'score':
         if (score !== undefined) onSave(edit.command(score));
+        break;
+      case 'move':
+        if (destinationId) onSave(edit.command(destinationId));
         break;
       case 'confirm':
         onSave(edit.command());
@@ -75,6 +80,14 @@
       <label>Score
         <input type="number" inputmode="numeric" min="0" max="999999" step="1" bind:value={score} required disabled={busy} />
       </label>
+    {:else if edit.kind === 'move'}
+      <label>{edit.field}
+        <select bind:value={destinationId} required disabled={busy}>
+          <option value="">Choose an option</option>
+          {#each edit.options as option (option.id)}<option value={option.id}>{option.name}</option>{/each}
+        </select>
+      </label>
+      <p>The team’s scores and challenges will move with it.</p>
     {:else}
       <p>{edit.message}</p>
     {/if}

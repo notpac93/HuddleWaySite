@@ -64,16 +64,17 @@
 
 .live-scores-workspace .score-player-list{padding:0 16px 12px}.live-scores-workspace .score-player-list button{width:100%;margin-top:6px;font-size:1rem}.live-scores-workspace .score-player-list strong{font-size:1.25rem}.score-roster-setup section{margin:12px 0;padding:12px;border:1px solid var(--crm-border,#d6e0eb);border-radius:14px}
 
-.score-workspace-actions { display:flex; flex-wrap:wrap; gap:8px; }
+.score-workspace-actions { display:flex; flex-wrap:nowrap; gap:8px; }
+.score-workspace-actions button { white-space:nowrap; padding-inline:clamp(8px, 3vw, 16px); }
 .score-workspace-header.score-boards-header { margin-bottom: 10px; }
 .score-boards-header h3 { margin: 0; }
 .score-division-field { display: flex; align-items: baseline; gap: 8px; }
 .score-division-field label { flex: 1; min-width: 0; }
 .score-board-path { display: flex; flex-wrap: wrap; gap: 3px 14px; margin: 4px 0 8px; font-size: .84rem; }
 .score-board-path div { display: flex; flex-wrap: wrap; gap: 3px 6px; min-width: 0; }
-.score-board-path dt, .score-board-kind { opacity: .84; font-size: .8rem; font-weight: 600; }
+.score-board-path dt { opacity: .84; font-size: .8rem; font-weight: 600; }
 .score-board-path dd { margin: 0; overflow-wrap: anywhere; font-weight: 650; }
-.score-board-kind { margin-inline-end: 5px; }
 .score-control h2 { overflow-wrap: anywhere; }
-.score-team-heading { margin: 12px 0 0; font-size: .875rem; font-weight: 700; }
+.score-team-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:12px 0 0; }
+.score-team-heading h3 { margin:0; font-size:.875rem; font-weight:700; }
 .score-team-heading + .score-teams { margin-top: 8px; }

@@ -11,14 +11,15 @@
   export let error = '';
   export let canManageEvents = false;
   export let onClose: () => void;
-  export let onSave: (values: Record<string, unknown>) => void;
+  export let onSave: (values: Record<string, unknown>, manageDivision?: string) => void;
   function workspaceOverlay(node: HTMLElement) {
     // Escape the main pane's stacking context while retaining tenant tokens.
     const host = node.closest('.crm-ui-shell-root') || document.body;
     host.appendChild(node);
     return { destroy: () => node.remove() };
   }
-  let title = board?.title || (teamChallenges ? '' : event?.title) || '';
+  let title = board?.scoringEventName || board?.title || events.find(item => item.id === event?.id)?.title || event?.title || '';
+  const originalTitle = title;
   let division = board?.division || '';
   let names = board?.names.slice() || ['', ''];
   let scores = board?.scores.slice() || [0, 0];
@@ -27,9 +28,6 @@
   let display = board?.display || 'duel';
   let eventId = board?.eventId || event?.id || '';
   const originalEventId = eventId;
-  const scheduleName = (id: string) => events.find(item => item.id === id)?.title || event?.title || '';
-  let eventName = board?.scoringEventName || scheduleName(eventId);
-  const originalName = eventName;
   let divisionRows = [division, ''];
   let validationError = '';
   const nameKey = (value: string) => value.trim().replace(/\s+/g, ' ').toLowerCase();
@@ -47,47 +45,48 @@
     if (canManageEvents) division = divisionRows[0];
     const additionalDivisions = divisionRows.slice(1).map(name => name.trim()).filter(Boolean);
     const divisionNames = [division.trim(), ...additionalDivisions].filter(Boolean);
-    const normalizedName = nameKey(eventName);
+    const normalizedName = nameKey(title);
     validationError = '';
     if (canManageEvents && new Set(divisionNames.map(nameKey)).size !== divisionNames.length) {
       validationError = 'Enter a different name for each division.';
       return;
     }
-    if (canManageEvents && additionalDivisions.length && (!normalizedName || !division.trim())) {
-      validationError = 'Enter an event name and a game division to add more divisions.';
+    if (canManageEvents && additionalDivisions.length && !division.trim()) {
+      validationError = 'Enter the first division before adding more divisions.';
       return;
     }
-    const nameChanged = normalizedName !== nameKey(originalName);
-    const structureChanged = nameChanged || additionalDivisions.length ||
-      (normalizedName && nameKey(division) !== nameKey(board?.division ?? ''));
+    const nameChanged = title.trim() !== originalTitle.trim();
+    const divisionChanged = nameKey(division) !== nameKey(board?.division ?? '');
+    const structureChanged = !board || nameChanged || additionalDivisions.length || divisionChanged;
     const matchingEvents = events.filter(item => normalizedName && nameKey(item.title) === normalizedName);
-    const linkedId = nameChanged ? (matchingEvents.length === 1 ? matchingEvents[0].id : null) : originalEventId || null;
+    const linkedId = originalEventId || (matchingEvents.length === 1 ? matchingEvents[0].id : null);
     onSave({ title: title.trim(), names: names.map(n => n.trim()), display,
       eventId: canManageEvents ? linkedId : eventId || null,
       ...(canManageEvents && structureChanged ? {
-        scoringEvent: normalizedName ? { name: eventName.trim(), additionalDivisions } : null,
+        scoringEvent: { unifiedName: true, additionalDivisions,
+          ...(board?.scoringEventId && board.scoringEventName ? { expectedEventName: board.scoringEventName } : {}) },
       } : {}),
       division: division.trim() || null,
       ...(!teamChallenges ? { players: players.map(team => team.map(p => ({ ...p, name: p.name.trim() }))) } : {}),
       ...(canCorrectScores ? { scores } : {}),
-      ...(board ? { action: 'edit', revision: board.revision } : {}) });
+      ...(board ? { action: 'edit', revision: board.revision } : {}) },
+      additionalDivisions[0] || (divisionChanged ? division.trim() : undefined));
   }
 </script>
 <div class="score-modal-backdrop" use:scoreModalViewport use:workspaceOverlay>
   <div class="score-modal" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="score-setup-title" use:modalFocus={{ onEscape: () => { if (!busy) onClose(); }, initialFocusSelector: 'input' }}>
     <form on:submit|preventDefault={submit}>
       <header><h2 id="score-setup-title">{isFinal ? 'Final score' : board ? (teamChallenges ? 'Challenge details' : 'Game details') : (teamChallenges ? 'New challenge' : 'New game')}</h2><button type="button" class="score-icon" aria-label={teamChallenges ? 'Close challenge setup' : 'Close game setup'} disabled={busy} on:click={onClose}>×</button></header>
-      <label>{teamChallenges ? 'Challenge' : 'Game'}<input required maxlength="80" bind:value={title} placeholder={teamChallenges ? 'Challenge name' : 'Game name'} /></label>
+      <label>Event name<input required maxlength="80" bind:value={title} readonly={!canManageEvents && Boolean(board?.scoringEventId)} /></label>
       <div class="score-setup-grid">
-        {#if !locked}<label>Participants<select aria-label="Participants" value={names.length} on:change={e => count(Number(e.currentTarget.value))}>{#each Array.from({ length: 7 }, (_, i) => i + 2) as n}<option value={n}>{n}</option>{/each}</select></label>{/if}
+        {#if !locked}<label>Participants<select aria-label="Participants" value={names.length} on:change={e => count(Number(e.currentTarget.value))}>{#if board?.names.length === 1}<option value={1}>1</option>{/if}{#each Array.from({ length: 7 }, (_, i) => i + 2) as n}<option value={n}>{n}</option>{/each}</select></label>{/if}
         {#if !canManageEvents}
-          <label>Event<select bind:value={eventId}><option value="">Standalone</option>{#each events as item (item.id)}<option value={item.id}>{item.title}</option>{/each}{#if eventId && !events.some(e => e.id === eventId)}<option value={eventId}>{event?.title || 'Linked event'}</option>{/if}</select></label>
+          <label>Schedule link<select bind:value={eventId}><option value="">Standalone</option>{#each events as item (item.id)}<option value={item.id}>{item.title}</option>{/each}{#if eventId && !events.some(e => e.id === eventId)}<option value={eventId}>{event?.title || 'Linked event'}</option>{/if}</select></label>
           <label>Division<input maxlength="80" bind:value={division} placeholder="e.g. Elementary" /></label>
         {/if}
       </div>
       {#if canManageEvents}
-        <label>Event name<input maxlength="80" bind:value={eventName} placeholder="Type an event name or leave blank" /></label>
-        <ScoreDivisionFields firstLabel="Game division" bind:names={divisionRows} {busy} />
+        <ScoreDivisionFields bind:names={divisionRows} {busy} />
       {/if}
       <div class="score-name-grid">{#each names as name, i}<label>Team {i + 1}<input aria-label={`Team ${i + 1}`} required maxlength={nameLimit} bind:value={names[i]} placeholder={`Team ${i + 1}`} /></label>{#if canCorrectScores}<label>Score<input aria-label={`${isFinal ? 'Final' : 'Live'} score for team ${i + 1}`} type="number" inputmode="numeric" min="0" max="999999" step="1" required bind:value={scores[i]} /></label>{/if}{/each}</div>
       {#if !teamChallenges}<div class="score-roster-setup">{#each names as name, i}<section><h3>{name || `Team ${i + 1}`}</h3>{#each players[i] || [] as player, j (player.id)}<label>Public player name<input required maxlength="40" bind:value={players[i][j].name} /></label>{/each}<button type="button" class="score-text-button" disabled={busy || (players[i]?.length || 0) >= 50} on:click={() => addPlayer(i)}>+ Player</button></section>{/each}</div>{/if}

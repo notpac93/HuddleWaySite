@@ -88,6 +88,34 @@ describe('Event results', () => {
     }));
   });
 
+  it('moves an existing team into the division being managed and keeps its scores', async () => {
+    const source = event.divisions[0];
+    const destination = { id: 'division-2', name: 'Elementary', teams: [] };
+    const current = { ...event, divisions: [source, destination] };
+    const updated = { ...current, revision: 5, divisions: [{ ...source, teams: [] }, { ...destination, teams: source.teams }] };
+    let moved = false;
+    request.mockImplementation((route) => {
+      if (route === base + '/mutations') {
+        moved = true;
+        return Promise.resolve({ eventId: event.id, withdrawn: 0 });
+      }
+      return Promise.resolve({ events: [moved ? updated : current], teams: directory });
+    });
+    render(Workspace, { tenantId: 'tenant-a', scope: 'owner:tenant-a' });
+    await fireEvent.click(await screen.findByRole('button', { name: 'Manage teams in Elementary' }));
+    const view = within(screen.getByRole('region', { name: 'Manage division teams' }));
+    expect(view.queryByRole('region', { name: 'Teams in Middle School' })).toBeNull();
+    await fireEvent.click(view.getByRole('button', { name: 'Move team here' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Move a team to Elementary' }));
+    await fireEvent.change(dialog.getByLabelText('Team to move'), { target: { value: 'membership-1' } });
+    await fireEvent.click(dialog.getByRole('button', { name: 'Move team' }));
+    expect(await view.findByRole('row', { name: /Obstacle Course 0/ })).toBeVisible();
+    expect(request).toHaveBeenCalledWith(base + '/mutations', {
+      method: 'POST', body: expect.objectContaining({ action: 'team.move', divisionId: source.id,
+        teamId: 'membership-1', destinationDivisionId: destination.id, revision: 4 }),
+    });
+  });
+
   it('shows a CSV review, waits for confirmation, and resumes after an interrupted apply', async () => {
     const rows = [{ line: 2, event: event.name, division: 'Middle School', team: 'Robo Hawks', challenge: 'Obstacle Course', score: 120, effects: ['Create directory team', 'Add score 120'] }];
     const partial = { completedTeams: 1, completedEvents: 0, totalTeams: 1, totalEvents: 1, done: false };
@@ -98,8 +126,7 @@ describe('Event results', () => {
       if (route === base + '/imports/import-1/apply') return apply();
       return routeList(route);
     });
-    render(Workspace, { tenantId: 'tenant-a', scope: 'owner:tenant-a' });
-    await fireEvent.click(screen.getByRole('button', { name: 'Import CSV' }));
+    render(Workspace, { tenantId: 'tenant-a', scope: 'owner:tenant-a', showImport: true });
     const dialog = within(screen.getByRole('dialog'));
     expect(dialog.getByRole('link', { name: 'Download CSV template' })).toHaveAttribute('download', 'live-scores-template.csv');
     const file = new File([''], 'results.csv', { type: 'text/csv' });

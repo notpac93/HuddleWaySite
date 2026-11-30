@@ -3,7 +3,7 @@ import type { ScoreEventCsvRow } from '../ui/scoreEventCsv';
 
 export type ScoringChallenge = { id: string; name: string; score: number | null };
 export type DirectoryTeam = { id: string; name: string };
-export type ScoringTeam = DirectoryTeam & { directoryId: string; challenges: ScoringChallenge[] };
+export type ScoringTeam = DirectoryTeam & { directoryId: string; score?: number | null; challenges: ScoringChallenge[] };
 export type ScoringDivision = { id: string; name: string; teams: ScoringTeam[] };
 export type ScoringEvent = { id: string; name: string; revision: number; divisions: ScoringDivision[] };
 
@@ -21,7 +21,13 @@ export type ScoreEventCommand =
     | { action: 'team.add'; directoryId: string }
     | { action: 'team.add'; name: string }
   ))
-  | (TeamPath & ({ action: 'team.remove'; withdrawn: number } | { action: 'challenge.add'; name: string }))
+  | (TeamPath & (
+    | { action: 'team.remove'; withdrawn: number }
+    | { action: 'team.move'; destinationDivisionId: string }
+    | { action: 'team.score.set'; score: number }
+    | { action: 'team.score.clear' }
+    | { action: 'challenge.add'; name: string }
+  ))
   | (ChallengePath & (
     | { action: 'challenge.rename'; name: string }
     | { action: 'challenge.remove'; withdrawn: number }
@@ -65,6 +71,6 @@ export const scoreEventsApi = {
 export function publishedScoreCount(item: ScoringEvent | ScoringDivision | ScoringTeam | ScoringChallenge): number {
   if ('divisions' in item) return item.divisions.reduce((sum, division) => sum + publishedScoreCount(division), 0);
   if ('teams' in item) return item.teams.reduce((sum, team) => sum + publishedScoreCount(team), 0);
-  if ('challenges' in item) return item.challenges.reduce((sum, challenge) => sum + publishedScoreCount(challenge), 0);
+  if ('challenges' in item) return Number(item.score != null) + item.challenges.reduce((sum, challenge) => sum + publishedScoreCount(challenge), 0);
   return item.score === null ? 0 : 1;
 }

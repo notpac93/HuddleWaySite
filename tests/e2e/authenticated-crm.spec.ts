@@ -722,7 +722,16 @@ test('owner previews a Live Scores CSV and publishes it from the event hierarchy
   await signIn(page, email);
   await openCrmTab(page, 'Live Scores', Boolean(testInfo.project.use.isMobile));
   await expect(page.getByRole('button', { name: 'Manage events', exact: true })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Import CSV', exact: true }).click();
+  const importCsv = page.getByRole('button', { name: 'Import CSV', exact: true });
+  const newGame = page.getByRole('button', { name: '+ New game', exact: true });
+  await expect(newGame).toHaveCount(1);
+  const importBox = await importCsv.boundingBox();
+  const gameBox = await newGame.boundingBox();
+  expect(importBox).not.toBeNull();
+  expect(gameBox).not.toBeNull();
+  expect(Math.abs(importBox!.y - gameBox!.y)).toBeLessThan(2);
+  expect(gameBox!.x).toBeGreaterThan(importBox!.x);
+  await importCsv.click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
   const centerOffset = await dialog.evaluate((element) => {
@@ -753,6 +762,8 @@ test('owner previews a Live Scores CSV and publishes it from the event hierarchy
     await addDivision.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(addDivision).toBeHidden();
     await expect(divisions.getByRole('heading', { name, exact: true })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Manage division teams' })).toBeVisible();
+    await page.getByRole('button', { name: 'All divisions', exact: true }).click();
   }
 
   const teams = divisions.getByRole('region', { name: 'Teams in Middle School' });
@@ -782,14 +793,14 @@ test('owner previews a Live Scores CSV and publishes it from the event hierarchy
   await expect(challenges.getByRole('row', { name: /Design Review 0/ })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Live boards', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Start your first game' })).toBeVisible();
-  await page.getByRole('button', { name: '+ New game', exact: true }).first().click();
+  await newGame.click();
   const boardSetup = page.getByRole('dialog', { name: 'New game' });
   await boardSetup.getByRole('textbox', { name: 'Event name' }).fill('Fixture Practice');
-  await boardSetup.getByRole('textbox', { name: 'Game division' }).fill('Middle School');
+  await boardSetup.getByRole('textbox', { name: 'Division 1' }).fill('Middle School');
   await boardSetup.getByRole('textbox', { name: 'Division 2', exact: true }).fill('Junior');
   await boardSetup.getByRole('button', { name: '+ Add division', exact: true }).click();
   await boardSetup.getByRole('textbox', { name: 'Division 3', exact: true }).fill('Senior');
-  await expect(boardSetup.getByRole('textbox', { name: 'Game division' })).toHaveValue('Middle School');
+  await expect(boardSetup.getByRole('textbox', { name: 'Division 1' })).toHaveValue('Middle School');
   await expect(page.getByRole('dialog')).toHaveCount(1);
   await boardSetup.getByRole('button', { name: 'Cancel', exact: true }).click();
 

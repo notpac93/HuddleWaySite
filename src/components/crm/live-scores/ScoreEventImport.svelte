@@ -112,7 +112,7 @@
     <div class="score-event-csv-controls">
       <label>CSV file<input type="file" accept=".csv,text/csv" disabled={working || applying} on:change={(event) => void selectFile(event.currentTarget)} /></label>
     </div>
-    {#if !review}<p>Use one row per team and challenge. Repeat the full event, division, and team names on each row.</p>{/if}
+    {#if !review}<p>Use one row per team score or challenge score. Leave Challenge Name blank for a team score.</p>{/if}
   {/if}
 
   {#if working}<p role="status">Loading CSV review…</p>{/if}
@@ -133,7 +133,7 @@
             <tr>
               <td>{row.line}</td>
               <td>{row.event}<span class="score-event-path">{row.division} / {row.team}</span></td>
-              <td>{row.challenge}</td>
+              <td>{row.challenge || 'Team score'}</td>
               <td class="score-event-number">{row.score ?? '—'}</td>
               <td><ul>{#each row.effects as effect}<li>{effect}</li>{/each}</ul></td>
             </tr>
