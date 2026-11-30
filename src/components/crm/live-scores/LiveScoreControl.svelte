@@ -3,6 +3,7 @@
   export let board: LiveScoreBoard;
   export let teamChallenges = false;
   export let eventName = '';
+  export let publicLink = '';
   export let busy = false;
   export let canEdit = true;
   export let undoAvailable = false;
@@ -17,6 +18,20 @@
   $: selectedPlayer = roster.find(p => p.id === playerId);
   $: bucket = selectedPlayer ? selectedPlayer.points : board.scores[selected] - roster.reduce((sum, p) => sum + p.points, 0);
   let confirmingFinish = false;
+  let copiedLink = '';
+  let fallbackLink = '';
+
+  async function copyPublicLink() {
+    const link = publicLink;
+    try {
+      await navigator.clipboard.writeText(link);
+      copiedLink = link;
+      fallbackLink = '';
+    } catch {
+      fallbackLink = link;
+      copiedLink = '';
+    }
+  }
   $: if (selected >= board.names.length) selected = 0;
   $: live = board.status === 'live';
   $: boardLabel = board.division ? `${board.title} · ${board.division}` : board.title;
@@ -33,7 +48,16 @@
     </div>
     <button class="score-icon" type="button" aria-label={`Edit ${boardLabel}`} disabled={busy || !canEdit} on:click={onEdit}>✎</button>
   </header>
-  {#if canEdit}<button type="button" class="score-text-button" disabled={busy} on:click={onPlace}>Show in app</button>{/if}
+  {#if canEdit}
+    <button type="button" class="score-text-button" disabled={busy} on:click={onPlace}>Show in app</button>
+    {#if publicLink}
+      <button type="button" class="score-text-button" on:click={copyPublicLink}>Copy public link</button>
+      {#if copiedLink === publicLink}<span class="score-text-button" role="status">Link copied</span>{/if}
+      {#if fallbackLink === publicLink}
+        <input aria-label="Public score link" class="crm-ui-input" readonly value={publicLink} on:focus={(event) => event.currentTarget.select()}>
+      {/if}
+    {/if}
+  {/if}
   <h3 class="score-team-heading">Teams and scores</h3>
   <div class="score-teams" role="group" aria-label="Scoring team">
     {#each board.names as name, i}

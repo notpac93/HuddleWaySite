@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { activeTenantRole, tenantIdStore, userStore } from '../../lib/authStore';
   import { eventsStore } from '../../lib/services/DataStore';
+  import { publicEventScoreLink } from '../../lib/crm/publicEventScoreLink';
   import { registerLiveRefresh } from '../../lib/crm/liveRefresh';
   import { liveScoresApi, type LiveScoreBoard, type ScoreEvent } from '../../lib/api/LiveScoresApi';
   import LiveScorePlacement from './live-scores/LiveScorePlacement.svelte';
@@ -158,7 +159,7 @@
         {#each boards as board (board.id)}<button type="button" class:active={selected === board.id && !all} aria-pressed={selected === board.id && !all} on:click={() => { selected = board.id; all = false; }}>{#if board.status === 'live'}<span class="score-live-dot" aria-hidden="true"></span>{/if}{board.title}{board.division ? ` · ${board.division}` : ''}</button>{/each}
         {#if boards.length > 1}<button type="button" class:active={all} aria-pressed={all} on:click={() => all = !all}>All {teamChallenges ? 'challenges' : 'games'}</button>{/if}
       </nav>
-      <div class="score-controls-grid">{#each visible as board (board.id)}<LiveScoreControl {board} eventName={board.scoringEventName || eventOptions.find(event => event.id === board.eventId)?.title} {busy} {teamChallenges} canEdit={authorized && !blocked} undoAvailable={undo[board.id]?.revision === board.revision} onEdit={() => edit(board)} onPlace={() => placement = { board, start: false, scope }} onScore={(participant, delta, playerId) => void mutate({ action: 'score', participant, delta, playerId }, board, { participant, delta, playerId })} onAction={name => action(board, name)} />{/each}</div>
+      <div class="score-controls-grid">{#each visible as board (board.id)}<LiveScoreControl {board} publicLink={publicEventScoreLink($tenantIdStore, $eventsStore.find(event => event.id === board.eventId))} eventName={board.scoringEventName || eventOptions.find(event => event.id === board.eventId)?.title} {busy} {teamChallenges} canEdit={authorized && !blocked} undoAvailable={undo[board.id]?.revision === board.revision} onEdit={() => edit(board)} onPlace={() => placement = { board, start: false, scope }} onScore={(participant, delta, playerId) => void mutate({ action: 'score', participant, delta, playerId }, board, { participant, delta, playerId })} onAction={name => action(board, name)} />{/each}</div>
     {:else if !blocked}<div class="score-empty"><span class="score-empty-icon" aria-hidden="true">0 : 0</span><h3>Start your first {teamChallenges ? 'challenge' : 'game'}</h3><button type="button" class="crm-ui-button-primary" on:click={newGame}>+ New {teamChallenges ? 'challenge' : 'game'}</button></div>{/if}
   {/if}
 {/snippet}

@@ -15,6 +15,7 @@ vi.mock('../../src/lib/services/DataStore', async () => {
   return { eventsStore: writable([{ id: 'event-1', title: 'U14 basketball' }]) };
 });
 import Workspace from '../../src/components/crm/LiveScoresWorkspace.svelte';
+import { eventsStore } from '../../src/lib/services/DataStore';
 import { tenantIdStore, activeTenantRole } from '../../src/lib/authStore';
 import type { Writable } from 'svelte/store';
 import type { LiveScoreBoard } from '../../src/lib/api/LiveScoresApi';
@@ -27,6 +28,31 @@ beforeEach(() => { tenant.set('tenant-a'); role.set('owner'); api.list.mockReset
 afterEach(() => vi.restoreAllMocks());
 describe('Live Scores workspace', () => {
   beforeEach(() => scoreEventsRequest.mockReset().mockResolvedValue({ events: [], teams: [] }));
+
+  it('copies the stable public score link after the linked event is published', async () => {
+    api.list.mockResolvedValue([board({ eventId: 'event-1' })]);
+    const events = eventsStore as Writable<any[]>;
+    const draft = { id: 'event-1', title: 'U14 basketball', tenantId: 'tenant-a', isVisible: true, lifecycleStatus: 'draft' };
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    events.set([draft]);
+    const clipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    try {
+      render(Workspace);
+      await screen.findByRole('button', { name: 'Show in app' });
+      expect(screen.queryByRole('button', { name: 'Copy public link' })).toBeNull();
+      events.set([{ ...draft, lifecycleStatus: 'published' }]);
+      await fireEvent.click(await screen.findByRole('button', { name: 'Copy public link' }));
+      expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/https:\/\/[^/]+\/scores\/live\/tenant-a\/event-1$/));
+      expect(await screen.findByText('Link copied')).toBeVisible();
+      events.set([{ ...draft, lifecycleStatus: 'published', isVisible: false }]);
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'Copy public link' })).toBeNull());
+    } finally {
+      events.set([{ id: 'event-1', title: 'U14 basketball' }]);
+      if (clipboard) Object.defineProperty(navigator, 'clipboard', clipboard);
+      else Reflect.deleteProperty(navigator, 'clipboard');
+    }
+  });
 
   it('saves a new event and sibling divisions with the edited live game in one request', async () => {
     const live = board({ title: 'Testing', division: 'Middle School', status: 'live', started: true, scores: [6, 1] });
