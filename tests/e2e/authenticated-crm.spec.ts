@@ -1,7 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
-import { createServer } from 'node:http';
 import { buildCrmThemeTokens, type CrmThemePalette } from '../../src/lib/ui/crmTheme';
 
 const projectId = process.env.PLAYWRIGHT_FIREBASE_PROJECT_ID || 'demo-huddleway-crm';
@@ -27,7 +25,8 @@ const crmTabs = [
 
 test.beforeEach(async ({ context, baseURL }) => {
   if (process.env.PLAYWRIGHT_ISOLATED_ADMIN !== '1') return;
-  const localPorts = [new URL(baseURL ?? 'http://127.0.0.1:4347').port, new URL(authBaseUrl).port, new URL(firestoreBaseUrl).port, '28182'];
+  const fixturePort = process.env.PLAYWRIGHT_SCORE_TEMPLATE_PORT ?? '28182';
+  const localPorts = [new URL(baseURL ?? 'http://127.0.0.1:4347').port, new URL(authBaseUrl).port, new URL(firestoreBaseUrl).port, fixturePort];
   await context.route('**/*', async (route) => {
     const url = new URL(route.request().url());
     if (!['http:', 'https:'].includes(url.protocol)) return route.continue();
@@ -35,7 +34,7 @@ test.beforeEach(async ({ context, baseURL }) => {
       throw new Error(`Isolated admin browser attempted an external request: ${url.origin}${url.pathname}`);
     }
     // Specific backend fixtures registered on the page take precedence.
-    if (url.port === '28182') {
+    if (url.port === fixturePort && url.pathname !== '/public/live-scores-template.csv') {
       return route.fulfill({ status: 501, contentType: 'application/json', body: JSON.stringify({ error: `Missing browser fixture: ${url.pathname}` }) });
     }
     await route.continue();
@@ -746,32 +745,11 @@ test('owner previews a Live Scores CSV and publishes it from the event hierarchy
   });
   expect(centerOffset).toBeLessThan(4);
   const template = dialog.getByRole('link', { name: 'Download CSV template' });
-  await expect(template).toHaveAttribute('href', /\/public\/live-scores-template\.csv$/);
-  const csvTemplate = 'Event Name,Division Name,Team Name,Challenge Name,Score\r\n';
-  // WebKit starts attachment downloads from a network response. Serve the
-  // fixture over loopback so both browser engines exercise the same click.
-  const templateServer = createServer((_request, response) => {
-    response.writeHead(200, {
-      'Content-Type': 'text/csv',
-      'Content-Disposition': 'attachment; filename="live-scores-template.csv"',
-    });
-    response.end(csvTemplate);
-  });
-  try {
-    const listening = once(templateServer, 'listening');
-    templateServer.listen(0, '127.0.0.1');
-    await listening;
-    const address = templateServer.address();
-    if (!address || typeof address === 'string') throw new Error('The CSV fixture has no loopback port.');
-    await page.route('**/public/live-scores-template.csv', route => route.continue({
-      url: `http://127.0.0.1:${address.port}/public/live-scores-template.csv`,
-    }));
-    const [download] = await Promise.all([page.waitForEvent('download'), template.click()]);
-    expect(download.suggestedFilename()).toBe('live-scores-template.csv');
-    expect(await readFile(await download.path(), 'utf8')).toBe(csvTemplate);
-  } finally {
-    templateServer.close();
-  }
+  const fixturePort = process.env.PLAYWRIGHT_SCORE_TEMPLATE_PORT ?? '28182';
+  await expect(template).toHaveAttribute('href', `http://127.0.0.1:${fixturePort}/public/live-scores-template.csv`);
+  const [download] = await Promise.all([page.waitForEvent('download'), template.click()]);
+  expect(download.suggestedFilename()).toBe('live-scores-template.csv');
+  expect(await readFile(await download.path(), 'utf8')).toBe('Event Name,Division Name,Team Name,Challenge Name,Score\r\n');
   await expect(dialog).toBeVisible();
   await dialog.getByLabel('CSV file').setInputFiles({
     name: 'scores.csv', mimeType: 'text/csv',
