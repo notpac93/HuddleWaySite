@@ -50,29 +50,16 @@
     players = Array.from({ length: value }, (_, i) => players[i] || []);
     if (value !== 2) display = 'bars';
   }
-  function moveTeam(sourceId: string, teamId: string, targetId: string) {
-    const source = divisionGroups.find(group => group.id === sourceId);
-    const target = divisionGroups.find(group => group.id === targetId);
-    const team = source?.teams.find(candidate => candidate.id === teamId);
-    if (!source || !target || !team || (source.board && source.teams.length <= 1)) return;
-    if (target.teams.length >= (target.board?.importedFromCsv ? 500 : 8)) {
-      validationError = 'This division is full.';
-      return;
-    }
-    validationError = '';
-    source.teams = source.teams.filter(candidate => candidate.id !== teamId);
-    target.teams = [...target.teams, team];
-    divisionGroups = [...divisionGroups];
-  }
-  async function selectDivision(id: string) {
+  async function selectDivision(id: string, focusName = false) {
     selectedDivisionId = id;
     await tick();
     divisionPicker?.querySelector('[aria-pressed="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    if (focusName) divisionPicker?.closest('.score-edit-divisions')?.querySelector<HTMLInputElement>('.score-division-title')?.focus();
   }
   function addDivision() {
     const group = makeGameDivision('');
     divisionGroups = [...divisionGroups, group];
-    void selectDivision(group.id);
+    void selectDivision(group.id, true);
   }
   function removeDivision(index: number) {
     const next = divisionGroups[index - 1];
@@ -134,9 +121,9 @@
       ...(board ? { action: 'edit', revision: board.revision } : {}) });
   }
 </script>
-<svelte:head>{#if canManageEvents}<link rel="stylesheet" href={divisionEditorStyles} />{/if}</svelte:head>
+<svelte:head><link rel="stylesheet" href={divisionEditorStyles} /></svelte:head>
 <div class="score-modal-backdrop" use:scoreModalViewport use:workspaceOverlay>
-  <div class="score-modal" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="score-setup-title" use:modalFocus={{ onEscape: () => { if (!busy) onClose(); }, initialFocusSelector: board ? 'header button' : 'input' }}>
+  <div class="score-modal score-game-editor" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="score-setup-title" use:modalFocus={{ onEscape: () => { if (!busy) onClose(); }, initialFocusSelector: board ? 'header button' : 'input' }}>
     <form on:submit|preventDefault={submit}>
       <header><h2 id="score-setup-title">{isFinal ? 'Final score' : board ? (teamChallenges ? 'Challenge details' : 'Game details') : (teamChallenges ? 'New challenge' : 'New game')}</h2><button type="button" class="score-icon" aria-label={teamChallenges ? 'Close challenge setup' : 'Close game setup'} disabled={busy} on:click={onClose}>×</button></header>
       <label>Event name<input required maxlength="80" bind:value={title} readonly={!canManageEvents && Boolean(board?.scoringEventId)} /></label>
@@ -154,17 +141,12 @@
                   title={group.name.trim() || `Division ${i + 1}`} disabled={busy} on:click={() => void selectDivision(group.id)}>{group.name.trim() || `Division ${i + 1}`}</button>
               {/each}
             </div>
-            <button type="button" class="crm-ui-button-secondary" disabled={busy || divisionGroups.length >= 50} on:click={addDivision}>+ Add division</button>
+            <button type="button" class="crm-ui-button-secondary score-add-division" title="Add division" aria-label="+ Add division" disabled={busy || divisionGroups.length >= 50} on:click={addDivision}>+<span> Add division</span></button>
           </div>
           {#each divisionGroups as group, i (group.id)}
             {#if group.id === selectedDivisionId}
             <GameDivisionRoster bind:group={divisionGroups[i]} index={i} {busy} requiredName={divisionGroups.length > 1}
               scoreLabel={(group.board?.status || board?.status) === 'final' ? 'Final score' : 'Score'} showPlayers={!teamChallenges}
-              incoming={divisionGroups.filter(source => source.id !== group.id && (!source.board || source.teams.length > 1))
-                .flatMap(source => source.teams.filter(team => team.name.trim()).map(team => ({
-                  teamId: team.id, sourceId: source.id, label: `${team.name} · ${source.name || 'Unassigned'}`,
-                })))}
-              onMove={(teamId, source) => moveTeam(source, teamId, group.id)}
               onRemoveDivision={i > 0 && !group.board && !group.teams.length ? () => removeDivision(i) : undefined} />
             {/if}
           {/each}

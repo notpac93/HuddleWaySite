@@ -39,64 +39,58 @@
   export let requiredName: boolean;
   export let scoreLabel: string;
   export let showPlayers: boolean;
-  export let incoming: { teamId: string; sourceId: string; label: string }[];
-  export let onMove: (teamId: string, sourceId: string) => void;
   export let onRemoveDivision: (() => void) | undefined = undefined;
 
   $: limit = group.board?.importedFromCsv ? 500 : 8;
-  $: heading = `Teams in ${group.name.trim() || 'this division'}`;
-  let removal = '';
-  let choosingTeam = false;
 
   function addTeam() {
     group.teams = [...group.teams, newDivisionTeam()];
   }
 
-  function addPlayer(team: DivisionTeamDraft) {
-    team.players.push({ id: crypto.randomUUID(), name: '', points: 0 });
+  function addPlayer(team: DivisionTeamDraft, field: HTMLInputElement) {
+    const name = field.value.trim();
+    if (name && team.players.length < 50) {
+      team.players = [...team.players, { id: crypto.randomUUID(), name, points: 0 }];
+      group = group;
+    }
+    field.value = '';
+  }
+
+  function removePlayer(team: DivisionTeamDraft, id: string) {
+    team.players = team.players.filter(player => player.id !== id);
     group = group;
   }
 </script>
 
-<section class="score-edit-division" aria-labelledby={'roster-' + group.id}>
+<section class="score-edit-division" aria-label={group.name.trim() || 'Division roster'}>
   <div class="score-division-field">
-    <label>Division {index + 1}<input required={requiredName} maxlength="80" placeholder="Division name" bind:value={group.name} disabled={busy} /></label>
+    <h3><span class="sr-only">{group.name.trim() || 'Division name'}</span><input class="score-inline-name score-division-title" aria-label="Division name" required={requiredName} maxlength="80" placeholder="Division name" bind:value={group.name} disabled={busy} on:keydown={event => {
+      if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur(); }
+    }} /></h3>
     {#if onRemoveDivision}<button type="button" class="score-icon" aria-label={`Remove division ${index + 1}`} disabled={busy} on:click={onRemoveDivision}>×</button>{/if}
   </div>
-  <h3 id={'roster-' + group.id}>{heading}</h3>
   {#if !group.teams.length}<p class="score-unassigned-teams">No teams assigned</p>{/if}
   {#each group.teams as team, i (team.id)}
-    <div class="score-edit-team">
-      <div class="score-name-grid">
-        <label>Team {i + 1}<input required maxlength={limit === 500 ? 160 : 40} bind:value={team.name} disabled={busy} /></label>
+    <section class="score-edit-team" aria-label={team.name.trim() || `Team ${i + 1}`}>
+      <div class="score-edit-team-fields">
+        <h4><span class="sr-only">{team.name.trim() || 'Team name'}</span><input class="score-inline-name score-team-title" aria-label="Team name" placeholder="Team name" required maxlength={limit === 500 ? 160 : 40} bind:value={team.name} disabled={busy} /></h4>
         <label>{scoreLabel}<input type="number" inputmode="numeric" min="0" max="999999" step="1" bind:value={team.score} disabled={busy} /></label>
+        <button type="button" class="score-icon score-roster-remove" disabled={busy || (!!group.board && group.teams.length <= 1)} aria-label={`Remove ${team.name || `team ${i + 1}`}`} title="Remove team" on:click={() => group.teams = group.teams.filter(item => item.id !== team.id)}>×</button>
       </div>
       {#if showPlayers}
-        {#each team.players as player (player.id)}<label>Public player name<input required maxlength="40" bind:value={player.name} disabled={busy} /></label>{/each}
+        {#each team.players as player, playerIndex (player.id)}
+          <div class="score-edit-player">
+            <input class="score-inline-name" aria-label={`Player ${playerIndex + 1} name`} required maxlength="40" bind:value={player.name} disabled={busy} />
+            {#if !player.points}<button type="button" class="score-icon score-roster-remove" aria-label={`Remove player ${player.name}`} disabled={busy} on:click={() => removePlayer(team, player.id)}>×</button>{/if}
+          </div>
+        {/each}
+        {#if team.players.length < 50}
+          <input class="score-inline-name score-add-player" aria-label="Add player name (optional)" placeholder="Add player name (optional)" maxlength="40" disabled={busy}
+            on:change={event => addPlayer(team, event.currentTarget)}
+            on:keydown={event => { if (event.key === 'Enter') { event.preventDefault(); addPlayer(team, event.currentTarget); } }} />
+        {/if}
       {/if}
-      <div class="score-edit-team-actions">
-        {#if showPlayers}<button type="button" class="score-text-button" disabled={busy || team.players.length >= 50} on:click={() => addPlayer(team)}>+ Player</button>{/if}
-        <button type="button" class="score-text-button" disabled={busy || (!!group.board && group.teams.length <= 1)} aria-label={`Remove ${team.name || `team ${i + 1}`}`} on:click={() => removal = team.id}>Remove</button>
-      </div>
-      {#if removal === team.id}
-        <div class="score-finish"><strong>Remove {team.name || 'this team'} and its score?</strong>
-          <button type="button" class="crm-ui-button-secondary" disabled={busy} on:click={() => removal = ''}>Keep team</button>
-          <button type="button" class="crm-ui-button-primary" disabled={busy} on:click={() => { group.teams = group.teams.filter(item => item.id !== team.id); removal = ''; }}>Remove team</button>
-        </div>
-      {/if}
-    </div>
+    </section>
   {/each}
-  <div class="score-edit-team-actions">
-    <button type="button" class="crm-ui-button-secondary" disabled={busy || group.teams.length >= limit} on:click={addTeam}>+ Add team</button>
-    {#if incoming.length > 0}<button type="button" class="score-text-button" aria-expanded={choosingTeam} disabled={busy || group.teams.length >= limit} on:click={() => choosingTeam = !choosingTeam}>Move team here</button>{/if}
-  </div>
-  {#if choosingTeam && incoming.length > 0}
-    <label>Team to move<select value="" disabled={busy} on:change={event => {
-      const choice = incoming.find(item => item.teamId === event.currentTarget.value);
-      if (choice) { onMove(choice.teamId, choice.sourceId); choosingTeam = false; }
-    }}>
-      <option value="">Choose a team</option>
-      {#each incoming as option (option.teamId)}<option value={option.teamId}>{option.label}</option>{/each}
-    </select></label>
-  {/if}
+  <button type="button" class="crm-ui-button-secondary score-add-team" disabled={busy || group.teams.length >= limit} on:click={addTeam}>+ Add team</button>
 </section>
