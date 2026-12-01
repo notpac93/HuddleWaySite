@@ -762,8 +762,6 @@ test('owner previews a Live Scores CSV and publishes it from the event hierarchy
     await addDivision.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(addDivision).toBeHidden();
     await expect(divisions.getByRole('heading', { name, exact: true })).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Manage division teams' })).toBeVisible();
-    await page.getByRole('button', { name: 'All divisions', exact: true }).click();
   }
 
   const teams = divisions.getByRole('region', { name: 'Teams in Middle School' });
@@ -797,10 +795,14 @@ test('owner previews a Live Scores CSV and publishes it from the event hierarchy
   const boardSetup = page.getByRole('dialog', { name: 'New game' });
   await boardSetup.getByRole('textbox', { name: 'Event name' }).fill('Fixture Practice');
   await boardSetup.getByRole('textbox', { name: 'Division 1' }).fill('Middle School');
+  await boardSetup.getByRole('button', { name: '+ Add division', exact: true }).click();
   await boardSetup.getByRole('textbox', { name: 'Division 2', exact: true }).fill('Junior');
+  await expect(boardSetup.getByRole('region', { name: 'Teams in Junior' }).getByRole('button', { name: '+ Add team', exact: true })).toBeVisible();
   await boardSetup.getByRole('button', { name: '+ Add division', exact: true }).click();
   await boardSetup.getByRole('textbox', { name: 'Division 3', exact: true }).fill('Senior');
+  await boardSetup.getByRole('button', { name: 'Middle School', exact: true }).click();
   await expect(boardSetup.getByRole('textbox', { name: 'Division 1' })).toHaveValue('Middle School');
+  await expect(boardSetup.getByRole('region', { name: 'Teams in Senior' })).toHaveCount(0);
   await expect(page.getByRole('dialog')).toHaveCount(1);
   await boardSetup.getByRole('button', { name: 'Cancel', exact: true }).click();
 

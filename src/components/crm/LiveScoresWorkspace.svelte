@@ -22,7 +22,6 @@
   let linkedEvent: ScoreEvent | null = null;
   let removing: LiveScoreBoard | null = null;
   let showImport = false;
-  let divisionView: { eventId: string; name: string; divisionId?: string } | null = null;
   let divisionRefresh = 0;
   let mounted = false;
   let loadedScope = '';
@@ -49,7 +48,7 @@
     generation++;
     sequence++;
     boards = []; selected = ''; undo = {}; setup = false; linkedEvent = null; editing = null; removing = null;
-    showImport = false; divisionView = null;
+    showImport = false;
     error = ''; busy = false; loading = false; initialLoadComplete = false; blocked = false; loadingSequence = 0;
     if (next) void load();
   }
@@ -74,14 +73,17 @@
   }
   function consumeLaunch(request: NonNullable<typeof launch>) {
     consumedLaunch = request.token;
-    divisionView = null;
     const existing = request.event ? boards.find(b => b.eventId === request.event?.id && b.status !== 'final') || boards.find(b => b.eventId === request.event?.id) : null;
     all = false;
     if (existing) selected = existing.id;
     else if (request.event) { linkedEvent = request.event; editing = null; setup = true; }
   }
   function newGame() { editing = null; linkedEvent = null; error = ''; setup = true; }
-  function edit(board: LiveScoreBoard) { editing = board; linkedEvent = null; error = ''; setup = true; }
+  function edit(board: LiveScoreBoard) {
+    editing = canManageEvents && board.divisionParentBoardId ? boards.find(item => item.id === board.divisionParentBoardId) ?? null : board;
+    if (!editing) { error = 'The parent game could not be loaded. Refresh and try again.'; return; }
+    linkedEvent = null; error = ''; setup = true;
+  }
   function removeTeam(board: LiveScoreBoard) {
     error = '';
     removing = board;
@@ -89,10 +91,11 @@
   function scoreValues(board: LiveScoreBoard, participant: number, delta: number, playerId?: string) {
     return { action: 'score', participant, delta, playerId, ...(board.rosterRevision ? { rosterRevision: board.rosterRevision } : {}) };
   }
-  async function mutate(values: Record<string, unknown>, board?: LiveScoreBoard, score?: { participant: number; delta: number; playerId?: string }, manageDivision?: string) {
+  async function mutate(values: Record<string, unknown>, board?: LiveScoreBoard, score?: { participant: number; delta: number; playerId?: string }) {
     if (!authorized || blocked || busy || !scope) return;
     const gen = generation, tenant = $tenantIdStore;
     busy = true; error = ''; sequence++;
+    let reloadBoards = false;
     try {
       const saved = await liveScoresApi.save(tenant, values, board?.id);
       if (gen !== generation) return;
@@ -100,8 +103,8 @@
       if (score) undo = { ...undo, [saved.id]: { ...score, revision: saved.revision } };
       else { const next = { ...undo }; delete next[saved.id]; undo = next; }
       if (Object.hasOwn(values, 'scoringEvent')) {
-        if (manageDivision && saved.scoringEventId) divisionView = { eventId: saved.scoringEventId, name: manageDivision };
         divisionRefresh++;
+        reloadBoards = Boolean(saved.divisionBoardIds?.length);
       }
       setup = false; editing = null; linkedEvent = null; removing = null;
     } catch (e) {
@@ -116,7 +119,12 @@
           if (gen === generation && !blocked) error = 'The board changed. Review the current teams and try again.';
         }
       }
-    } finally { if (gen === generation) busy = false; }
+    } finally {
+      if (gen === generation) {
+        busy = false;
+        if (reloadBoards) void load();
+      }
+    }
   }
   function action(board: LiveScoreBoard, name: 'start' | 'finish' | 'undo') {
     if (name === 'undo') {
@@ -143,11 +151,11 @@
       </div>
     {/if}
   </header>
-  {#if !canManageEvents || !divisionView}{@render liveBoards()}{/if}
+  {@render liveBoards()}
   {#if canManageEvents && scope && $tenantIdStore}
     {#key scope}
       {#await eventWorkspace then module}
-        {#if module}<svelte:component this={module.default} tenantId={$tenantIdStore} {scope} {divisionRefresh} bind:showImport bind:divisionView />{/if}
+        {#if module}<svelte:component this={module.default} tenantId={$tenantIdStore} {scope} {divisionRefresh} bind:showImport />{/if}
       {:catch}
         <div class="score-error" role="alert">Scoring tools could not be opened. <button type="button" class="score-text-button" on:click={() => window.location.reload()}>Reload</button></div>
       {/await}
@@ -176,9 +184,10 @@
 {#if setup && authorized}
   {#await import('./live-scores/LiveScoreSetup.svelte') then module}
     <svelte:component this={module.default} board={editing} event={linkedEvent} events={eventOptions} {teamChallenges} {busy} {error}
+      divisionBoards={boards.filter(board => editing?.divisionBoardIds?.includes(board.id))}
       {canManageEvents}
       onClose={() => { if (!busy) { setup = false; error = ''; } }}
-      onSave={(values, manageDivision) => void mutate(values, editing || undefined, undefined, manageDivision)} />
+      onSave={(values) => void mutate(values, editing || undefined)} />
   {:catch}
     {@render dialogLoadError()}
   {/await}

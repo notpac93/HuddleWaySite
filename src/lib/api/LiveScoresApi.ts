@@ -14,6 +14,9 @@ export interface LiveScoreBoard {
   scoringEventId?: string | null;
   scoringEventName?: string | null;
   division?: string | null;
+  divisionBoardIds?: string[];
+  divisionParentBoardId?: string;
+  inlineDivisionNames?: (string | null)[];
   revision: number;
   rosterRevision?: number;
   started: boolean;
@@ -26,7 +29,7 @@ function validBoard(board: LiveScoreBoard, tenantId: string): boolean {
     && (board.division == null || typeof board.division === 'string')
     && (board.rosterRevision === undefined || (Number.isInteger(board.rosterRevision) && board.rosterRevision > 0 && board.rosterRevision <= board.revision))
     && Number.isInteger(board.revision) && board.revision >= 0 && Array.isArray(board.names) && Array.isArray(board.scores)
-    && board.names.length >= (board.importedFromCsv || board.rosterRevision ? 1 : 2) && board.names.length <= (board.importedFromCsv ? 500 : 8) && board.names.length === board.scores.length
+    && board.names.length >= (board.importedFromCsv || board.rosterRevision || board.divisionBoardIds || board.divisionParentBoardId ? 1 : 2) && board.names.length <= (board.importedFromCsv ? 500 : 8) && board.names.length === board.scores.length
     && board.names.every(name => typeof name === 'string') && board.scores.every(score => Number.isInteger(score) && score >= 0));
 }
 export const liveScoresApi = {

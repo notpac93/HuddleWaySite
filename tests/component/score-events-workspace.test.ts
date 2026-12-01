@@ -102,9 +102,7 @@ describe('Event results', () => {
       return Promise.resolve({ events: [moved ? updated : current], teams: directory });
     });
     render(Workspace, { tenantId: 'tenant-a', scope: 'owner:tenant-a' });
-    await fireEvent.click(await screen.findByRole('button', { name: 'Manage teams in Elementary' }));
-    const view = within(screen.getByRole('region', { name: 'Manage division teams' }));
-    expect(view.queryByRole('region', { name: 'Teams in Middle School' })).toBeNull();
+    const view = within(await screen.findByRole('region', { name: 'Teams in Elementary' }));
     await fireEvent.click(view.getByRole('button', { name: 'Move team here' }));
     const dialog = within(screen.getByRole('dialog', { name: 'Move a team to Elementary' }));
     await fireEvent.change(dialog.getByLabelText('Team to move'), { target: { value: 'membership-1' } });
