@@ -24,7 +24,7 @@ describe('CRM accessibility and responsive contract', () => {
       const focusActions = source.match(/use:modalFocus/g)?.length ?? 0;
       if (focusActions === 0) return [];
       const dialogs = source.match(/role="(?:dialog|alertdialog)"/g)?.length ?? 0;
-      const modalFlags = source.match(/aria-modal="true"/g)?.length ?? 0;
+      const modalFlags = source.match(/\saria-modal="true"/g)?.length ?? 0;
       const labelledDialogs = source.match(/aria-label(?:ledby)?=/g)?.length ?? 0;
       return dialogs === focusActions
         && modalFlags === focusActions
