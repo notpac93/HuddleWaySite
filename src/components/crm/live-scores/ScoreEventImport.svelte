@@ -11,8 +11,10 @@
   export let scope: string;
   export let onClose: () => void;
   export let onPublished: () => void;
-  // On iOS the HTTPS attachment opens in the browser without replacing the workspace.
-  const templateUrl = new URL('/public/live-scores-template.csv', resolveBackendUrl(publicEnvironment)).href;
+  // The native WebView hands the API attachment to the external browser.
+  const templateUrl = isNativeWorkspace
+    ? new URL('/public/live-scores-template.csv', resolveBackendUrl(publicEnvironment)).href
+    : '/live-scores-template.csv';
 
   let review: ScoreImportReview | null = null;
   let error = '';

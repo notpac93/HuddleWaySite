@@ -97,7 +97,7 @@ describe('Event results', () => {
     render(Import, { tenantId: 'tenant-a', scope: 'owner:tenant-a', onClose: vi.fn(), onPublished: vi.fn() });
     const dialog = within(screen.getByRole('dialog'));
     expect(dialog.getByRole('link', { name: 'Download CSV template' })).toHaveAttribute('download', 'live-scores-template.csv');
-    expect(dialog.getByRole('link', { name: 'Download CSV template' })).toHaveAttribute('href', expect.stringMatching(/^https?:\/\/[^/]+\/public\/live-scores-template\.csv$/));
+    expect(dialog.getByRole('link', { name: 'Download CSV template' })).toHaveAttribute('href', '/live-scores-template.csv');
     const file = new File([''], 'results.csv', { type: 'text/csv' });
     Object.defineProperty(file, 'text', {
       value: async () => 'Event Name,Division Name,Team Name,Challenge Name,Score\nState Tech Games,Middle School,Robo Hawks,Obstacle Course,120',

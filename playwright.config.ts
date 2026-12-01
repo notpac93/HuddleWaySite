@@ -8,7 +8,6 @@ const backendRoot = process.env.HUDDLEWAY_BACKEND_ROOT ?? resolve(process.cwd(),
 const authEmulatorPort = process.env.PLAYWRIGHT_AUTH_EMULATOR_PORT ?? '9099';
 const firestoreEmulatorPort =
   process.env.PLAYWRIGHT_FIRESTORE_EMULATOR_PORT ?? '8181';
-const scoreTemplatePort = process.env.PLAYWRIGHT_SCORE_TEMPLATE_PORT ?? '28182';
 const firebaseConfigPath =
   process.env.PLAYWRIGHT_FIREBASE_CONFIG
   ?? resolve(process.cwd(), 'firebase.e2e.json');
@@ -16,7 +15,6 @@ const firebaseConfigPath =
 for (const [name, value] of [
   ['PLAYWRIGHT_AUTH_EMULATOR_PORT', authEmulatorPort],
   ['PLAYWRIGHT_FIRESTORE_EMULATOR_PORT', firestoreEmulatorPort],
-  ['PLAYWRIGHT_SCORE_TEMPLATE_PORT', scoreTemplatePort],
 ]) {
   if (!/^\d{2,5}$/.test(value)) {
     throw new Error(`${name} must be a numeric TCP port. Received: ${value}`);
@@ -67,11 +65,6 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: 'node tests/fixtures/score-template-server.mjs',
-      env: { PLAYWRIGHT_SCORE_TEMPLATE_PORT: scoreTemplatePort },
-      url: `http://127.0.0.1:${scoreTemplatePort}/public/live-scores-template.csv`,
-    },
-    {
       command: `npm run dev -- --host ${parsedBaseURL.hostname} --port ${parsedBaseURL.port || '4337'} --ignore-lock`,
       url: baseURL,
       reuseExistingServer: !process.env.CI,
@@ -80,7 +73,6 @@ export default defineConfig({
         ...process.env,
         ASTRO_DEV_BACKGROUND: '0',
         PLAYWRIGHT_TEST: '1',
-        PUBLIC_BACKEND_URL: `http://127.0.0.1:${scoreTemplatePort}`,
         PUBLIC_FIREBASE_API_KEY: 'fake-api-key',
         PUBLIC_FIREBASE_APP_ID: '1:123456789:web:e2e',
         PUBLIC_FIREBASE_MESSAGING_SENDER_ID: '123456789',
