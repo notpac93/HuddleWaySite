@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const request = vi.hoisted(() => vi.fn());
 vi.mock('../../src/lib/api/backendClient', () => ({ backendClient: { request } }));
 
+import Import from '../../src/components/crm/live-scores/ScoreEventImport.svelte';
 import Workspace from '../../src/components/crm/live-scores/ScoreEventsWorkspace.svelte';
 
 const event = {
@@ -33,31 +34,13 @@ beforeEach(() => {
 });
 
 describe('Event results', () => {
-  it('creates an event with multiple divisions from an empty workspace', async () => {
-    request.mockImplementation((route) => route === base + '/mutations'
-      ? Promise.resolve({ eventId: 'new-event', withdrawn: 0 })
-      : Promise.resolve({ events: [], teams: [] }));
-    render(Workspace, { tenantId: 'tenant-a', scope: 'owner:tenant-a' });
-    await waitFor(() => expect(screen.queryByText('Loading scoring events…')).toBeNull());
-    expect(screen.queryByText('No scoring events yet.')).toBeNull();
-    await fireEvent.click(screen.getByRole('button', { name: '+ New event' }));
-    const dialog = within(screen.getByRole('dialog'));
-    await fireEvent.input(dialog.getByLabelText('Event name'), { target: { value: 'Spring Open' } });
-    await fireEvent.input(dialog.getByLabelText('Division 1'), { target: { value: 'Junior' } });
-    await fireEvent.input(dialog.getByLabelText('Division 2'), { target: { value: 'Senior' } });
-    await fireEvent.click(dialog.getByRole('button', { name: 'Create event' }));
-    await waitFor(() => expect(request).toHaveBeenCalledWith(base + '/mutations', {
-      method: 'POST', body: expect.objectContaining({ action: 'event.add', name: 'Spring Open', divisions: ['Junior', 'Senior'] }),
-    }));
-  });
-
   it('shows zero, submits the withdrawal count and leaves the team in the directory', async () => {
     request.mockImplementation((route) => route === base + '/mutations'
       ? Promise.resolve({ eventId: event.id, withdrawn: 1 })
       : routeList(route));
-    render(Workspace, { tenantId: 'tenant-a', scope: 'owner:tenant-a' });
-    expect(await screen.findByRole('cell', { name: '0' })).toBeVisible();
-    await fireEvent.click(screen.getByRole('button', { name: 'Delete team Circuit Breakers' }));
+    render(Workspace, { tenantId: 'tenant-a', event, directory, onClose: vi.fn(), onUpdated: vi.fn() });
+    expect(await screen.findByRole('button', { name: 'Edit score for Obstacle Course' })).toBeVisible();
+    await fireEvent.click(screen.getByRole('button', { name: 'Remove Circuit Breakers' }));
     const dialog = within(screen.getByRole('dialog'));
     expect(dialog.getByText(/withdraws 1 published score/)).toBeVisible();
     expect(dialog.getByText(/stays in the program’s Teams directory/)).toBeVisible();
@@ -75,7 +58,7 @@ describe('Event results', () => {
     request.mockImplementation((route) => route === base + '/mutations'
       ? Promise.resolve({ eventId: event.id, createdId: 'new-membership', withdrawn: 0 })
       : routeList(route));
-    render(Workspace, { tenantId: 'tenant-a', scope: 'owner:tenant-a' });
+    render(Workspace, { tenantId: 'tenant-a', event, directory, onClose: vi.fn(), onUpdated: vi.fn() });
     await fireEvent.click(await screen.findByRole('button', { name: '+ Add team' }));
     const dialog = within(screen.getByRole('dialog'));
     expect(dialog.getByRole('option', { name: 'Robo Hawks' })).toBeVisible();
@@ -88,32 +71,6 @@ describe('Event results', () => {
     }));
   });
 
-  it('moves an existing team into the division being managed and keeps its scores', async () => {
-    const source = event.divisions[0];
-    const destination = { id: 'division-2', name: 'Elementary', teams: [] };
-    const current = { ...event, divisions: [source, destination] };
-    const updated = { ...current, revision: 5, divisions: [{ ...source, teams: [] }, { ...destination, teams: source.teams }] };
-    let moved = false;
-    request.mockImplementation((route) => {
-      if (route === base + '/mutations') {
-        moved = true;
-        return Promise.resolve({ eventId: event.id, withdrawn: 0 });
-      }
-      return Promise.resolve({ events: [moved ? updated : current], teams: directory });
-    });
-    render(Workspace, { tenantId: 'tenant-a', scope: 'owner:tenant-a' });
-    const view = within(await screen.findByRole('region', { name: 'Teams in Elementary' }));
-    await fireEvent.click(view.getByRole('button', { name: 'Move team here' }));
-    const dialog = within(screen.getByRole('dialog', { name: 'Move a team to Elementary' }));
-    await fireEvent.change(dialog.getByLabelText('Team to move'), { target: { value: 'membership-1' } });
-    await fireEvent.click(dialog.getByRole('button', { name: 'Move team' }));
-    expect(await view.findByRole('row', { name: /Obstacle Course 0/ })).toBeVisible();
-    expect(request).toHaveBeenCalledWith(base + '/mutations', {
-      method: 'POST', body: expect.objectContaining({ action: 'team.move', divisionId: source.id,
-        teamId: 'membership-1', destinationDivisionId: destination.id, revision: 4 }),
-    });
-  });
-
   it('shows a CSV review, waits for confirmation, and resumes after an interrupted apply', async () => {
     const rows = [{ line: 2, event: event.name, division: 'Middle School', team: 'Robo Hawks', challenge: 'Obstacle Course', score: 120, effects: ['Create directory team', 'Add score 120'] }];
     const partial = { completedTeams: 1, completedEvents: 0, totalTeams: 1, totalEvents: 1, done: false };
@@ -124,7 +81,7 @@ describe('Event results', () => {
       if (route === base + '/imports/import-1/apply') return apply();
       return routeList(route);
     });
-    render(Workspace, { tenantId: 'tenant-a', scope: 'owner:tenant-a', showImport: true });
+    render(Import, { tenantId: 'tenant-a', scope: 'owner:tenant-a', onClose: vi.fn(), onPublished: vi.fn() });
     const dialog = within(screen.getByRole('dialog'));
     expect(dialog.getByRole('link', { name: 'Download CSV template' })).toHaveAttribute('download', 'live-scores-template.csv');
     const file = new File([''], 'results.csv', { type: 'text/csv' });

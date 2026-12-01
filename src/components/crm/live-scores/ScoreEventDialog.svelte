@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import styles from './score-events.css?url';
 
   export let title: string;
   export let busy = false;
@@ -14,6 +15,7 @@
   });
 </script>
 
+<svelte:head><link rel="stylesheet" href={styles} /></svelte:head>
 <dialog
   bind:this={dialog}
   class="score-event-dialog"

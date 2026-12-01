@@ -13,6 +13,7 @@ export interface LiveScoreBoard {
   eventId?: string | null;
   scoringEventId?: string | null;
   scoringEventName?: string | null;
+  scoringDivisionId?: string | null;
   division?: string | null;
   divisionBoardIds?: string[];
   divisionParentBoardId?: string;

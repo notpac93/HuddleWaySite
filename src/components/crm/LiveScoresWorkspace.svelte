@@ -2,16 +2,20 @@
   import { onMount } from 'svelte';
   import { activeTenantRole, tenantIdStore, userStore } from '../../lib/authStore';
   import { eventsStore } from '../../lib/services/DataStore';
-  import { publicEventScoreLink } from '../../lib/crm/publicEventScoreLink';
   import { registerLiveRefresh } from '../../lib/crm/liveRefresh';
   import { liveScoresApi, type LiveScoreBoard, type ScoreEvent } from '../../lib/api/LiveScoresApi';
+  import { scoreEventsApi, type DirectoryTeam, type ScoringEvent } from '../../lib/api/ScoreEventsApi';
+  import { groupScoreEvents } from './live-scores/scoreEventGroups';
   import LiveScoreControl from './live-scores/LiveScoreControl.svelte';
   import './live-scores/live-scores.css';
 
   export let launch: { token: number; scope: string; event: ScoreEvent | null } | null = null;
   let boards: LiveScoreBoard[] = [];
-  let selected = '';
-  let all = false;
+  let selectedEvent = '';
+  let selectedDivision = '';
+  let results: ScoringEvent[] = [];
+  let directory: DirectoryTeam[] = [];
+  let resultsError = '';
   let busy = false;
   let loading = false;
   let initialLoadComplete = false;
@@ -20,37 +24,44 @@
   let setup = false;
   let editing: LiveScoreBoard | null = null;
   let linkedEvent: ScoreEvent | null = null;
-  let removing: LiveScoreBoard | null = null;
+  let editDivisionBoardId = '';
+  let editDivisionName: string | undefined;
+  let removingParticipant: number | undefined;
+  let resultEditEventId = '';
+  let resultEditDivisionId = '';
   let showImport = false;
-  let divisionRefresh = 0;
   let mounted = false;
   let loadedScope = '';
+  let loadedCanManage = false;
   let generation = 0;
   let sequence = 0;
   let loadingSequence = 0;
   let consumedLaunch = 0;
-  let eventWorkspace: Promise<typeof import("./live-scores/ScoreEventsWorkspace.svelte")> | undefined;
   let undo: Record<string, { participant: number; delta: number; playerId?: string; revision: number }> = {};
   $: authorized = ['owner', 'editor', 'platform_admin'].includes($activeTenantRole || '');
   $: canManageEvents = $activeTenantRole === 'owner';
   $: teamChallenges = $tenantIdStore === 'stem-it-up-sports';
   $: scope = authorized && $userStore?.uid && $tenantIdStore ? `${$userStore.uid}:${$tenantIdStore}` : '';
-  $: if (canManageEvents && scope && !eventWorkspace) {
-    eventWorkspace = import('./live-scores/ScoreEventsWorkspace.svelte');
-  }
-  $: if (mounted && loadedScope !== scope) bindScope(scope);
+  $: if (mounted && (loadedScope !== scope || loadedCanManage !== canManageEvents)) bindScope(scope, canManageEvents);
   $: eventOptions = $eventsStore.filter(e => e && typeof e.id === 'string' && typeof e.title === 'string').map(e => ({ id: e.id, title: e.title }));
-  $: visible = all ? boards : boards.filter(b => b.id === selected);
+  $: groups = groupScoreEvents(boards, canManageEvents ? results : [], eventOptions);
+  $: activeEvent = groups.find(group => group.key === selectedEvent) ?? groups[0];
+  $: activeDivision = activeEvent?.divisions.find(division => division.key === selectedDivision) ?? activeEvent?.divisions[0];
+  $: editingResult = results.find(event => event.id === resultEditEventId);
   $: if (mounted && loadedScope === scope && scope && !loading && !error && launch && launch.scope === scope && launch.token !== consumedLaunch) consumeLaunch(launch);
 
-  function bindScope(next: string) {
+  function bindScope(next: string, manageEvents: boolean) {
     loadedScope = next;
+    loadedCanManage = manageEvents;
     generation++;
     sequence++;
-    boards = []; selected = ''; undo = {}; setup = false; linkedEvent = null; editing = null; removing = null;
-    showImport = false;
+    boards = []; results = []; directory = []; selectedEvent = ''; selectedDivision = ''; undo = {};
+    setup = false; linkedEvent = null; editing = null; removingParticipant = undefined; resultEditEventId = ''; showImport = false; resultsError = '';
     error = ''; busy = false; loading = false; initialLoadComplete = false; blocked = false; loadingSequence = 0;
-    if (next) void load();
+    if (next) {
+      void load();
+      if (manageEvents) void loadResults();
+    }
   }
   async function load() {
     if (!loadedScope || busy || loadingSequence) return;
@@ -61,32 +72,61 @@
       const result = await liveScoresApi.list(tenant);
       if (gen !== generation || request !== sequence) return;
       boards = result.sort((a, b) => ({ live: 0, draft: 1, final: 2 })[a.status] - ({ live: 0, draft: 1, final: 2 })[b.status]);
-      if (!boards.some(b => b.id === selected)) selected = boards[0]?.id || '';
       blocked = false; error = '';
     } catch (e) {
       if (gen !== generation || request !== sequence) return;
       error = e instanceof Error ? e.message : 'Scores could not be loaded.';
-      if ([401, 403].includes(Number((e as { status?: number })?.status))) { boards = []; blocked = true; }
+      if ([401, 403].includes(Number((e as { status?: number })?.status))) { boards = []; results = []; blocked = true; }
     } finally {
       if (gen === generation && loadingSequence === request) { loading = false; initialLoadComplete = true; loadingSequence = 0; }
+    }
+  }
+  let resultsSequence = 0;
+  async function loadResults() {
+    const gen = generation, request = ++resultsSequence;
+    try {
+      const reply = await scoreEventsApi.list($tenantIdStore);
+      if (gen !== generation || request !== resultsSequence) return;
+      results = reply.events;
+      directory = reply.teams;
+      resultsError = '';
+    } catch (cause) {
+      if (gen === generation && request === resultsSequence) {
+        resultsError = cause instanceof Error ? cause.message : 'Event results could not be loaded.';
+      }
+    }
+  }
+  function selectBoard(boardId: string) {
+    for (const group of groupScoreEvents(boards, canManageEvents ? results : [], eventOptions)) {
+      const division = group.divisions.find(item => item.boards.some(board => board.id === boardId));
+      if (division) {
+        selectedEvent = group.key;
+        selectedDivision = division.key;
+        return;
+      }
     }
   }
   function consumeLaunch(request: NonNullable<typeof launch>) {
     consumedLaunch = request.token;
     const existing = request.event ? boards.find(b => b.eventId === request.event?.id && b.status !== 'final') || boards.find(b => b.eventId === request.event?.id) : null;
-    all = false;
-    if (existing) selected = existing.id;
-    else if (request.event) { linkedEvent = request.event; editing = null; setup = true; }
+    if (existing) selectBoard(existing.id);
+    else if (request.event) { newGame(); linkedEvent = request.event; }
   }
-  function newGame() { editing = null; linkedEvent = null; error = ''; setup = true; }
-  function edit(board: LiveScoreBoard) {
-    editing = canManageEvents && board.divisionParentBoardId ? boards.find(item => item.id === board.divisionParentBoardId) ?? null : board;
-    if (!editing) { error = 'The parent game could not be loaded. Refresh and try again.'; return; }
-    linkedEvent = null; error = ''; setup = true;
+  function newGame() {
+    editing = null; linkedEvent = null; editDivisionBoardId = ''; editDivisionName = undefined; error = ''; setup = true;
   }
-  function removeTeam(board: LiveScoreBoard) {
-    error = '';
-    removing = board;
+  function editSelected() {
+    const board = activeDivision?.boards[0] ?? (!activeDivision?.results?.teams.length ? activeEvent?.divisions.flatMap(division => division.boards)[0] : undefined);
+    if (board) {
+      editing = canManageEvents && board.divisionParentBoardId ? boards.find(item => item.id === board.divisionParentBoardId) ?? null : board;
+      if (!editing) { error = 'The parent game could not be loaded. Refresh and try again.'; return; }
+      editDivisionBoardId = activeDivision?.boards.length ? board.id : '';
+      editDivisionName = activeDivision?.name;
+      linkedEvent = null; error = ''; setup = true;
+    } else if (canManageEvents && activeEvent?.results) {
+      resultEditEventId = activeEvent.results.id;
+      resultEditDivisionId = activeDivision?.results?.id ?? '';
+    }
   }
   function scoreValues(board: LiveScoreBoard, participant: number, delta: number, playerId?: string) {
     return { action: 'score', participant, delta, playerId, ...(board.rosterRevision ? { rosterRevision: board.rosterRevision } : {}) };
@@ -99,25 +139,20 @@
     try {
       const saved = await liveScoresApi.save(tenant, values, board?.id);
       if (gen !== generation) return;
-      boards = [saved, ...boards.filter(b => b.id !== saved.id)]; selected = saved.id;
+      boards = boards.some(b => b.id === saved.id) ? boards.map(b => b.id === saved.id ? saved : b) : [saved, ...boards];
+      selectBoard(editDivisionBoardId && setup && boards.some(b => b.id === editDivisionBoardId) ? editDivisionBoardId : saved.id);
       if (score) undo = { ...undo, [saved.id]: { ...score, revision: saved.revision } };
       else { const next = { ...undo }; delete next[saved.id]; undo = next; }
       if (Object.hasOwn(values, 'scoringEvent')) {
-        divisionRefresh++;
+        if (canManageEvents) void loadResults();
         reloadBoards = Boolean(saved.divisionBoardIds?.length);
       }
-      setup = false; editing = null; linkedEvent = null; removing = null;
+      setup = false; editing = null; linkedEvent = null; removingParticipant = undefined;
     } catch (e) {
       if (gen === generation) {
         error = e instanceof Error ? e.message : 'The update could not be saved.';
         const status = Number((e as { status?: number })?.status);
-        if ([401, 403].includes(status)) { boards = []; blocked = true; setup = false; removing = null; }
-        else if (status === 409 && removing) {
-          removing = null;
-          busy = false;
-          await load();
-          if (gen === generation && !blocked) error = 'The board changed. Review the current teams and try again.';
-        }
+        if ([401, 403].includes(status)) { boards = []; results = []; blocked = true; setup = false; removingParticipant = undefined; }
       }
     } finally {
       if (gen === generation) {
@@ -134,7 +169,7 @@
   }
   onMount(() => {
     mounted = true;
-    const poll = () => { if (!document.hidden && !busy && !setup && !removing && !blocked) void load(); };
+    const poll = () => { if (!document.hidden && !busy && !setup && !blocked) void load(); };
     const timer = window.setInterval(poll, 3000);
     const stopRefresh = registerLiveRefresh(load);
     return () => { mounted = false; generation++; window.clearInterval(timer); stopRefresh(); };
@@ -151,54 +186,97 @@
       </div>
     {/if}
   </header>
-  {@render liveBoards()}
-  {#if canManageEvents && scope && $tenantIdStore}
-    {#key scope}
-      {#await eventWorkspace then module}
-        {#if module}<svelte:component this={module.default} tenantId={$tenantIdStore} {scope} {divisionRefresh} bind:showImport />{/if}
-      {:catch}
-        <div class="score-error" role="alert">Scoring tools could not be opened. <button type="button" class="score-text-button" on:click={() => window.location.reload()}>Reload</button></div>
-      {/await}
-    {/key}
+  {#if !authorized}
+    <div role="status" class="score-empty">Live Scores is unavailable for this account.</div>
+  {:else if loading}
+    <div role="status" class="score-empty">Loading scores…</div>
+  {:else}
+    {#if error && !setup}<div class="score-error" role="alert">{error} <button type="button" class="score-text-button" on:click={() => void load()}>Retry</button></div>{/if}
+    {#if resultsError && !blocked}<div class="score-error" role="alert">{resultsError} <button type="button" class="score-text-button" on:click={() => void loadResults()}>Retry</button></div>{/if}
+    {#if activeEvent && !blocked}
+      <nav class="score-game-picker" aria-label="Events">
+        {#each groups as group (group.key)}
+          <button type="button" aria-pressed={activeEvent.key === group.key} on:click={() => {
+            if (activeEvent?.key !== group.key) { selectedEvent = group.key; selectedDivision = ''; }
+          }}>{group.name}</button>
+        {/each}
+      </nav>
+      <article class="score-control" aria-label={activeEvent.name}>
+        <div class="score-card-toolbar">
+          {#if activeEvent.divisions.some(division => division.name) || activeEvent.divisions.length > 1}
+            <div class="score-card-divisions" role="group" aria-label="Divisions">
+              {#each activeEvent.divisions as division (division.key)}
+                <button type="button" aria-pressed={activeDivision?.key === division.key} on:click={() => selectedDivision = division.key}>{division.name || 'Unassigned'}</button>
+              {/each}
+            </div>
+          {/if}
+          <button class="score-icon" type="button" aria-label={'Edit ' + activeEvent.name} disabled={busy} on:click={editSelected}>✎</button>
+        </div>
+        <h3>Teams</h3>
+        {#each activeDivision?.boards ?? [] as board (board.id)}
+          <LiveScoreControl {board} {busy} {teamChallenges} canEdit={!blocked}
+            undoAvailable={undo[board.id]?.revision === board.revision}
+            onScore={(participant, delta, playerId) => void mutate(scoreValues(board, participant, delta, playerId), board, { participant, delta, playerId })}
+            onAction={name => action(board, name)} />
+        {/each}
+        {#if activeDivision?.results?.teams.length}
+          <div class="score-teams score-result-teams">
+            {#each activeDivision.results.teams as team (team.id)}
+              <div class="score-result-team">
+                <div><span class="score-team-name">{team.name}</span>{#if team.score != null}<strong>{team.score}</strong>{/if}</div>
+                {#each team.challenges as challenge (challenge.id)}
+                  {#if challenge.score != null}<div class="score-result-challenge"><span>{challenge.name}</span><span>{challenge.score}</span></div>{/if}
+                {/each}
+              </div>
+            {/each}
+          </div>
+        {:else if !activeDivision?.boards.length}
+          <p class="score-no-teams">No teams yet.</p>
+        {/if}
+      </article>
+    {:else if !blocked}
+      <div class="score-empty"><h3>Start your first {teamChallenges ? 'challenge' : 'game'}</h3></div>
+    {/if}
   {/if}
 </section>
-{#snippet liveBoards()}
-  {#if canManageEvents}
-    <div class="score-workspace-header score-boards-header">
-      <h3>Live boards</h3>
-    </div>
-  {/if}
-  {#if !authorized}<div role="status" class="score-empty">Live Scores is unavailable for this account.</div>
-  {:else if loading}<div role="status" class="score-empty">Loading scores…</div>
-  {:else}
-    {#if error && !setup && !removing}<div class="score-error" role="alert">{error} <button type="button" class="score-text-button" on:click={() => void load()}>Retry</button></div>{/if}
-    {#if boards.length}
-      <nav class="score-game-picker" aria-label={teamChallenges ? 'Challenges' : 'Games'}>
-        {#each boards as board (board.id)}<button type="button" class:active={selected === board.id && !all} aria-pressed={selected === board.id && !all} on:click={() => { selected = board.id; all = false; }}>{#if board.status === 'live'}<span class="score-live-dot" aria-hidden="true"></span>{/if}{board.title}{board.division ? ` · ${board.division}` : ''}</button>{/each}
-        {#if boards.length > 1}<button type="button" class:active={all} aria-pressed={all} on:click={() => all = !all}>All {teamChallenges ? 'challenges' : 'games'}</button>{/if}
-      </nav>
-      <div class="score-controls-grid">{#each visible as board (board.id)}<LiveScoreControl {board} publicLink={publicEventScoreLink($tenantIdStore, $eventsStore.find(event => event.id === board.eventId))} eventName={board.scoringEventName || eventOptions.find(event => event.id === board.eventId)?.title} {busy} {teamChallenges} canEdit={authorized && !blocked} undoAvailable={undo[board.id]?.revision === board.revision} onEdit={() => edit(board)} onRemoveTeam={() => removeTeam(board)} onScore={(participant, delta, playerId) => void mutate(scoreValues(board, participant, delta, playerId), board, { participant, delta, playerId })} onAction={name => action(board, name)} />{/each}</div>
-    {:else if !blocked}<div class="score-empty"><span class="score-empty-icon" aria-hidden="true">0 : 0</span><h3>Start your first {teamChallenges ? 'challenge' : 'game'}</h3></div>{/if}
-  {/if}
-{/snippet}
 {#if setup && authorized}
   {#await import('./live-scores/LiveScoreSetup.svelte') then module}
     <svelte:component this={module.default} board={editing} event={linkedEvent} events={eventOptions} {teamChallenges} {busy} {error}
       divisionBoards={boards.filter(board => editing?.divisionBoardIds?.includes(board.id))}
+      initialDivisionBoardId={editDivisionBoardId}
+      initialDivisionName={editDivisionName}
       {canManageEvents}
-      onClose={() => { if (!busy) { setup = false; error = ''; } }}
+      onClose={() => { if (!busy && removingParticipant === undefined) { setup = false; error = ''; } }}
+      onRemoveTeam={(participant) => { removingParticipant = participant; error = ''; }}
       onSave={(values) => void mutate(values, editing || undefined)} />
   {:catch}
     {@render dialogLoadError()}
   {/await}
 {/if}
-{#if removing && authorized}
+{#if editing && removingParticipant !== undefined && !blocked}
   {#await import('./live-scores/RemoveScoreTeam.svelte') then module}
-    <svelte:component this={module.default} board={removing} {busy} {error}
-      onClose={() => { removing = null; error = ''; }}
+    <svelte:component this={module.default} board={editing} participant={removingParticipant} {busy} {error}
+      onClose={() => { removingParticipant = undefined; error = ''; }}
       onRemove={(participant) => {
-        if (removing) void mutate({ action: 'removeTeam', participant, revision: removing.revision }, removing);
+        if (editing) void mutate({ action: 'removeTeam', participant, revision: editing.revision }, editing);
       }} />
+  {:catch}
+    {@render dialogLoadError()}
+  {/await}
+{/if}
+{#if showImport && canManageEvents && !blocked}
+  {#key scope}
+    {#await import('./live-scores/ScoreEventImport.svelte') then module}
+      <svelte:component this={module.default} tenantId={$tenantIdStore} {scope} onClose={() => showImport = false} onPublished={() => void loadResults()} />
+    {:catch}
+      {@render dialogLoadError()}
+    {/await}
+  {/key}
+{/if}
+{#if editingResult && canManageEvents && !blocked}
+  {#await import('./live-scores/ScoreEventsWorkspace.svelte') then module}
+    <svelte:component this={module.default} tenantId={$tenantIdStore} event={editingResult} initialDivisionId={resultEditDivisionId} {directory}
+      onClose={() => resultEditEventId = ''} onUpdated={() => void loadResults()} />
   {:catch}
     {@render dialogLoadError()}
   {/await}

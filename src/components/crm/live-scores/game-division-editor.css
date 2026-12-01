@@ -108,3 +108,7 @@
 .score-game-editor .score-add-player::placeholder { color: var(--crm-muted-text, #506174); opacity: 1; }
 .score-game-editor .score-roster-remove { width: 44px; min-height: 44px; background: transparent; border-color: transparent; }
 .score-game-editor .score-roster-remove:hover:not(:disabled) { background: var(--crm-brand-surface, #edf5ff); color: var(--crm-on-brand-surface, #172536); }
+
+.score-legacy-team-fields { display: flex; align-items: end; gap: 8px; margin-bottom: 12px; }
+.score-game-editor .score-legacy-team-fields label { flex: 1; min-width: 0; margin: 0; }
+.score-legacy-team-fields .score-roster-remove { flex: none; }

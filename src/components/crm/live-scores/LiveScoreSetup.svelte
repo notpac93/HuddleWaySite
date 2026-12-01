@@ -7,6 +7,8 @@
   import divisionEditorStyles from './game-division-editor.css?url';
   export let board: LiveScoreBoard | null = null;
   export let divisionBoards: LiveScoreBoard[] = [];
+  export let initialDivisionBoardId = '';
+  export let initialDivisionName: string | undefined = undefined;
   export let event: ScoreEvent | null = null;
   export let events: ScoreEvent[] = [];
   export let teamChallenges = false;
@@ -15,6 +17,7 @@
   export let canManageEvents = false;
   export let onClose: () => void;
   export let onSave: (values: Record<string, unknown>) => void;
+  export let onRemoveTeam: ((participant: number) => void) | undefined = undefined;
   function workspaceOverlay(node: HTMLElement) {
     // Escape the main pane's stacking context while retaining tenant tokens.
     const host = node.closest('.crm-ui-shell-root') || document.body;
@@ -35,7 +38,9 @@
   const savedNames = board?.inlineDivisionNames?.slice(1) ?? [];
   let divisionGroups = [primary, ...savedNames.map(name => makeGameDivision(name || '', divisionBoards.find(child => child.division === name))),
     ...divisionBoards.filter(child => !savedNames.includes(child.division ?? null)).map(child => makeGameDivision(child.division || '', child))];
-  let selectedDivisionId = primary.id;
+  let selectedDivisionId = divisionGroups.find(group => initialDivisionBoardId
+    ? group.board?.id === initialDivisionBoardId
+    : group.name === initialDivisionName)?.id ?? primary.id;
   let divisionPicker: HTMLElement;
   let validationError = '';
   const nameKey = (value: string) => value.trim().replace(/\s+/g, ' ').toLowerCase();
@@ -152,7 +157,15 @@
           {/each}
         </div>
       {:else}
-      <div class="score-name-grid">{#each names as name, i}<label>Team {i + 1}<input aria-label={`Team ${i + 1}`} required maxlength={nameLimit} bind:value={names[i]} placeholder={`Team ${i + 1}`} /></label>{#if canCorrectScores}<label>Score<input aria-label={`${isFinal ? 'Final' : 'Live'} score for team ${i + 1}`} type="number" inputmode="numeric" min="0" max="999999" step="1" required bind:value={scores[i]} /></label>{/if}{/each}</div>
+      {#each names as name, i}
+        <div class="score-legacy-team-fields">
+          <label>Team {i + 1}<input aria-label={`Team ${i + 1}`} required maxlength={nameLimit} bind:value={names[i]} placeholder={`Team ${i + 1}`} /></label>
+          {#if canCorrectScores}<label>Score<input aria-label={`${isFinal ? 'Final' : 'Live'} score for team ${i + 1}`} type="number" inputmode="numeric" min="0" max="999999" step="1" required bind:value={scores[i]} /></label>{/if}
+          {#if onRemoveTeam && board && board.names.length > 1 && i < board.names.length}
+            <button type="button" class="score-icon score-roster-remove" aria-label={`Remove ${board.names[i]}`} disabled={busy} on:click={() => onRemoveTeam?.(i)}>×</button>
+          {/if}
+        </div>
+      {/each}
       {#if !teamChallenges}<div class="score-roster-setup">{#each names as name, i}<section><h3>{name || `Team ${i + 1}`}</h3>{#each players[i] || [] as player, j (player.id)}<label>Public player name<input required maxlength="40" bind:value={players[i][j].name} /></label>{/each}<button type="button" class="score-text-button" disabled={busy || (players[i]?.length || 0) >= 50} on:click={() => addPlayer(i)}>+ Player</button></section>{/each}</div>{/if}
       {/if}
       {#if !locked}<fieldset><legend>Display</legend><div class="score-display-options"><button type="button" aria-pressed={display === 'duel'} disabled={teamCount !== 2} on:click={() => display = 'duel'}><span aria-hidden="true">▯ ▯</span>1v1</button><button type="button" aria-pressed={display === 'bars'} on:click={() => display = 'bars'}><span aria-hidden="true">▂ ▆ ▃</span>Bars</button></div></fieldset>{/if}

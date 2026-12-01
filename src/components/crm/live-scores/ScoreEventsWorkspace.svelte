@@ -7,64 +7,30 @@
   } from '../../../lib/api/ScoreEventsApi';
   import ScoreEventActions from './ScoreEventActions.svelte';
   import ScoreEventEditor, { type ScoreEventEdit } from './ScoreEventEditor.svelte';
-  import ScoreEventImport from './ScoreEventImport.svelte';
-  import styles from './score-events.css?url';
+  import ScoreEventDialog from './ScoreEventDialog.svelte';
 
   export let tenantId: string;
-  export let scope: string;
-  export let divisionRefresh = 0;
-  export let showImport = false;
+  export let event: ScoringEvent;
+  export let initialDivisionId = '';
+  export let directory: DirectoryTeam[];
+  export let onClose: () => void;
+  export let onUpdated: () => Promise<void>;
 
-  let events: ScoringEvent[] = [];
-  let directory: DirectoryTeam[] = [];
-  let selectedEventId = '';
-  let selectedDivisionId = '';
-  let published = false;
-  let loading = true;
+  let selectedDivisionId = initialDivisionId;
   let busy = false;
-  let error = '';
   let editorError = '';
   let edit: ScoreEventEdit | null = null;
   let alive = false;
-  let loadVersion = 0;
   let operationId = '';
   let lastCommand = '';
   let notice = '';
-  let loadedDivisionRefresh = divisionRefresh;
-
-  $: selectedEvent = events.find((event) => event.id === selectedEventId);
-  $: selectedDivision = selectedEvent?.divisions.find((division) => division.id === selectedDivisionId);
-  $: availableTeams = directory.filter((team) => !selectedDivision?.teams.some((member) => member.directoryId === team.id));
-  $: if (alive && divisionRefresh !== loadedDivisionRefresh) {
-    loadedDivisionRefresh = divisionRefresh;
-    void load();
-  }
+  $: division = event.divisions.find(item => item.id === selectedDivisionId) ?? event.divisions[0];
+  $: availableTeams = directory.filter(team => !division?.teams.some(member => member.directoryId === team.id));
 
   onMount(() => {
     alive = true;
-    void load();
     return () => { alive = false; };
   });
-
-  async function load() {
-    const version = ++loadVersion;
-    loading = true;
-    error = '';
-    try {
-      const result = await scoreEventsApi.list(tenantId);
-      if (!alive || loadVersion !== version) return;
-      events = result.events.sort((a, b) => a.name.localeCompare(b.name));
-      directory = result.teams.sort((a, b) => a.name.localeCompare(b.name));
-      const event = events.find((row) => row.id === selectedEventId);
-      const division = event?.divisions.find((row) => row.id === selectedDivisionId);
-      if (!event) selectedEventId = '';
-      if (!division) selectedDivisionId = '';
-    } catch (cause) {
-      if (alive && loadVersion === version) error = cause instanceof Error ? cause.message : 'Event results could not be loaded.';
-    } finally {
-      if (alive && loadVersion === version) loading = false;
-    }
-  }
 
   function editItem(spec: ScoreEventEdit) {
     editorError = notice = lastCommand = '';
@@ -103,46 +69,11 @@
     editName('Add division', 'Division name', (name) => ({ ...eventPath(event), action: 'division.add', name }));
   }
 
-  function eventActions(event: ScoringEvent) {
-    const path = eventPath(event);
-    return [
-      { label: 'Rename event', run: () => editName('Rename event', 'Event name', (name) => ({ ...path, action: 'event.rename', name }), event.name) },
-    ];
-  }
-
-  function divisionActions(event: ScoringEvent, division: ScoringDivision) {
-    const path = divisionPath(event, division);
-    return [
-      { label: 'Rename division', run: () => editName('Rename division', 'Division name', (name) => ({ ...path, action: 'division.rename', name }), division.name) },
-    ];
-  }
-
   function addTeam(event: ScoringEvent, division: ScoringDivision) {
-    selectedEventId = event.id;
     selectedDivisionId = division.id;
     editItem({
       kind: 'team', title: 'Add team to ' + division.name, submitLabel: 'Add team',
       command: (value) => ({ ...divisionPath(event, division), ...value, action: 'team.add' }),
-    });
-  }
-
-  function canMove(source: ScoringDivision, destination: ScoringDivision, team: ScoringTeam) {
-    return source.id !== destination.id && !destination.teams.some((item) =>
-      item.directoryId === team.directoryId || item.name.toLowerCase() === team.name.toLowerCase());
-  }
-
-  function incomingTeams(event: ScoringEvent, destination: ScoringDivision) {
-    return event.divisions.flatMap((source) => source.teams.filter((team) => canMove(source, destination, team))
-      .map((team) => ({ id: team.id, name: `${team.name} · ${source.name}`, source, team })));
-  }
-
-  function moveTeamHere(event: ScoringEvent, destination: ScoringDivision, options: ReturnType<typeof incomingTeams>) {
-    editItem({
-      kind: 'move', title: 'Move a team to ' + destination.name, submitLabel: 'Move team', options,
-      command: (id) => {
-        const { source, team } = options.find((option) => option.id === id)!;
-        return { ...teamPath(event, source, team), action: 'team.move', destinationDivisionId: destination.id };
-      },
     });
   }
 
@@ -185,7 +116,6 @@
     try {
       const result = await scoreEventsApi.mutate(tenantId, operationId, command);
       if (!alive) return;
-      selectedEventId = result.eventId;
       if (command.action === 'division.add' && result.createdId) {
         selectedDivisionId = result.createdId;
       }
@@ -194,14 +124,14 @@
       }
       edit = null;
       notice = command.action === 'score.set' || command.action === 'team.score.set' ? 'Final score saved.' :
-        command.action === 'team.move' ? 'Team moved with its scores.' : 'Event results updated.';
-      await load();
+        'Event results updated.';
+      await onUpdated();
     } catch (cause) {
       if (!alive) return;
       if (cause instanceof BackendApiError && cause.code === 'stale_score_event') {
         edit = null;
         notice = 'Event results changed. Review the refreshed results before trying again.';
-        await load();
+        await onUpdated();
       } else {
         editorError = cause instanceof Error ? cause.message : 'The scoring change could not be saved.';
       }
@@ -211,98 +141,41 @@
   }
 </script>
 
-<svelte:head><link rel="stylesheet" href={styles} /></svelte:head>
-
-<section class="score-event-workspace" aria-labelledby="score-events-heading">
-  <div class="score-event-heading score-events-heading">
-    <h3 id="score-events-heading">Scoring events</h3>
-    <button type="button" class="crm-ui-button-secondary" on:click={() => editItem({
-      kind: 'event', title: 'New event', field: 'Event name', submitLabel: 'Create event',
-      command: (name, divisions) => ({ action: 'event.add', name, divisions }),
-    })}>+ New event</button>
-  </div>
-  {#if notice}<p class="score-event-notice" role="status">{notice}</p>{/if}
-  {#if error}<p class="score-error" role="alert">{error} <button type="button" class="score-text-button" on:click={() => void load()}>Retry</button></p>{/if}
-  {#if loading && !events.length}
-    <p class="score-events-empty" role="status">Loading scoring events…</p>
-  {/if}
-
-  {#each events as event (event.id)}
-    <section class="score-event-card">
-      <div class="score-event-tree-row score-event-banner">
-        <h4>{event.name}</h4>
-          <ScoreEventActions label={'Actions for event ' + event.name} items={eventActions(event)} />
-          <button type="button" class="score-icon" aria-label={'Delete event ' + event.name} on:click={() => remove('event', event, (withdrawn) => ({ ...eventPath(event), action: 'event.remove', withdrawn }))}>×</button>
-      </div>
-      <section class="score-event-divisions" aria-label={'Divisions for ' + event.name}>
-        <div class="score-event-heading">
-          <h3>Divisions</h3>
-          <button type="button" class="score-text-button" on:click={() => addDivision(event)}>+ Add division</button>
+{#if edit}
+  <ScoreEventEditor {edit} teams={availableTeams} {busy} error={editorError} onClose={closeEditor} onSave={(command) => void save(command)} />
+{:else}
+  <ScoreEventDialog title="Edit final results" {busy} wide {onClose}>
+    <div class="score-final-editor">
+      <button type="button" class="score-text-button score-final-title" on:click={() => editName('Rename event', 'Event name', name => ({ ...eventPath(event), action: 'event.rename', name }), event.name)}>{event.name}</button>
+      <div class="score-division-toolbar">
+        <div class="score-card-divisions" role="group" aria-label="Divisions">
+          {#each event.divisions as item (item.id)}
+            <button type="button" aria-pressed={division?.id === item.id} on:click={() => selectedDivisionId = item.id}>{item.name}</button>
+          {/each}
         </div>
-        {#each event.divisions as division (division.id)}
-          {@const incoming = incomingTeams(event, division)}
-          <div class="score-event-tree-row expanded">
-            <h4>{division.name}</h4>
-            <ScoreEventActions label={'Actions for division ' + division.name} items={divisionActions(event, division)} />
-            <button type="button" class="score-icon" aria-label={'Delete division ' + division.name} on:click={() => remove('division', division, (withdrawn) => ({ ...divisionPath(event, division), action: 'division.remove', withdrawn }))}>×</button>
-          </div>
-          <section class="score-event-level" aria-label={'Teams in ' + division.name}>
-            <div class="score-event-heading">
-              <h3>Teams</h3>
-              <div class="score-division-team-actions">
-                {#if incoming.length}<button type="button" class="score-text-button" on:click={() => moveTeamHere(event, division, incoming)}>Move team here</button>{/if}
-                <button type="button" class="score-text-button" on:click={() => addTeam(event, division)}>+ Add team</button>
-              </div>
+        <button type="button" class="crm-ui-button-secondary" on:click={() => addDivision(event)}>+ Add division</button>
+      </div>
+      {#if notice}<p role="status">{notice}</p>{/if}
+      {#if division}
+        <button type="button" class="score-text-button score-final-title" on:click={() => editName('Rename division', 'Division name', name => ({ ...divisionPath(event, division), action: 'division.rename', name }), division.name)}>{division.name}</button>
+        {#each division.teams as team (team.id)}
+          <section class="score-result-team" aria-label={team.name}>
+            <div>
+              <span class="score-team-name">{team.name}</span>
+              <button type="button" class="score-text-button" aria-label={'Edit score for ' + team.name} on:click={() => editScore(event, division, team)}>{team.score ?? 'Add score'}</button>
+              <button type="button" class="score-icon" aria-label={'Remove ' + team.name} on:click={() => remove('team', team, withdrawn => ({ ...teamPath(event, division, team), action: 'team.remove', withdrawn }))}>×</button>
             </div>
-            {#each division.teams as team (team.id)}
-              <div class="score-event-tree-row">
-                <h4>{team.name}</h4>
-                <button type="button" class="score-icon" aria-label={'Delete team ' + team.name} on:click={() => remove('team', team, (withdrawn) => ({ ...teamPath(event, division, team), action: 'team.remove', withdrawn }))}>×</button>
+            {#each team.challenges as challenge (challenge.id)}
+              <div class="score-result-challenge">
+                <span>{challenge.name}</span>
+                <button type="button" class="score-text-button" aria-label={'Edit score for ' + challenge.name} on:click={() => editScore(event, division, team, challenge)}>{challenge.score ?? 'Add score'}</button>
+                <ScoreEventActions label={'Actions for challenge ' + challenge.name} items={challengeActions(event, division, team, challenge)} />
               </div>
-              <div class="score-event-level">
-                <div class="score-event-heading">
-                  {#if team.score != null}<span>Team score <strong>{team.score}</strong></span>{/if}
-                  <button type="button" class="score-text-button" aria-label={(team.score == null ? 'Add team score for ' : 'Edit team score for ') + team.name} on:click={() => editScore(event, division, team)}>{team.score == null ? 'Add team score' : 'Edit team score'}</button>
-                </div>
-              </div>
-              <section class="score-event-level" aria-label={'Challenges for ' + team.name}>
-                <div class="score-event-heading">
-                  <h3>Challenges</h3>
-                  <button type="button" class="score-text-button" on:click={() => editName('Add challenge', 'Challenge name', (name) => ({ ...teamPath(event, division, team), action: 'challenge.add', name }))}>+ Add challenge</button>
-                </div>
-                {#if team.challenges.length}
-                  <table class="score-event-scores" aria-label={'Scores for ' + team.name}>
-                    <tbody>
-                      {#each team.challenges as challenge (challenge.id)}
-                        <tr>
-                          <th scope="row">{challenge.name}</th>
-                          <td class="score-event-number">{challenge.score ?? '—'}</td>
-                          <td>
-                            <div class="score-event-row-actions">
-                              <button type="button" class="score-text-button" aria-label={(challenge.score === null ? 'Add score for ' : 'Edit score for ') + challenge.name} on:click={() => editScore(event, division, team, challenge)}>{challenge.score === null ? 'Add score' : 'Edit'}</button>
-                              <ScoreEventActions label={'Actions for challenge ' + challenge.name} items={challengeActions(event, division, team, challenge)} />
-                            </div>
-                          </td>
-                        </tr>
-                      {/each}
-                    </tbody>
-                  </table>
-                {/if}
-              </section>
             {/each}
           </section>
         {/each}
-      </section>
-    </section>
-  {/each}
-
-</section>
-{#if edit}<ScoreEventEditor {edit} teams={availableTeams} {busy} error={editorError} onClose={closeEditor} onSave={(command) => void save(command)} />{/if}
-
-{#if showImport}
-  <ScoreEventImport {tenantId} {scope} onClose={() => {
-    showImport = false;
-    if (published) void load();
-    published = false;
-  }} onPublished={() => published = true} />
+        <button type="button" class="crm-ui-button-secondary" on:click={() => addTeam(event, division)}>+ Add team</button>
+      {/if}
+    </div>
+  </ScoreEventDialog>
 {/if}

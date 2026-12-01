@@ -24,7 +24,7 @@ const reviewedControlCounts: Record<string, number> = {
   "GlobalDashboard.svelte": 9,
   "GlobalSearch.svelte": 5,
   "InviteStaffModal.svelte": 8,
-  "LiveScoresWorkspace.svelte": 7,
+  "LiveScoresWorkspace.svelte": 8,
   "Login.svelte": 15,
   "MediaManager.svelte": 28,
   "MyAppStudio.svelte": 8,
@@ -72,15 +72,15 @@ const reviewedControlCounts: Record<string, number> = {
   "events/ScheduleDatePicker.svelte": 3,
   "events/ScheduleOccurrenceEditor.svelte": 8,
   "live-scores/GameDivisionRoster.svelte": 9,
-  "live-scores/LiveScoreControl.svelte": 15,
-  "live-scores/LiveScoreSetup.svelte": 15,
-  "live-scores/RemoveScoreTeam.svelte": 3,
+  "live-scores/LiveScoreControl.svelte": 11,
+  "live-scores/LiveScoreSetup.svelte": 16,
+  "live-scores/RemoveScoreTeam.svelte": 2,
   "live-scores/ScoreDivisionFields.svelte": 3,
   "live-scores/ScoreEventActions.svelte": 1,
   "live-scores/ScoreEventDialog.svelte": 1,
   "live-scores/ScoreEventEditor.svelte": 9,
   "live-scores/ScoreEventImport.svelte": 4,
-  "live-scores/ScoreEventsWorkspace.svelte": 11,
+  "live-scores/ScoreEventsWorkspace.svelte": 8,
   "messages/AnnouncementPublishReview.svelte": 4,
   "messages/CompactAnnouncementComposer.svelte": 14,
   "messages/CompactMessageComposer.svelte": 15,
@@ -212,7 +212,7 @@ describe('exhaustive CRM control inventory', () => {
     );
 
     expect(actual).toEqual(reviewedControlCounts);
-    expect(Object.values(actual).reduce((sum, count) => sum + count, 0)).toBe(960);
+    expect(Object.values(actual).reduce((sum, count) => sum + count, 0)).toBe(954);
   });
 
   it('keeps every inventoried CRM component reachable from a production entry point', () => {
