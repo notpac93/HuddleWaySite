@@ -164,7 +164,7 @@ describe('deployed app preview parity contract', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(4);
   });
 
-  it('attests the fixed production Firebase runtime without a public override', async () => {
+  it('attests the production Firebase runtime across the full 76-resource portal graph', async () => {
     const responses = new Map([
       ['https://huddleway.com/admin/', '<script src="/_astro/portal.js"></script>'],
       ['https://huddleway.com/_astro/portal.js', [
@@ -173,16 +173,18 @@ describe('deployed app preview parity contract', () => {
         'consumer-prod-aaaaaaaaaaaa',
         'PUBLIC_APP_PREVIEW_ENVIRONMENT:"prod"',
         'projectId:"sports-team-apps"',
+        ...Array.from({ length: 74 }, (_, index) => `import("./chunk-${index}.js")`),
       ].join('|')],
     ]);
     const fetchImpl = vi.fn(async (input: string | URL | Request) => {
-      const contents = responses.get(String(input));
+      const resource = String(input);
+      const contents = responses.get(resource) ?? (resource.startsWith('https://huddleway.com/_astro/chunk-') ? 'export {}' : undefined);
       return contents === undefined
         ? new Response('missing', { status: 404 })
         : new Response(contents);
     });
     const evidence = await fetchPortalPreviewAttestation(prodOptions(), fetchImpl);
-    expect(evidence.resourceCount).toBe(2);
+    expect(evidence.resourceCount).toBe(76);
   });
 
   it('rejects a portal compiled for a different consumer release', async () => {

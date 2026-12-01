@@ -19,6 +19,7 @@ export const PREVIEW_PARITY_CONTRACTS = Object.freeze({
 
 const SHA_PATTERN = /^[a-f0-9]{40}$/;
 const BUNDLE_SHA_PATTERN = /^[a-f0-9]{64}$/;
+const MAX_PORTAL_ATTESTATION_RESOURCES = 100;
 
 export function parsePreviewParityOptions(
   argv,
@@ -203,8 +204,8 @@ export async function fetchPortalPreviewAttestation(
     const artifactUrl = pending.shift();
     if (visited.has(artifactUrl)) continue;
     visited.add(artifactUrl);
-    if (visited.size > 75) {
-      throw new Error('Portal attestation dependency graph exceeded 75 resources.');
+    if (visited.size > MAX_PORTAL_ATTESTATION_RESOURCES) {
+      throw new Error(`Portal attestation dependency graph exceeded ${MAX_PORTAL_ATTESTATION_RESOURCES} resources.`);
     }
     const response = await fetchImpl(artifactUrl, { cache: 'no-store' });
     if (!response.ok) {
