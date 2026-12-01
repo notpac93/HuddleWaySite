@@ -2,7 +2,11 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/sve
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const request = vi.hoisted(() => vi.fn());
+const native = vi.hoisted(() => ({ active: false }));
 vi.mock('../../src/lib/api/backendClient', () => ({ backendClient: { request } }));
+vi.mock('../../src/lib/crm/nativeWorkspaceContext', () => ({
+  get isNativeWorkspace() { return native.active; },
+}));
 
 import Import from '../../src/components/crm/live-scores/ScoreEventImport.svelte';
 import Workspace from '../../src/components/crm/live-scores/ScoreEventsWorkspace.svelte';
@@ -26,6 +30,7 @@ function routeList(route: string) {
 }
 
 beforeEach(() => {
+  native.active = false;
   request.mockReset().mockImplementation(routeList);
   sessionStorage.clear();
   // jsdom omits the browser's top-layer dialog methods.
@@ -34,6 +39,14 @@ beforeEach(() => {
 });
 
 describe('Event results', () => {
+  it('uses HTTPS navigation for the template inside the native workspace', () => {
+    native.active = true;
+    render(Import, { tenantId: 'tenant-a', scope: 'owner:tenant-a', onClose: vi.fn(), onPublished: vi.fn() });
+    const link = screen.getByRole('link', { name: 'Download CSV template' });
+    expect(link).toHaveAttribute('href', expect.stringMatching(/\/public\/live-scores-template\.csv$/));
+    expect(link).not.toHaveAttribute('download');
+  });
+
   it('shows zero, submits the withdrawal count and leaves the team in the directory', async () => {
     request.mockImplementation((route) => route === base + '/mutations'
       ? Promise.resolve({ eventId: event.id, withdrawn: 1 })
@@ -84,6 +97,7 @@ describe('Event results', () => {
     render(Import, { tenantId: 'tenant-a', scope: 'owner:tenant-a', onClose: vi.fn(), onPublished: vi.fn() });
     const dialog = within(screen.getByRole('dialog'));
     expect(dialog.getByRole('link', { name: 'Download CSV template' })).toHaveAttribute('download', 'live-scores-template.csv');
+    expect(dialog.getByRole('link', { name: 'Download CSV template' })).toHaveAttribute('href', expect.stringMatching(/^https?:\/\/[^/]+\/public\/live-scores-template\.csv$/));
     const file = new File([''], 'results.csv', { type: 'text/csv' });
     Object.defineProperty(file, 'text', {
       value: async () => 'Event Name,Division Name,Team Name,Challenge Name,Score\nState Tech Games,Middle School,Robo Hawks,Obstacle Course,120',

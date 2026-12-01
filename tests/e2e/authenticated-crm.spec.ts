@@ -719,6 +719,11 @@ test('owner previews a Live Scores CSV and publishes it from the event hierarchy
     published = true;
     await route.fulfill({ json: { ...progress, completedEvents: 1, completedTeams: 1, done: true } });
   });
+  const csvTemplate = 'Event Name,Division Name,Team Name,Challenge Name,Score\r\n';
+  await page.route('**/public/live-scores-template.csv', route => route.fulfill({
+    headers: { 'Content-Type': 'text/csv', 'Content-Disposition': 'attachment; filename="live-scores-template.csv"' },
+    body: csvTemplate,
+  }));
   await signIn(page, email);
   await openCrmTab(page, 'Live Scores', Boolean(testInfo.project.use.isMobile));
   await expect(page.getByRole('button', { name: 'Manage events', exact: true })).toHaveCount(0);
@@ -742,7 +747,12 @@ test('owner previews a Live Scores CSV and publishes it from the event hierarchy
     );
   });
   expect(centerOffset).toBeLessThan(4);
-  await expect(dialog.getByRole('link', { name: 'Download CSV template' })).toHaveAttribute('href', '/live-scores-template.csv');
+  const template = dialog.getByRole('link', { name: 'Download CSV template' });
+  await expect(template).toHaveAttribute('href', /\/public\/live-scores-template\.csv$/);
+  const downloaded = page.waitForEvent('download');
+  await template.click();
+  expect((await downloaded).suggestedFilename()).toBe('live-scores-template.csv');
+  await expect(dialog).toBeVisible();
   await dialog.getByLabel('CSV file').setInputFiles({
     name: 'scores.csv', mimeType: 'text/csv',
     buffer: Buffer.from('Event Name,Division Name,Team Name,Challenge Name,Score\nFixture Practice,Middle School,Circuit Breakers,Obstacle Course,100'),

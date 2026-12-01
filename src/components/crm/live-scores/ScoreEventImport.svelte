@@ -3,12 +3,16 @@
   import { BackendApiError } from '../../../lib/api/BackendApi';
   import { scoreEventsApi, type ScoreImportReview } from '../../../lib/api/ScoreEventsApi';
   import { parseScoreEventCsv } from '../../../lib/ui/scoreEventCsv';
+  import { publicEnvironment, resolveBackendUrl } from '../../../lib/config/publicEnvironment';
+  import { isNativeWorkspace } from '../../../lib/crm/nativeWorkspaceContext';
   import ScoreEventDialog from './ScoreEventDialog.svelte';
 
   export let tenantId: string;
   export let scope: string;
   export let onClose: () => void;
   export let onPublished: () => void;
+  // On iOS the HTTPS attachment opens in the browser without replacing the workspace.
+  const templateUrl = new URL('/public/live-scores-template.csv', resolveBackendUrl(publicEnvironment)).href;
 
   let review: ScoreImportReview | null = null;
   let error = '';
@@ -112,7 +116,7 @@
     <div class="score-event-csv-controls">
       <label>CSV file<input type="file" accept=".csv,text/csv" disabled={working || applying} on:change={(event) => void selectFile(event.currentTarget)} /></label>
     </div>
-    {#if !review}<p>Use one row per team score or challenge score. Leave Challenge Name blank for a team score.</p>{/if}
+    {#if !review}<p>Use one row per team or challenge score. Leave Challenge Name blank for a team score. A blank Division Name goes to Unassigned.</p>{/if}
   {/if}
 
   {#if working}<p role="status">Loading CSV review…</p>{/if}
@@ -155,7 +159,7 @@
   {/if}
 
   <footer>
-    <a class="score-event-template" href="/live-scores-template.csv" download="live-scores-template.csv" aria-label="Download CSV template">CSV template</a>
+    <a class="score-event-template" href={templateUrl} download={isNativeWorkspace ? undefined : 'live-scores-template.csv'}>Download CSV template</a>
     <button type="button" class="crm-ui-button-secondary" disabled={applying} on:click={onClose}>{review?.progress?.done ? 'Done' : 'Close'}</button>
     {#if review?.id && !review.progress?.done}
       <button type="button" class="crm-ui-button-primary" disabled={working || applying || stale} on:click={() => void publish()}>{applying ? 'Publishing…' : 'Publish final scores'}</button>

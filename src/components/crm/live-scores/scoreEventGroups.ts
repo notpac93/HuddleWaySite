@@ -4,7 +4,7 @@ import type { ScoringDivision, ScoringEvent } from '../../../lib/api/ScoreEvents
 type Division = { key: string; name: string; boards: LiveScoreBoard[]; results?: ScoringDivision };
 type EventGroup = { key: string; name: string; divisions: Division[]; results?: ScoringEvent };
 
-const divisionNameKey = (name?: string | null) => name?.trim().replace(/\s+/g, ' ').toLowerCase() || '';
+const divisionNameKey = (name?: string | null) => name?.trim().replace(/\s+/g, ' ').toLowerCase() || 'unassigned';
 
 export function groupScoreEvents(boards: LiveScoreBoard[], results: ScoringEvent[], schedule: ScoreEvent[]): EventGroup[] {
   const groups = new Map<string, EventGroup>();

@@ -10,9 +10,15 @@ describe('live scoring CSV template', () => {
       ]);
   });
 
+  it('accepts team score files without division or challenge columns', () => {
+    expect(parseScoreEventCsv('Team Name,Score,Event Name\nRobo Hawks,12,Showcase'))
+      .toEqual([{ line: 2, event: 'Showcase', division: '', team: 'Robo Hawks', challenge: '', score: '12' }]);
+    expect(() => parseScoreEventCsv('Event Name,Team Name,Score,Score\nGames,Robo,1,2')).toThrow(/Use these CSV headers/);
+  });
+
   it('flags missing headings, invalid column counts and unfinished quotes', () => {
     expect(() => parseScoreEventCsv('Event,Score\nGames,100')).toThrow(/Use these CSV headers/);
-    expect(() => parseScoreEventCsv(scoreEventCsvTemplate + 'Games,Junior,Robo,Relay')).toThrow(/Row 2 needs five columns/);
+    expect(() => parseScoreEventCsv(scoreEventCsvTemplate + 'Games,Junior,Robo,Relay')).toThrow(/Row 2 needs 5 columns/);
     expect(() => parseScoreEventCsv(scoreEventCsvTemplate + 'Games,Junior,"Robo,Relay,100')).toThrow(/row 2/);
   });
 });
