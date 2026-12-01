@@ -1,4 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
+import { once } from 'node:events';
+import { readFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
 import { buildCrmThemeTokens, type CrmThemePalette } from '../../src/lib/ui/crmTheme';
 
 const projectId = process.env.PLAYWRIGHT_FIREBASE_PROJECT_ID || 'demo-huddleway-crm';
@@ -719,11 +722,6 @@ test('owner previews a Live Scores CSV and publishes it from the event hierarchy
     published = true;
     await route.fulfill({ json: { ...progress, completedEvents: 1, completedTeams: 1, done: true } });
   });
-  const csvTemplate = 'Event Name,Division Name,Team Name,Challenge Name,Score\r\n';
-  await page.route('**/public/live-scores-template.csv', route => route.fulfill({
-    headers: { 'Content-Type': 'text/csv', 'Content-Disposition': 'attachment; filename="live-scores-template.csv"' },
-    body: csvTemplate,
-  }));
   await signIn(page, email);
   await openCrmTab(page, 'Live Scores', Boolean(testInfo.project.use.isMobile));
   await expect(page.getByRole('button', { name: 'Manage events', exact: true })).toHaveCount(0);
@@ -749,9 +747,31 @@ test('owner previews a Live Scores CSV and publishes it from the event hierarchy
   expect(centerOffset).toBeLessThan(4);
   const template = dialog.getByRole('link', { name: 'Download CSV template' });
   await expect(template).toHaveAttribute('href', /\/public\/live-scores-template\.csv$/);
-  const downloaded = page.waitForEvent('download');
-  await template.click();
-  expect((await downloaded).suggestedFilename()).toBe('live-scores-template.csv');
+  const csvTemplate = 'Event Name,Division Name,Team Name,Challenge Name,Score\r\n';
+  // WebKit starts attachment downloads from a network response. Serve the
+  // fixture over loopback so both browser engines exercise the same click.
+  const templateServer = createServer((_request, response) => {
+    response.writeHead(200, {
+      'Content-Type': 'text/csv',
+      'Content-Disposition': 'attachment; filename="live-scores-template.csv"',
+    });
+    response.end(csvTemplate);
+  });
+  try {
+    const listening = once(templateServer, 'listening');
+    templateServer.listen(0, '127.0.0.1');
+    await listening;
+    const address = templateServer.address();
+    if (!address || typeof address === 'string') throw new Error('The CSV fixture has no loopback port.');
+    await page.route('**/public/live-scores-template.csv', route => route.continue({
+      url: `http://127.0.0.1:${address.port}/public/live-scores-template.csv`,
+    }));
+    const [download] = await Promise.all([page.waitForEvent('download'), template.click()]);
+    expect(download.suggestedFilename()).toBe('live-scores-template.csv');
+    expect(await readFile(await download.path(), 'utf8')).toBe(csvTemplate);
+  } finally {
+    templateServer.close();
+  }
   await expect(dialog).toBeVisible();
   await dialog.getByLabel('CSV file').setInputFiles({
     name: 'scores.csv', mimeType: 'text/csv',
