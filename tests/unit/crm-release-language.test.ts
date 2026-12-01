@@ -18,8 +18,8 @@ function components(directory = crmRoot): string[] {
 }
 
 describe('CRM release language contract', () => {
-  it('reviews the entire 123-component release tree', () => {
-    expect(components().map((file) => relative(crmRoot, file))).toHaveLength(123);
+  it('reviews the entire 125-component release tree', () => {
+    expect(components().map((file) => relative(crmRoot, file))).toHaveLength(125);
   });
 
   it('rejects simulated, placeholder, and raw exception language', () => {
