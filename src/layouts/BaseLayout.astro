@@ -28,6 +28,10 @@ const toStaticFile = (value: string) => {
 
 const homeHref = navigation[0]?.href ?? 'index.html';
 const currentFile = toStaticFile(pathname);
+const primaryNavigation = navigation.map((item) => ({
+  ...item,
+  active: toStaticFile(item.href) === currentFile,
+}));
 const siteUrl = Astro.site ?? new URL('https://huddleway.com');
 const normalizedPathname = (() => {
   if (pathname === '/index.html' || pathname === '/') {
@@ -132,15 +136,9 @@ const cspDirectives = [
           </a>
 
           <nav class="site-nav" aria-label="Primary">
-            {navigation.map((item) => {
-              const active = toStaticFile(item.href) === currentFile;
-
-              return (
-                <a class={`site-nav__link ${active ? 'is-active' : ''}`} href={item.href} aria-current={active ? 'page' : undefined}>
-                  {item.label}
-                </a>
-              );
-            })}
+            {primaryNavigation.map(({ href, label, active }) => (
+              <a class="site-nav__link" href={href} aria-current={active ? 'page' : undefined}>{label}</a>
+            ))}
           </nav>
 
           {primaryCta.prompt === 'app-store-choice' ? (
@@ -148,6 +146,19 @@ const cspDirectives = [
           ) : (
             <a class="button button--primary site-header__cta" href={primaryCta.href}>{primaryCta.label}</a>
           )}
+
+          <details class="site-header__menu">
+            <summary aria-label="Site menu">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                <path d="M4 6h16M4 12h16M4 18h16" />
+              </svg>
+            </summary>
+            <nav class="site-nav site-nav--mobile" aria-label="Primary">
+              {primaryNavigation.map(({ href, label, active }) => (
+                <a class="site-nav__link" href={href} aria-current={active ? 'page' : undefined}>{label}</a>
+              ))}
+            </nav>
+          </details>
         </div>
       </header>
 
@@ -170,21 +181,10 @@ const cspDirectives = [
             </a>
             <p class="app-store-dialog__note">{appStorePrompt.admin.note}</p>
 
-            {appStorePrompt.family.href ? (
-              <>
-                <a class="button button--secondary button--full" href={appStorePrompt.family.href} target="_blank" rel="noreferrer">
-                  {appStorePrompt.family.label}
-                </a>
-                <p class="app-store-dialog__note">{appStorePrompt.family.note}</p>
-              </>
-            ) : (
-              <>
-                <button class="button button--secondary button--full app-store-dialog__button-disabled" type="button" disabled>
-                  {appStorePrompt.family.label}
-                </button>
-                <p class="app-store-dialog__note">{appStorePrompt.family.note}</p>
-              </>
-            )}
+            <a class="button button--secondary button--full" href={appStorePrompt.family.href} target="_blank" rel="noreferrer">
+              {appStorePrompt.family.label}
+            </a>
+            <p class="app-store-dialog__note">{appStorePrompt.family.note}</p>
           </div>
 
           <button class="app-store-dialog__dismiss" type="button" data-app-store-dialog-close>

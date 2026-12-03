@@ -7,43 +7,22 @@ import PhoneMockup from '../components/PhoneMockup.astro';
 import SectionIntro from '../components/SectionIntro.astro';
 import { homePage, primaryCta, secondaryCta } from '../data/site';
 
-const { hero, heroPill, quickChecks, heroVisuals, adminAnimations, results, steps, stepsVisual, showcase, cta } = homePage;
-const homePrimaryCta = { ...primaryCta, label: 'Start Free' };
+const { hero, heroVisuals, adminAnimations, results, steps, stepsVisual, showcase, cta } = homePage;
 const homeSecondaryCta = { label: 'See How It Works', href: '#how-it-works' };
 ---
 
 <BaseLayout title={homePage.title} description={homePage.description} pageName={homePage.pageName}>
   <section class="hero hero--home">
     <div class="hero__grid hero__grid--home">
-      <div class="hero__device hero__device--left">
-        <PhoneMockup {...heroVisuals[0]} />
+      <div class="hero__copy hero__copy--hero-home">
+        <h1>{hero.title} <span class="hero__price">{hero.price}</span></h1>
+        <p class="hero__lede">{hero.body}</p>
+        <CtaCluster primary={primaryCta} secondary={homeSecondaryCta} />
+        <p class="hero__fine-print">{hero.feeNote}</p>
       </div>
 
-      <div class="hero__copy hero__copy--hero-home">
-        <div class="hero__pill" aria-label="Summary highlight">
-          <span class="hero__pill-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" role="presentation">
-              <path d="M13 2 6 13h5l-1 9 8-12h-5l1-8Z" fill="currentColor"></path>
-            </svg>
-          </span>
-          <span>{heroPill}</span>
-        </div>
-        <h1 class="hero__price-heading">
-          <span class="hero__price-line">
-            <span class="hero__price">{hero.price}</span>
-            <span class="hero__cadence">{hero.cadence}</span>
-          </span>
-          <span class="hero__price-title">{hero.title}</span>
-        </h1>
-        <p class="hero__promise">{hero.promise}</p>
-        <p class="hero__lede">{hero.body}</p>
-        <ul class="hero__signal-list">
-          {quickChecks.map((item) => (
-            <li>{item}</li>
-          ))}
-        </ul>
-        <CtaCluster primary={homePrimaryCta} secondary={homeSecondaryCta} />
-        <p class="hero__fine-print">No recurring HuddleWay software subscription. Payment and processing fees apply when money is collected through HuddleWay.</p>
+      <div class="hero__device hero__device--left">
+        <PhoneMockup {...heroVisuals[0]} />
       </div>
 
       <div class="hero__device hero__device--right">

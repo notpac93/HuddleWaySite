@@ -19,7 +19,7 @@ export type AppStorePrompt = {
   };
   family: {
     label: string;
-    href?: string;
+    href: string;
     note: string;
   };
   dismissLabel: string;
@@ -157,12 +157,6 @@ export const trustLinks: Link[] = [
   { label: 'Terms', href: withBase('/terms') },
 ];
 
-export const primaryCta: CallToAction = {
-  label: 'Start Free',
-  href: 'https://apps.apple.com/us/app/huddleway-admin/id6761773042',
-  prompt: 'app-store-choice',
-};
-
 export const appStorePrompt: AppStorePrompt = {
   title: 'How will you use HuddleWay?',
   body: 'Choose whether you run a program or are joining as a family.',
@@ -173,9 +167,16 @@ export const appStorePrompt: AppStorePrompt = {
   },
   family: {
     label: 'Join as a Family',
-    note: 'The family App Store link is coming soon.',
+    href: 'https://apps.apple.com/us/app/huddleway/id6761771520',
+    note: 'Open HuddleWay for families in the App Store.',
   },
   dismissLabel: 'Not now',
+};
+
+export const primaryCta: CallToAction = {
+  label: 'Start Free',
+  href: appStorePrompt.admin.href,
+  prompt: 'app-store-choice',
 };
 
 export const secondaryCta: CallToAction = {
@@ -199,19 +200,11 @@ export const homePage = {
   description:
     'Run your sports program for $0/month. Save money, save time, and look professional with one branded app.',
   hero: {
-    eyebrow: 'For Youth Sports Programs',
-    price: '$0',
-    cadence: '/month',
-    title: 'to run your sports program.',
-    promise: 'Save money. Save time. Look professional.',
-    body: 'Registration, payments, schedules, and updates—all in one branded app.',
+    title: 'Run your sports program for',
+    price: '$0/month.',
+    body: 'Manage registration, payments, schedules, and updates in your own branded app.',
+    feeNote: 'HuddleWay charges up to $1 per qualifying payment. Processing fees are separate.',
   },
-  heroPill: 'For clubs, leagues, camps, and training programs.',
-  quickChecks: [
-    'No monthly software bill',
-    '$1 maximum HuddleWay fee',
-    'No ads',
-  ],
   heroVisuals: [
     {
       label: 'Family view',
