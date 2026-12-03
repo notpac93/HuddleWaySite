@@ -2211,6 +2211,59 @@ h3 {
   width: min(100%, 19rem);
 }
 
+.phone-mockup.phone-mockup--screen {
+  width: min(100%, 14.9rem);
+  margin-inline: auto;
+}
+
+.phone-mockup--screen .phone-mockup__shell {
+  padding: 0.32rem;
+  border: 1px solid #718093;
+  border-radius: 1.95rem;
+  background: #0a0d13;
+  box-shadow: inset 0 0 0 1px #28313d;
+}
+
+.phone-mockup--screen .phone-mockup__shell::before,
+.phone-mockup--screen .phone-mockup__shell::after {
+  content: '';
+  position: absolute;
+  width: 2px;
+  border-radius: 2px;
+  background: #617083;
+}
+
+.phone-mockup--screen .phone-mockup__shell::before {
+  top: 22%;
+  left: -2px;
+  height: 5%;
+  box-shadow: 0 1.85rem #617083;
+}
+
+.phone-mockup--screen .phone-mockup__shell::after {
+  top: 27%;
+  right: -2px;
+  height: 8%;
+}
+
+.phone-mockup--screen .phone-mockup__notch {
+  top: 0.66rem;
+  width: 26%;
+  height: 0.62rem;
+  border-radius: 999px;
+}
+
+.phone-mockup--screen .phone-mockup__screen--asset {
+  min-height: 0;
+  border-radius: 1.55rem;
+}
+
+.phone-mockup--screen .phone-mockup__screen--asset .phone-mockup__asset {
+  height: auto;
+  min-height: 0;
+  border-radius: 0;
+}
+
 .page--setup-faq .section-intro h2,
 .page--setup-faq .persona-card h2,
 .page--setup-faq .setup-step-card h3,

@@ -28,10 +28,15 @@ const {
 
 const assetFit = asset?.fit ?? 'contain';
 const usesStandaloneAsset = asset?.frame === 'none';
+const usesScreenAsset = asset && !usesStandaloneAsset;
 ---
 
 <div
-  class={`phone-mockup phone-mockup--${theme} phone-mockup--${tone} phone-mockup--${tilt} ${asset ? 'phone-mockup--asset' : ''} ${usesStandaloneAsset ? 'phone-mockup--frame-none' : ''}`}
+  class:list={[`phone-mockup phone-mockup--${theme} phone-mockup--${tone} phone-mockup--${tilt}`, {
+    'phone-mockup--asset': asset,
+    'phone-mockup--frame-none': usesStandaloneAsset,
+    'phone-mockup--screen': usesScreenAsset,
+  }]}
   aria-label={asset?.alt ?? label}
 >
   {usesStandaloneAsset ? (

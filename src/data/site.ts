@@ -130,7 +130,7 @@ const withBase = (path: string) => {
 const mockupAsset = (fileName: string, alt: string, fit: 'contain' | 'cover' = 'contain'): NonNullable<PreviewMockup['asset']> => ({
   src: `/mockups/${fileName.split('/').map(encodeURIComponent).join('/')}`,
   alt,
-  frame: 'none',
+  frame: 'screen',
   fit,
 });
 
