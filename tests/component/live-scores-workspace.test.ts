@@ -4,7 +4,9 @@ import { tick } from 'svelte';
 import { get } from 'svelte/store';
 const api = vi.hoisted(() => ({ list: vi.fn(), save: vi.fn() }));
 const scoreEventsRequest = vi.hoisted(() => vi.fn());
-vi.mock('../../src/lib/api/LiveScoresApi', () => ({ liveScoresApi: api }));
+vi.mock('../../src/lib/api/LiveScoresApi', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../src/lib/api/LiveScoresApi')>(), liveScoresApi: api,
+}));
 vi.mock('../../src/lib/api/backendClient', () => ({ backendClient: { request: scoreEventsRequest } }));
 vi.mock('../../src/lib/authStore', async () => {
   const { writable } = await import('svelte/store');

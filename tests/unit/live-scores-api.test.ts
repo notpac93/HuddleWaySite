@@ -20,6 +20,18 @@ describe('live score API boundary', () => {
       await expect(liveScoresApi.list('tenant-a')).rejects.toThrow('Scores could not be loaded.');
     }
   });
+  it('accepts expanded manual divisions on save and reload through the team limit', async () => {
+    const expanded = (count: number, importedFromCsv = false) => ({ ...board, display: 'bars', importedFromCsv,
+      names: Array.from({ length: count }, (_, i) => `Team ${i + 1}`), scores: Array(count).fill(0),
+    });
+    for (const value of [expanded(9), expanded(50), expanded(500, true)]) {
+      mocks.request.mockResolvedValueOnce({ board: value }).mockResolvedValueOnce({ boards: [value] });
+      await expect(liveScoresApi.save('tenant-a', {}, board.id)).resolves.toEqual(value);
+      await expect(liveScoresApi.list('tenant-a')).resolves.toEqual([value]);
+    }
+    mocks.request.mockResolvedValue({ boards: [expanded(51)] });
+    await expect(liveScoresApi.list('tenant-a')).rejects.toThrow('Scores could not be loaded.');
+  });
   it('cannot confirm a mutation with the wrong board identity', async () => {
     mocks.request.mockResolvedValue({ board: { ...board, id: 'another-board' } });
     await expect(liveScoresApi.save('tenant-a', { action: 'start' }, board.id)).rejects.toThrow('could not be verified');

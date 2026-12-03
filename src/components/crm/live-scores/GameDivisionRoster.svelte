@@ -34,6 +34,7 @@
 
 <script lang="ts">
   import { tick } from 'svelte';
+  import { scoreBoardTeamLimit } from '../../../lib/api/LiveScoresApi';
 
   export let group: GameDivisionDraft;
   export let index: number;
@@ -43,7 +44,7 @@
   export let showPlayers: boolean;
   export let onRemoveDivision: (() => void) | undefined = undefined;
 
-  $: limit = group.board?.importedFromCsv ? 500 : 50;
+  $: limit = scoreBoardTeamLimit(group.board);
 
   async function addTeam() {
     const team = newDivisionTeam();
