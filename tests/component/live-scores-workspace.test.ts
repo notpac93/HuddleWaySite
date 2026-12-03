@@ -254,6 +254,26 @@ describe('Live Scores workspace', () => {
     expect(within(dialog).getByRole('button', { name: /Bars/ })).toHaveAttribute('aria-pressed', 'true');
     expect(api.save).not.toHaveBeenCalled();
   });
+  it('lets an owner add a ninth team to an existing final and save it', async () => {
+    const names = Array.from({ length: 8 }, (_, i) => `Team ${i + 1}`);
+    const final = board({ names, scores: names.map((_, i) => i), status: 'final', started: true, display: 'bars' });
+    api.list.mockResolvedValue([final]);
+    api.save.mockResolvedValue({ ...final, names: [...names, 'Robo Hawks'], scores: [...final.scores, 0] });
+    render(Workspace);
+    await fireEvent.click(await screen.findByRole('button', { name: 'Edit U14 basketball' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Final score' }));
+    await fireEvent.click(dialog.getByRole('button', { name: '+ Add team' }));
+    const ninthTeam = dialog.getAllByLabelText('Team name')[8];
+    expect(ninthTeam).toHaveFocus();
+    await fireEvent.input(ninthTeam, { target: { value: 'Robo Hawks' } });
+    await fireEvent.click(dialog.getByRole('button', { name: 'Save final' }));
+    await waitFor(() => expect(api.save).toHaveBeenCalledWith('tenant-a', expect.objectContaining({
+      action: 'edit', scoringEvent: expect.objectContaining({ inlineDivisions: [expect.objectContaining({
+        teams: [...names.map((name, score) => expect.objectContaining({ name, score })), expect.objectContaining({ name: 'Robo Hawks' })],
+      })] }),
+    }), final.id));
+    expect(await screen.findByText('Robo Hawks')).toBeVisible();
+  });
   it('creates a STEM team challenge under its selected event and division', async () => {
     tenant.set('stem-it-up-sports');
     api.save.mockResolvedValue(board({ tenantId: 'stem-it-up-sports', title: 'Build a Robot', division: 'Elementary' }));

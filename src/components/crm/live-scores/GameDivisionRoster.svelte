@@ -33,6 +33,8 @@
 </script>
 
 <script lang="ts">
+  import { tick } from 'svelte';
+
   export let group: GameDivisionDraft;
   export let index: number;
   export let busy: boolean;
@@ -41,10 +43,13 @@
   export let showPlayers: boolean;
   export let onRemoveDivision: (() => void) | undefined = undefined;
 
-  $: limit = group.board?.importedFromCsv ? 500 : 8;
+  $: limit = group.board?.importedFromCsv ? 500 : 50;
 
-  function addTeam() {
-    group.teams = [...group.teams, newDivisionTeam()];
+  async function addTeam() {
+    const team = newDivisionTeam();
+    group.teams = [...group.teams, team];
+    await tick();
+    document.getElementById(`score-team-${team.id}`)?.focus();
   }
 
   function addPlayer(team: DivisionTeamDraft, field: HTMLInputElement) {
@@ -73,7 +78,7 @@
   {#each group.teams as team, i (team.id)}
     <section class="score-edit-team" aria-label={team.name.trim() || `Team ${i + 1}`}>
       <div class="score-edit-team-fields">
-        <h4><span class="sr-only">{team.name.trim() || 'Team name'}</span><input class="score-inline-name score-team-title" aria-label="Team name" placeholder="Team name" required maxlength={limit === 500 ? 160 : 40} bind:value={team.name} disabled={busy} /></h4>
+        <h4><span class="sr-only">{team.name.trim() || 'Team name'}</span><input id={`score-team-${team.id}`} class="score-inline-name score-team-title" aria-label="Team name" placeholder="Team name" required maxlength={group.board?.importedFromCsv ? 160 : 40} bind:value={team.name} disabled={busy} /></h4>
         <label>{scoreLabel}<input type="number" inputmode="numeric" min="0" max="999999" step="1" bind:value={team.score} disabled={busy} /></label>
         <button type="button" class="score-icon score-roster-remove" disabled={busy || (!!group.board && group.teams.length <= 1)} aria-label={`Remove ${team.name || `team ${i + 1}`}`} title="Remove team" on:click={() => group.teams = group.teams.filter(item => item.id !== team.id)}>×</button>
       </div>
@@ -93,4 +98,5 @@
     </section>
   {/each}
   <button type="button" class="crm-ui-button-secondary score-add-team" disabled={busy || group.teams.length >= limit} on:click={addTeam}>+ Add team</button>
+  {#if group.teams.length >= limit}<p role="status" class="score-unassigned-teams">This division has reached its limit of {limit} teams.</p>{/if}
 </section>
