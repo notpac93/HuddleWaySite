@@ -218,14 +218,14 @@ export const homePage = {
       theme: 'light',
       tone: 'brand',
       tilt: 'left',
-      asset: mockupAsset('consumer/1.png', 'Program selection screen on an angled phone render.'),
+      asset: mockupAsset('app-store/consumer/01-branded-app.webp', 'HuddleWay for iPhone showing a branded program home page.'),
     },
     {
       label: 'Program app',
       theme: 'dark',
       tone: 'accent',
       tilt: 'right',
-      asset: mockupAsset('consumer/2.png', 'Branded HuddleWay landing screen with registration open.'),
+      asset: mockupAsset('app-store/consumer/02-schedule.webp', 'HuddleWay for iPhone showing a program schedule with upcoming sessions.'),
     },
   ] satisfies PreviewMockup[],
   adminAnimations: {
@@ -287,7 +287,7 @@ export const homePage = {
     theme: 'dark',
     tone: 'accent',
     tilt: 'none',
-    asset: mockupAsset('consumer/3.png', 'Hand-held registration form screen inside the HuddleWay app.'),
+    asset: mockupAsset('app-store/consumer/03-registration.webp', 'HuddleWay for iPhone showing registration for a basketball skills session.'),
   } satisfies PreviewMockup,
   showcase: {
     title: 'One app people can recognize and come back to',
@@ -312,7 +312,7 @@ export const homePage = {
       theme: 'dark',
       tone: 'field',
       tilt: 'none',
-      asset: mockupAsset('consumer/4.png', 'Family-facing HuddleWay home screen with featured program highlights.'),
+      asset: mockupAsset('app-store/consumer/06-coaches.webp', 'HuddleWay for iPhone showing a program’s Meet your coaches page.'),
     } satisfies PreviewMockup,
   },
   cta: {
@@ -368,7 +368,7 @@ export const featuresPage = {
       theme: 'dark',
       tone: 'brand',
       tilt: 'none',
-      asset: mockupAsset('consumer/1.png', 'Branded HuddleWay family app home screen.'),
+      asset: mockupAsset('app-store/consumer/01-branded-app.webp', 'HuddleWay for iPhone showing a branded program home page.'),
     } satisfies PreviewMockup,
   },
   indexLinks: [
@@ -399,7 +399,7 @@ export const featuresPage = {
         theme: 'light',
         tone: 'brand',
         tilt: 'none',
-        asset: mockupAsset('consumer/2.png', 'Program details and registration showing dates and fees.'),
+        asset: mockupAsset('app-store/consumer/03-registration.webp', 'HuddleWay for iPhone showing registration for a basketball skills session.'),
       },
     },
     {
@@ -422,7 +422,7 @@ export const featuresPage = {
         theme: 'dark',
         tone: 'field',
         tilt: 'none',
-        asset: mockupAsset('admin/2.png', 'Event management screen for updating schedules.'),
+        asset: mockupAsset('app-store/admin/06-session-schedule.webp', 'HuddleWay Admin for iPhone showing the session management screen.'),
       },
     },
     {
@@ -445,7 +445,7 @@ export const featuresPage = {
         theme: 'light',
         tone: 'accent',
         tilt: 'none',
-        asset: mockupAsset('consumer/5.png', 'Payment and registration checkout screen.'),
+        asset: mockupAsset('app-store/consumer/03-registration.webp', 'HuddleWay for iPhone showing registration for a basketball skills session.'),
       },
     },
     {
@@ -468,7 +468,7 @@ export const featuresPage = {
         theme: 'dark',
         tone: 'brand',
         tilt: 'none',
-        asset: mockupAsset('consumer/7.png', 'Program board showing latest updates and announcements.'),
+        asset: mockupAsset('app-store/consumer/04-updates.webp', 'HuddleWay for iPhone showing a program board with announcements.'),
       },
     },
     {
@@ -491,7 +491,7 @@ export const featuresPage = {
         theme: 'light',
         tone: 'brand',
         tilt: 'none',
-        asset: mockupAsset('admin/1.png', 'App menu prominently featuring the program logo and colors.'),
+        asset: mockupAsset('app-store/admin/04-program-icon.webp', 'HuddleWay Admin App Store preview showing a branded program icon on the iPhone home screen.'),
       },
     },
   ] satisfies FeatureSection[],
@@ -561,7 +561,7 @@ export const savingsPage = {
     theme: 'dark',
     tone: 'field',
     tilt: 'none',
-    asset: mockupAsset('admin/3.png', 'Angled admin staff management screen for team operations.'),
+    asset: mockupAsset('app-store/admin/01-program-dashboard.webp', 'HuddleWay Admin for iPhone showing the program dashboard.'),
   } satisfies PreviewMockup,
   spotlight: {
     eyebrow: 'The Three Big Benefits',
@@ -574,7 +574,7 @@ export const savingsPage = {
       theme: 'dark',
       tone: 'field',
       tilt: 'none',
-      asset: mockupAsset('admin/4.png', 'Admin staff management screen for multi-team coordination.'),
+      asset: mockupAsset('app-store/admin/05-team-roster.webp', 'HuddleWay Admin for iPhone showing a team roster.'),
     } satisfies PreviewMockup,
   },
   timeBack: {
@@ -680,7 +680,7 @@ export const setupFaqPage = {
       theme: 'dark',
       tone: 'brand',
       tilt: 'none',
-      asset: mockupAsset('admin/2.png', 'Hand-held team color editor showing branded app customization.'),
+      asset: mockupAsset('app-store/consumer/01-branded-app.webp', 'HuddleWay for iPhone showing a branded program home page.'),
     } satisfies PreviewMockup,
   },
   audiencesIntro: {
