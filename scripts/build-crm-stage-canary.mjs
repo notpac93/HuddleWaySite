@@ -1,7 +1,10 @@
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 
-import { writeStageCanaryReleaseManifest } from './release/crm-stage-canary-artifact.mjs';
+import {
+  writeStageCanaryAssetLinks,
+  writeStageCanaryReleaseManifest,
+} from './release/crm-stage-canary-artifact.mjs';
 import {
   assertStageCanarySourceCommit,
   assertStageCanarySourceTreeClean,
@@ -42,5 +45,7 @@ if (result.status !== 0) {
   const startup = spawnSync('npm', ['run', 'check:startup'], { cwd: process.cwd(), stdio: 'inherit' });
   if (startup.error) throw startup.error;
   if (startup.status !== 0) process.exit(startup.status ?? 1);
-  await writeStageCanaryReleaseManifest(join(process.cwd(), 'dist'), explicit);
+  const outputDirectory = join(process.cwd(), 'dist');
+  await writeStageCanaryAssetLinks(outputDirectory);
+  await writeStageCanaryReleaseManifest(outputDirectory, explicit);
 }

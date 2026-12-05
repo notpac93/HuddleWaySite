@@ -1,4 +1,8 @@
+import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { writeStageCanaryAssetLinks } from '../../scripts/release/crm-stage-canary-artifact.mjs';
 import {
   STAGE_CANARY,
   assertStageCanarySiteKeyHash,
@@ -20,6 +24,29 @@ const previewEnvironment = {
 };
 
 describe('CRM stage-canary release contract', () => {
+  it('retains the existing App Links and adds the Admin Play signer once', async () => {
+    const dist = await mkdtemp(join(tmpdir(), 'crm-stage-app-links-'));
+    const path = join(dist, '.well-known', 'assetlinks.json');
+    try {
+      await mkdir(join(dist, '.well-known'));
+      await copyFile(join('public', '.well-known', 'assetlinks.json'), path);
+      const original = JSON.parse(await readFile(path, 'utf8'));
+      const expected = structuredClone(original);
+      const admin = expected.find(({ target }: { target: { package_name: string } }) =>
+        target.package_name === 'com.sportsweb.sportswebAdmin');
+      admin.target.sha256_cert_fingerprints.push(
+        '2A:37:30:F2:A1:93:9C:E1:F1:7A:0D:16:3D:19:2F:BC:C2:CC:B3:06:0E:3E:32:C2:CF:DE:60:20:C8:98:AA:A3',
+      );
+      await writeStageCanaryAssetLinks(dist);
+      await writeStageCanaryAssetLinks(dist);
+      expect(JSON.parse(await readFile(path, 'utf8'))).toEqual(expected);
+      await writeFile(path, '[]');
+      await expect(writeStageCanaryAssetLinks(dist)).rejects.toThrow(/Admin App Links statement/);
+    } finally {
+      await rm(dist, { recursive: true, force: true });
+    }
+  });
+
   it('rejects stale or dirty source before building', () => {
     expect(() => assertStageCanarySourceCommit(commit, commit)).not.toThrow();
     expect(() => assertStageCanarySourceCommit(commit, previewCommit)).toThrow(/does not match/i);
