@@ -11,6 +11,10 @@ const authMocks = vi.hoisted(() => ({
   verifyBeforeUpdateEmail: vi.fn(),
   emailCredential: vi.fn((email: string, password: string) => ({ email, password })),
 }));
+const workspaceMocks = vi.hoisted(() => ({
+  canOpenNativeAccountManagement: vi.fn(),
+  requestNativeAccountManagement: vi.fn(),
+}));
 
 vi.mock('firebase/auth', () => ({
   updateProfile: authMocks.updateProfile,
@@ -29,6 +33,10 @@ vi.mock('../../src/lib/authStore', async () => {
 });
 
 vi.mock('../../src/lib/firebase', () => ({ auth: { name: 'test-auth' } }));
+vi.mock('../../src/lib/crm/nativeWorkspaceContext', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../src/lib/crm/nativeWorkspaceContext')>(),
+  ...workspaceMocks,
+}));
 
 import { userStore } from '../../src/lib/authStore';
 import SettingsManager from '../../src/components/crm/SettingsManager.svelte';
@@ -48,6 +56,8 @@ describe('SettingsManager profile persistence', () => {
     authMocks.reauthenticate.mockReset();
     authMocks.verifyBeforeUpdateEmail.mockReset();
     authMocks.emailCredential.mockClear();
+    workspaceMocks.canOpenNativeAccountManagement.mockReturnValue(false);
+    workspaceMocks.requestNativeAccountManagement.mockReset();
     vi.spyOn(console, 'error').mockImplementation(() => {});
     users.set({
       uid: 'owner-a',
@@ -58,6 +68,21 @@ describe('SettingsManager profile persistence', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it('opens account deletion review from My profile in a supported mobile workspace', async () => {
+    workspaceMocks.canOpenNativeAccountManagement.mockReturnValue(true);
+    render(TestedSettingsManager);
+
+    expect(screen.getByRole('heading', { name: 'My profile' })).toBeVisible();
+    await fireEvent.click(screen.getByRole('button', { name: 'Request account deletion' }));
+    expect(workspaceMocks.requestNativeAccountManagement).toHaveBeenCalledTimes(1);
+    expect(authMocks.signOut).not.toHaveBeenCalled();
+  });
+
+  it('omits the native account action on web and older mobile workspaces', () => {
+    render(TestedSettingsManager);
+    expect(screen.queryByRole('button', { name: 'Request account deletion' })).not.toBeInTheDocument();
   });
 
   it('normalizes a valid name and persists it once', async () => {

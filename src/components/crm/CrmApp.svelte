@@ -27,6 +27,7 @@
     returnToAppSignIn(Boolean(auth.currentUser));
   }
   import { isNativeWorkspace, nativeWorkspacePending } from '../../lib/crm/nativeWorkspace';
+  import { canOpenNativeAccountManagement } from '../../lib/crm/nativeWorkspaceContext';
   import CrmShell from './CrmShell.svelte';
 
   let activeTab = 'Dashboard';
@@ -163,6 +164,7 @@
     name: 'Tenant Operations',
     icon: 'tenantOperations',
   };
+  const profileTab: PortalTab = { name: 'Settings', label: 'My profile', icon: 'profile' };
   const globalTabs: PortalTab[] = [
     { name: 'Dashboard', icon: 'dashboard' },
     { name: 'Live Scores', icon: 'liveScores' },
@@ -176,7 +178,7 @@
     { name: 'Documents', icon: 'documents' },
     { name: 'Staff', icon: 'staff' },
     { name: 'My App', icon: 'myApp' },
-    { name: 'Settings', label: 'My profile', icon: 'profile' },
+    profileTab,
   ];
   if (
     import.meta.env.DEV
@@ -213,11 +215,14 @@
   $: tenantTabsWithOperations = $canViewTenantOperationsStore
     ? [...visibleGlobalTabs, tenantOperationsTab]
     : visibleGlobalTabs;
+  $: personalTabs = $userStore && !$nativeWorkspacePending && canOpenNativeAccountManagement()
+    ? [profileTab]
+    : [];
   $: currentTabs =
     $tenantOperationsRoleStore === 'platform_operations_viewer'
-      ? [tenantOperationsTab]
+      ? [tenantOperationsTab, ...personalTabs]
       : $activeTenantRole === 'viewer'
-        ? [globalTabs[0]]
+        ? [globalTabs[0], ...personalTabs]
         : tenantTabsWithOperations;
   $: contextKey =
     $userStore?.uid && $tenantIdStore

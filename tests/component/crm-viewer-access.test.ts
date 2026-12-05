@@ -3,6 +3,12 @@ import type { Component } from "svelte";
 import type { Writable } from "svelte/store";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+const accountCapability = vi.hoisted(() => vi.fn());
+vi.mock("../../src/lib/crm/nativeWorkspaceContext", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../../src/lib/crm/nativeWorkspaceContext")>(),
+  canOpenNativeAccountManagement: accountCapability,
+}));
+
 vi.mock("../../src/lib/firebase", () => ({
   appCheck: null,
   auth: {},
@@ -109,6 +115,7 @@ describe("CrmApp authentication, role, module, and tenant boundaries", () => {
   afterEach(() => vi.unstubAllGlobals());
   beforeEach(() => {
     vi.mocked(backendClient.stripeConnectRefresh).mockReset();
+    accountCapability.mockReturnValue(false);
     localStorage.clear();
     window.history.replaceState({}, "", "/admin/?release=test");
     role.set("viewer");
@@ -200,6 +207,17 @@ describe("CrmApp authentication, role, module, and tenant boundaries", () => {
     expect(screen.queryByRole("button", { name: "Teams" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Create Event" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Add Staff" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "My profile" })).toBeNull();
+  });
+
+  it("gives a mobile viewer their own profile without adding program settings", async () => {
+    accountCapability.mockReturnValue(true);
+    render(TestedCrmApp);
+
+    await fireEvent.click(screen.getByRole("button", { name: "My profile" }));
+    expect(await screen.findByRole("button", { name: "Request account deletion" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Staff" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Teams" })).toBeNull();
   });
 
   it("limits editors to non-owner modules and rejects unsupported roles", async () => {

@@ -56,8 +56,19 @@ export function setNativeWorkspaceNonce(value: string) {
   nativeNonce = value;
 }
 
+export function canOpenNativeAccountManagement() {
+  return nativeBridgeAvailable() &&
+    window.top === window &&
+    validNativeWorkspaceNonce(nativeNonce) &&
+    new URLSearchParams(window.location.search).get('nativeAccountManagement') === '1';
+}
+
+export function requestNativeAccountManagement() {
+  return canOpenNativeAccountManagement() && notifyNativeWorkspace('openAccountManagement');
+}
+
 export function notifyNativeWorkspace(
-  type: "ready" | "signedIn" | "failed" | "signedOut",
+  type: "ready" | "signedIn" | "failed" | "signedOut" | "openAccountManagement",
 ) {
   if (!nativeBridgeAvailable()) return false;
   try {

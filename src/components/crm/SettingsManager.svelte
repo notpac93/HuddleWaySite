@@ -1,5 +1,9 @@
 <script lang="ts">
   import { endAdminSession } from '../../lib/crm/adminEntryContext';
+  import {
+    canOpenNativeAccountManagement,
+    requestNativeAccountManagement,
+  } from '../../lib/crm/nativeWorkspaceContext';
   import { toast } from './ui/toast';
   import BrandedWorkspace from './ui/BrandedWorkspace.svelte';
   import {
@@ -31,6 +35,8 @@
   let showConfirmationPassword = false;
   let verificationState: 'idle' | 'loading' | 'success' | 'error' = 'idle';
   let verificationMessage = '';
+
+  $: showAccountDeletion = Boolean($userStore) && canOpenNativeAccountManagement();
 
   $: if ($userStore && loadedUserId !== $userStore.uid) {
     loadedUserId = $userStore.uid;
@@ -369,5 +375,13 @@
         </div>
       </form>
     </div>
+
+    {#if showAccountDeletion}
+      <div class="crm-branded-panel">
+        <button type="button" class="crm-ui-button-secondary" on:click={requestNativeAccountManagement}>
+          Request account deletion
+        </button>
+      </div>
+    {/if}
   </div>
 </BrandedWorkspace>

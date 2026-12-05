@@ -179,6 +179,25 @@ test('authorization diagnostics bind the current load and omit arbitrary SDK/ide
   expect(messages).toHaveLength(2);
 });
 
+test('account review opens only for the current main frame and supported app', async () => {
+  const context = await import('../../src/lib/crm/nativeWorkspaceContext');
+  Object.defineProperty(window, 'top', { configurable: true, value: window });
+  expect(context.requestNativeAccountManagement()).toBe(false);
+
+  window.location.search = '?nativeWorkspace=1&nativeAccountManagement=1';
+  expect(context.requestNativeAccountManagement()).toBe(false);
+  context.setNativeWorkspaceNonce(nonce);
+  expect(context.requestNativeAccountManagement()).toBe(true);
+  expect(messages).toEqual([{ type: 'openAccountManagement', nonce }]);
+
+  Object.defineProperty(window, 'top', { configurable: true, value: {} });
+  expect(context.requestNativeAccountManagement()).toBe(false);
+  Object.defineProperty(window, 'top', { configurable: true, value: window });
+  window.location.pathname = '/other/';
+  expect(context.requestNativeAccountManagement()).toBe(false);
+  expect(messages).toHaveLength(1);
+});
+
 test("keeps native identity when the web auth observer catches up or loses its session", async () => {
   const { returnToAppSignIn } = await import("../../src/lib/crm/adminEntryContext");
   const { setNativeWorkspaceNonce } = await import("../../src/lib/crm/nativeWorkspaceContext");
