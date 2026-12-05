@@ -187,7 +187,7 @@
 <div class="score-modal-backdrop" use:scoreModalViewport use:workspaceOverlay>
   <div class="score-modal score-game-editor" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="score-setup-title" use:modalFocus={{ onEscape: () => { if (!busy) onClose(); }, initialFocusSelector: board ? 'header button' : 'input' }}>
     <form on:submit|preventDefault={submit}>
-      <header><h2 id="score-setup-title">{resultOnly ? 'Edit final results' : isFinal ? 'Final score' : board ? (teamChallenges ? 'Challenge details' : 'Game details') : (teamChallenges ? 'New challenge' : 'New game')}</h2><button type="button" class="score-icon" aria-label={teamChallenges ? 'Close challenge setup' : 'Close game setup'} disabled={busy} on:click={onClose}>×</button></header>
+      <header><h2 id="score-setup-title">{resultOnly ? 'Edit final results' : isFinal ? 'Final score' : board ? (teamChallenges ? 'Challenge details' : 'Game details') : 'New game'}</h2><button type="button" class="score-icon" aria-label={teamChallenges && board ? 'Close challenge setup' : 'Close game setup'} disabled={busy} on:click={onClose}>×</button></header>
       <label>Event name<input required maxlength="80" bind:value={title} readonly={!canManageEvents && Boolean(board?.scoringEventId)} /></label>
       {#if !canManageEvents}<div class="score-setup-grid">
         {#if !locked}<label>Participants<select aria-label="Participants" value={names.length} on:change={e => count(Number(e.currentTarget.value))}>{#if board?.names.length === 1}<option value={1}>1</option>{/if}{#each Array.from({ length: 7 }, (_, i) => i + 2) as n}<option value={n}>{n}</option>{/each}{#if board && board.names.length > 8}<option value={board.names.length}>{board.names.length}</option>{/if}</select></label>{/if}
@@ -246,7 +246,7 @@
       {/if}
       {#if !locked}<fieldset><legend>Display</legend><div class="score-display-options"><button type="button" aria-pressed={display === 'duel'} disabled={teamCount !== 2} on:click={() => display = 'duel'}><span aria-hidden="true">▯ ▯</span>1v1</button><button type="button" aria-pressed={display === 'bars'} on:click={() => display = 'bars'}><span aria-hidden="true">▂ ▆ ▃</span>Bars</button></div></fieldset>{/if}
       {#if validationError || error}<p role="alert" class="score-error">{validationError || error}</p>{/if}
-      <footer><button type="button" class="crm-ui-button-secondary" disabled={busy} on:click={onClose}>Cancel</button><button class="crm-ui-button-primary" disabled={busy}>{busy ? 'Saving…' : isFinal ? 'Save final' : board ? 'Save' : (teamChallenges ? 'Create challenge' : 'Create game')}</button></footer>
+      <footer><button type="button" class="crm-ui-button-secondary" disabled={busy} on:click={onClose}>Cancel</button><button class="crm-ui-button-primary" disabled={busy}>{busy ? 'Saving…' : isFinal ? 'Save final' : board ? 'Save' : 'Create game'}</button></footer>
     </form>
   </div>
 </div>

@@ -23,6 +23,7 @@
   let blocked = false;
   let error = '';
   let setup = false;
+  let creating = false;
   let editing: LiveScoreBoard | null = null;
   let editingScoreEvent: ScoringEvent | undefined;
   let linkedEvent: ScoreEvent | null = null;
@@ -59,7 +60,7 @@
     generation++;
     sequence++;
     boards = []; results = []; selectedEvent = ''; selectedDivision = ''; undo = {};
-    setup = false; linkedEvent = null; editing = null; removingParticipant = undefined; resultEditEventId = ''; showImport = false; resultsError = '';
+    setup = false; creating = false; linkedEvent = null; editing = null; removingParticipant = undefined; resultEditEventId = ''; showImport = false; resultsError = '';
     error = ''; busy = false; loading = false; initialLoadComplete = false; blocked = false; loadingSequence = 0;
     if (next) {
       void load();
@@ -115,7 +116,16 @@
     else if (request.event) { newGame(); linkedEvent = request.event; }
   }
   function newGame() {
-    editing = null; editingScoreEvent = undefined; linkedEvent = null; editDivisionBoardId = ''; editDivisionName = undefined; error = ''; setup = true;
+    editing = null; editingScoreEvent = undefined; linkedEvent = null; editDivisionBoardId = ''; editDivisionName = undefined; error = '';
+    creating = canManageEvents;
+    setup = !creating;
+  }
+  async function copied(eventId: string) {
+    selectedEvent = 'event:' + eventId;
+    selectedDivision = '';
+    creating = false;
+    linkedEvent = null;
+    await loadResults();
   }
   function editSelected() {
     const board = activeDivision?.boards[0] ?? (!activeDivision?.results?.teams.length ? activeEvent?.divisions.flatMap(division => division.boards)[0] : undefined);
@@ -177,7 +187,7 @@
         if (canManageEvents) void loadResults();
         reloadBoards = Boolean(saved.divisionBoardIds?.length);
       }
-      setup = false; editing = null; linkedEvent = null; removingParticipant = undefined;
+      setup = false; creating = false; editing = null; linkedEvent = null; removingParticipant = undefined;
     } catch (e) {
       if (gen === generation) {
         error = e instanceof Error ? e.message : 'The update could not be saved.';
@@ -186,7 +196,7 @@
           await loadResults();
         }
         const status = Number((e as { status?: number })?.status);
-        if ([401, 403].includes(status)) { boards = []; results = []; blocked = true; setup = false; removingParticipant = undefined; }
+        if ([401, 403].includes(status)) { boards = []; results = []; blocked = true; setup = false; creating = false; removingParticipant = undefined; }
       }
     } finally {
       if (gen === generation) {
@@ -203,7 +213,7 @@
   }
   onMount(() => {
     mounted = true;
-    const poll = () => { if (!document.hidden && !busy && !setup && !blocked) void load(); };
+    const poll = () => { if (!document.hidden && !busy && !setup && !creating && !blocked) void load(); };
     const timer = window.setInterval(poll, 3000);
     const stopRefresh = registerLiveRefresh(load);
     return () => { mounted = false; generation++; window.clearInterval(timer); stopRefresh(); };
@@ -211,6 +221,19 @@
 </script>
 
 <section class="live-scores-workspace" aria-labelledby="live-scores-title">
+  {#if creating && authorized && !blocked}
+    {#key scope}
+      {#await import('./live-scores/NewLiveScoreGame.svelte') then module}
+        <svelte:component this={module.default} tenantId={$tenantIdStore}
+          event={linkedEvent ? eventOptions.find(item => item.id === linkedEvent?.id) ?? linkedEvent : null}
+          events={eventOptions} {busy} {error}
+          onClose={() => { creating = false; linkedEvent = null; error = ''; }}
+          onSave={(values) => mutate(values)} onCopied={(eventId) => void copied(eventId)} />
+      {:catch}
+        {@render dialogLoadError()}
+      {/await}
+    {/key}
+  {:else}
   <header class="score-workspace-header">
     <h2 class="crm-ui-page-title" id="live-scores-title">Live Scores</h2>
     {#if authorized}
@@ -262,6 +285,7 @@
     {:else if !blocked}
       <div class="score-empty"><h3>Start your first {teamChallenges ? 'challenge' : 'game'}</h3></div>
     {/if}
+  {/if}
   {/if}
 </section>
 {#if setup && authorized}

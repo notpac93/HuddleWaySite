@@ -24,7 +24,10 @@ import type { LiveScoreBoard } from '../../src/lib/api/LiveScoresApi';
 const tenant = tenantIdStore as Writable<string>;
 const role = activeTenantRole as Writable<string>;
 async function chooseAdd(dialog: ReturnType<typeof within>, name: string) {
-  await fireEvent.click(dialog.getByText(/^\+ Add/));
+  const summary = dialog.getByText(/^\+ Add/);
+  await fireEvent.click(summary);
+  const details = summary.closest('details');
+  if (details) details.open = true;
   await fireEvent.click(dialog.getByRole('button', { name, exact: true }));
 }
 function board(values = {}): LiveScoreBoard {
@@ -34,6 +37,36 @@ beforeEach(() => { tenant.set('tenant-a'); role.set('owner'); api.list.mockReset
 afterEach(() => vi.restoreAllMocks());
 describe('Live Scores workspace', () => {
   beforeEach(() => scoreEventsRequest.mockReset().mockResolvedValue({ events: [], teams: [] }));
+
+  it('opens a ready-to-fill page, adds teams from the right menu and previews past games on request', async () => {
+    scoreEventsRequest.mockImplementation(async path => {
+      if (path?.endsWith('/sources')) return { games: [{ id: 'event:fall', name: 'Fall qualifier', date: null }], nextOffset: null };
+      if (path?.endsWith('/preview')) return { fingerprint: 'reviewed', event: { id: 'preview', divisions: [
+        { id: 'elementary', name: 'Elementary', teams: [{ id: 'falcons', name: 'Falcons', challenges: [],
+          copiedScores: [{ id: 'zero', title: 'Robotics', score: 0, challenge: true, sourceName: 'Fall qualifier', date: null }],
+        }] },
+      ] } };
+      return { events: [], teams: [] };
+    });
+    render(Workspace);
+    await fireEvent.click(await screen.findByRole('button', { name: '+ New game' }));
+    expect(await screen.findByRole('heading', { name: 'New game' })).toBeVisible();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('button', { name: 'No' })).toHaveAttribute('aria-pressed', 'true');
+    expect(scoreEventsRequest.mock.calls.some(([path]) => path?.endsWith('/sources'))).toBe(false);
+    await fireEvent.input(screen.getByLabelText('Game name'), { target: { value: 'Championship' } });
+    const menu = screen.getByText(/\+ Add/).closest('details')!;
+    menu.open = true;
+    await fireEvent.click(within(menu).getByRole('button', { name: 'Add team' }));
+    expect(screen.getByRole('textbox', { name: 'Team 3' })).toBeVisible();
+    await fireEvent.click(screen.getByRole('button', { name: 'Yes' }));
+    await fireEvent.click(await screen.findByRole('checkbox', { name: 'Fall qualifier' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Preview scores' }));
+    expect(await screen.findByRole('heading', { name: 'Preview scores' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Elementary' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(screen.getByRole('region', { name: 'Robotics' })).getByText('0')).toBeVisible();
+    expect(screen.getByLabelText('Game name')).toHaveValue('Championship');
+  });
 
   it('nests division choices inside one event card and scores the selected division', async () => {
     const parent = board({ title: 'Testing', scoringEventId: 'event-a', scoringEventName: 'Testing',
@@ -206,7 +239,7 @@ describe('Live Scores workspace', () => {
     resolveNew([]);
     await screen.findByRole('heading', { name: 'Start your first game' });
   });
-  it('mounts setup above shell navigation and removes it when closed', async () => {
+  it('opens new game inside the main pane and returns to the score list', async () => {
     const shell = document.createElement('div');
     shell.className = 'crm-ui-shell-root';
     const pane = document.createElement('main');
@@ -214,10 +247,9 @@ describe('Live Scores workspace', () => {
     const view = render(Workspace, { target: pane });
     await screen.findByRole('heading', { name: 'Start your first game' });
     await fireEvent.click(screen.getAllByRole('button', { name: /New game/ })[0]);
-    const dialog = await screen.findByRole('dialog');
-    expect(dialog.parentElement?.parentElement).toBe(shell);
-    expect(pane.contains(dialog)).toBe(false);
-    await fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(pane.contains(await screen.findByRole('heading', { name: 'New game' }))).toBe(true);
+    await fireEvent.click(screen.getByRole('button', { name: /Live Scores/ }));
+    expect(await screen.findByRole('heading', { name: 'Live Scores' })).toBeVisible();
     expect(screen.queryByRole('dialog')).toBeNull();
     view.unmount(); shell.remove();
   });
@@ -231,10 +263,11 @@ describe('Live Scores workspace', () => {
     render(Workspace);
     await screen.findByRole('heading', { name: 'Start your first game' });
     await fireEvent.click(screen.getAllByRole('button', { name: /New game/ })[0]);
-    const form = within(await screen.findByRole('dialog'));
-    await fireEvent.input(form.getByLabelText('Event name'), { target: { value: 'Pickup game' } });
-    await fireEvent.input(form.getAllByLabelText('Team name')[0], { target: { value: 'HuddleWay' } });
-    await fireEvent.input(form.getAllByLabelText('Team name')[1], { target: { value: 'Westside' } });
+    await screen.findByRole('heading', { name: 'New game' });
+    const form = within(screen.getByRole('region', { name: 'New game' }));
+    await fireEvent.input(form.getByLabelText('Game name'), { target: { value: 'Pickup game' } });
+    await fireEvent.input(form.getByLabelText('Team 1'), { target: { value: 'HuddleWay' } });
+    await fireEvent.input(form.getByLabelText('Team 2'), { target: { value: 'Westside' } });
     await fireEvent.click(form.getByRole('button', { name: 'Create game' }));
     await screen.findByRole('button', { name: '● Start live' });
     expect(api.save).toHaveBeenCalledWith('tenant-a', expect.objectContaining({ eventId: null, display: 'duel', scoringEvent: expect.objectContaining({ inlineDivisions: [expect.objectContaining({ teams: [expect.objectContaining({ name: 'HuddleWay' }), expect.objectContaining({ name: 'Westside' })] })] }) }), undefined);
@@ -251,14 +284,17 @@ describe('Live Scores workspace', () => {
     await waitFor(() => expect(api.save).toHaveBeenLastCalledWith('tenant-a', { action: 'score', participant: 1, delta: -2 }, 'game-1'));
   });
   it('opens an event-linked setup and switches to Bars for three participants', async () => {
+    api.save.mockResolvedValue(board({ eventId: 'event-1', display: 'bars', names: ['One', 'Two', 'Three'], scores: [0, 0, 0] }));
     render(Workspace, { launch: { token: 1, scope: 'user-a:tenant-a', event: { id: 'event-1', title: 'U14 basketball' } } });
-    const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByLabelText('Event name')).toHaveValue('U14 basketball');
-    expect(within(dialog).queryByLabelText('Game')).toBeNull();
-    await chooseAdd(within(dialog), 'Add team');
-    expect(within(dialog).getByRole('button', { name: /1v1/ })).toBeDisabled();
-    expect(within(dialog).getByRole('button', { name: /Bars/ })).toHaveAttribute('aria-pressed', 'true');
-    expect(api.save).not.toHaveBeenCalled();
+    await screen.findByRole('heading', { name: 'New game' });
+    const form = within(screen.getByRole('region', { name: 'New game' }));
+    expect(form.getByLabelText('Game name')).toHaveValue('U14 basketball');
+    await chooseAdd(form, 'Add team');
+    for (const [index, name] of ['One', 'Two', 'Three'].entries()) {
+      await fireEvent.input(form.getByLabelText('Team ' + (index + 1)), { target: { value: name } });
+    }
+    await fireEvent.click(form.getByRole('button', { name: 'Create game' }));
+    await waitFor(() => expect(api.save).toHaveBeenCalledWith('tenant-a', expect.objectContaining({ eventId: 'event-1', display: 'bars' }), undefined));
   });
   it('lets an owner add a ninth team to an existing final and save it', async () => {
     const names = Array.from({ length: 8 }, (_, i) => `Team ${i + 1}`);
@@ -311,18 +347,19 @@ describe('Live Scores workspace', () => {
       }),
     }));
   });
-  it('creates a STEM team challenge under its selected event and division', async () => {
+  it('creates a STEM game under its selected event and division', async () => {
     tenant.set('stem-it-up-sports');
     api.save.mockResolvedValue(board({ tenantId: 'stem-it-up-sports', title: 'Build a Robot', division: 'Elementary' }));
     render(Workspace, { launch: { token: 1, scope: 'user-a:stem-it-up-sports', event: { id: 'event-1', title: 'BOLT' } } });
-    const form = within(await screen.findByRole('dialog'));
-    expect(form.getByLabelText('Event name')).toHaveValue('U14 basketball');
+    await screen.findByRole('heading', { name: 'New game' });
+    const form = within(screen.getByRole('region', { name: 'New game' }));
+    expect(form.getByLabelText('Game name')).toHaveValue('U14 basketball');
     expect(form.queryByLabelText('Add player name (optional)')).toBeNull();
-    await fireEvent.input(form.getByLabelText('Event name'), { target: { value: 'Build a Robot' } });
+    await fireEvent.input(form.getByLabelText('Game name'), { target: { value: 'Build a Robot' } });
     await fireEvent.input(form.getByLabelText('Division name'), { target: { value: '  Elementary  ' } });
-    await fireEvent.input(form.getAllByLabelText('Team name')[0], { target: { value: 'Circuit Cats' } });
-    await fireEvent.input(form.getAllByLabelText('Team name')[1], { target: { value: 'Robots' } });
-    await fireEvent.click(form.getByRole('button', { name: 'Create challenge' }));
+    await fireEvent.input(form.getByLabelText('Team 1'), { target: { value: 'Circuit Cats' } });
+    await fireEvent.input(form.getByLabelText('Team 2'), { target: { value: 'Robots' } });
+    await fireEvent.click(form.getByRole('button', { name: 'Create game' }));
     expect(within(await screen.findByRole('article', { name: 'Build a Robot' })).getByRole('button', { name: 'Elementary' })).toBeVisible();
     expect(api.save).toHaveBeenCalledWith('stem-it-up-sports', expect.objectContaining({ title: 'Build a Robot', eventId: 'event-1', scoringEvent: expect.objectContaining({ inlineDivisions: [expect.objectContaining({ name: 'Elementary' })] }) }), undefined);
     expect(api.save.mock.calls[0][1].scoringEvent.inlineDivisions[0].teams[0]).not.toHaveProperty('players');

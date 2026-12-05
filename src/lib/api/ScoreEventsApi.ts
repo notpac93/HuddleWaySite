@@ -3,9 +3,12 @@ import type { ScoreEventCsvRow } from '../ui/scoreEventCsv';
 
 export type ScoringChallenge = { id: string; name: string; score: number | null };
 export type DirectoryTeam = { id: string; name: string };
-export type ScoringTeam = DirectoryTeam & { directoryId: string | null; score?: number | null; challenges: ScoringChallenge[] };
+export type CopiedScore = { id: string; title: string; score: number; challenge: boolean; sourceName: string; date: string | null };
+export type ScoringTeam = DirectoryTeam & { directoryId: string | null; score?: number | null; challenges: ScoringChallenge[]; copiedScores?: CopiedScore[] };
 export type ScoringDivision = { id: string; name: string; teams: ScoringTeam[] };
 export type ScoringEvent = { id: string; name: string; revision: number; divisions: ScoringDivision[] };
+export type PastGame = { id: string; name: string; date: string | null };
+export type GameCopyPreview = { event: ScoringEvent; fingerprint: string };
 
 type EditPath = { eventId: string; revision: number };
 type DivisionPath = EditPath & { divisionId: string };
@@ -60,6 +63,13 @@ const base = '/admin/score-events';
 const importPath = (id: string) => base + '/imports/' + encodeURIComponent(id);
 
 export const scoreEventsApi = {
+  pastGames: (tenantId: string, offset = 0) =>
+    backendClient.request<{ games: PastGame[]; nextOffset: number | null }>(base + '/copy/sources', { query: { tenantId, offset: String(offset) } }),
+  previewCopy: (tenantId: string, sources: string[]) =>
+    backendClient.request<GameCopyPreview>(base + '/copy/preview', { method: 'POST', body: { tenantId, sources } }),
+  applyCopy: (tenantId: string, values: {
+    operationId: string; name: string; sources: string[]; fingerprint: string; scheduleEventId: string | null;
+  }) => backendClient.request<{ eventId: string }>(base + '/copy/apply', { method: 'POST', body: { tenantId, ...values } }),
   list: (tenantId: string) =>
     backendClient.request<{ events: ScoringEvent[]; teams: DirectoryTeam[] }>(base, { query: { tenantId } }),
   mutate: (tenantId: string, operationId: string, command: ScoreEventCommand) =>
@@ -77,6 +87,6 @@ export const scoreEventsApi = {
 export function publishedScoreCount(item: ScoringEvent | ScoringDivision | ScoringTeam | ScoringChallenge): number {
   if ('divisions' in item) return item.divisions.reduce((sum, division) => sum + publishedScoreCount(division), 0);
   if ('teams' in item) return item.teams.reduce((sum, team) => sum + publishedScoreCount(team), 0);
-  if ('challenges' in item) return Number(item.score != null) + item.challenges.reduce((sum, challenge) => sum + publishedScoreCount(challenge), 0);
+  if ('challenges' in item) return Number(item.score != null) + (item.copiedScores?.length ?? 0) + item.challenges.reduce((sum, challenge) => sum + publishedScoreCount(challenge), 0);
   return item.score === null ? 0 : 1;
 }

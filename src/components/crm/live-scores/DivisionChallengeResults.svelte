@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { ScoringDivision } from '../../../lib/api/ScoreEventsApi';
+  import CopiedDivisionResults from './CopiedDivisionResults.svelte';
 
   export let division: ScoringDivision;
   let selectedTeam = '';
@@ -9,6 +10,9 @@
   const key = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase();
 </script>
 
+{#if division.teams.some(team => team.copiedScores?.length)}
+  <CopiedDivisionResults {division} />
+{:else}
 {#if challenges.length}
   <label class="score-result-filter">Team
     <select bind:value={selectedTeam}>
@@ -40,6 +44,7 @@
     {/each}
   </section>
 {/each}
+{/if}
 
 <style>
   .score-result-filter { display: grid; gap: 4px; justify-items: start; font-weight: 650; }
