@@ -153,6 +153,23 @@ describe('Live Scores workspace', () => {
     expect(scoreEventsRequest).not.toHaveBeenCalled();
   });
 
+  it('gives editors the inline new-game page while retaining their existing scoring permission', async () => {
+    role.set('editor');
+    api.save.mockResolvedValue(board());
+    render(Workspace);
+    await fireEvent.click(await screen.findByRole('button', { name: '+ New game' }));
+    await screen.findByRole('heading', { name: 'New game' });
+    expect(screen.queryByText('Add from past games?')).toBeNull();
+    expect(screen.queryByText('Add division')).toBeNull();
+    await fireEvent.input(screen.getByLabelText('Game name'), { target: { value: 'Editor game' } });
+    await fireEvent.input(screen.getByLabelText('Team 1'), { target: { value: 'HuddleWay' } });
+    await fireEvent.input(screen.getByLabelText('Team 2'), { target: { value: 'Westside' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Create game' }));
+    await waitFor(() => expect(api.save).toHaveBeenCalledWith('tenant-a', {
+      title: 'Editor game', eventId: null, display: 'duel', division: '', names: ['HuddleWay', 'Westside'],
+    }, undefined));
+  });
+
   it('renders imported results in the same event card and keeps one creation action', async () => {
     scoreEventsRequest.mockResolvedValue({ events: [{ id: 'imported', name: 'Imported Finals', revision: 1,
       divisions: [{ id: 'division', name: 'Middle School', teams: [

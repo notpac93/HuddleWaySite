@@ -9,6 +9,7 @@
   export let tenantId: string;
   export let event: ScoreEvent | null = null;
   export let events: ScoreEvent[] = [];
+  export let canManageEvents = false;
   export let busy = false;
   export let error = '';
   export let onClose: () => void;
@@ -126,7 +127,7 @@
     const groups = divisions.map(group => ({ name: group.name.trim(),
       teams: group.teams.map(team => team.trim()).filter(Boolean).map(name => ({ name })),
     }));
-    const invalid = groups.findIndex((group, index) => (index === 0 && !group.teams.length) ||
+    const invalid = groups.findIndex((group, index) => (index === 0 && group.teams.length < (canManageEvents ? 1 : 2)) ||
       new Set(group.teams.map(team => nameKey(team.name))).size !== group.teams.length);
     if (invalid !== -1) {
       divisionIndex = invalid;
@@ -134,10 +135,11 @@
       return;
     }
     const matches = events.filter(item => nameKey(item.title) === nameKey(title));
-    await onSave({ title: title.trim(), eventId: event?.id ?? (matches.length === 1 ? matches[0].id : null),
-      display: groups[0].teams.length === 2 ? 'duel' : 'bars',
-      scoringEvent: { unifiedName: true, inlineDivisions: groups },
-    });
+    const values = { title: title.trim(), eventId: event?.id ?? (matches.length === 1 ? matches[0].id : null),
+      display: groups[0].teams.length === 2 ? 'duel' : 'bars' };
+    await onSave(canManageEvents
+      ? { ...values, scoringEvent: { unifiedName: true, inlineDivisions: groups } }
+      : { ...values, division: groups[0].name, names: groups[0].teams.map(team => team.name) });
   }
 
   async function add(kind: 'team' | 'division') {
@@ -192,7 +194,7 @@
   {:else}
     <form on:submit|preventDefault={() => void save()}>
       <section class="score-control new-game-form">
-        {#if step === 'details'}
+        {#if step === 'details' && canManageEvents}
           <div class="copy-choice">
             <h3>Add from past games?</h3>
             <div role="group" aria-label="Add from past games?">
@@ -240,8 +242,10 @@
             }}>
               <summary class="crm-ui-button-secondary">+ Add <span aria-hidden="true">⌄</span></summary>
               <div role="group" aria-label="Add to game">
-                <button type="button" disabled={locked || current.teams.length >= 50} on:click={() => void add('team')}>Add team</button>
-                <button type="button" disabled={locked || divisions.length >= 50} on:click={() => void add('division')}>Add division</button>
+                <button type="button" disabled={locked || current.teams.length >= (canManageEvents ? 50 : 8)} on:click={() => void add('team')}>Add team</button>
+                {#if canManageEvents}
+                  <button type="button" disabled={locked || divisions.length >= 50} on:click={() => void add('division')}>Add division</button>
+                {/if}
               </div>
             </details>
           </div>

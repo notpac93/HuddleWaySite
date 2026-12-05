@@ -117,8 +117,8 @@
   }
   function newGame() {
     editing = null; editingScoreEvent = undefined; linkedEvent = null; editDivisionBoardId = ''; editDivisionName = undefined; error = '';
-    creating = canManageEvents;
-    setup = !creating;
+    creating = true;
+    setup = false;
   }
   async function copied(eventId: string) {
     selectedEvent = 'event:' + eventId;
@@ -226,7 +226,7 @@
       {#await import('./live-scores/NewLiveScoreGame.svelte') then module}
         <svelte:component this={module.default} tenantId={$tenantIdStore}
           event={linkedEvent ? eventOptions.find(item => item.id === linkedEvent?.id) ?? linkedEvent : null}
-          events={eventOptions} {busy} {error}
+          events={eventOptions} {canManageEvents} {busy} {error}
           onClose={() => { creating = false; linkedEvent = null; error = ''; }}
           onSave={(values) => mutate(values)} onCopied={(eventId) => void copied(eventId)} />
       {:catch}
