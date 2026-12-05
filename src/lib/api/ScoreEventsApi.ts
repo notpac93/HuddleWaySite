@@ -3,7 +3,7 @@ import type { ScoreEventCsvRow } from '../ui/scoreEventCsv';
 
 export type ScoringChallenge = { id: string; name: string; score: number | null };
 export type DirectoryTeam = { id: string; name: string };
-export type ScoringTeam = DirectoryTeam & { directoryId: string; score?: number | null; challenges: ScoringChallenge[] };
+export type ScoringTeam = DirectoryTeam & { directoryId: string | null; score?: number | null; challenges: ScoringChallenge[] };
 export type ScoringDivision = { id: string; name: string; teams: ScoringTeam[] };
 export type ScoringEvent = { id: string; name: string; revision: number; divisions: ScoringDivision[] };
 
@@ -11,9 +11,16 @@ type EditPath = { eventId: string; revision: number };
 type DivisionPath = EditPath & { divisionId: string };
 type TeamPath = DivisionPath & { teamId: string };
 type ChallengePath = TeamPath & { challengeId: string };
+export type DivisionScores = {
+  id?: string;
+  name: string;
+  teams: { id?: string; name: string; score?: number | null }[];
+  challenges: { name: string; previousName?: string; scores: (number | null)[] }[];
+};
 
 export type ScoreEventCommand =
   | { action: 'event.add'; name: string; divisions?: string[] }
+  | (EditPath & { action: 'event.save_divisions'; name: string; divisions: DivisionScores[] })
   | (EditPath & ({ action: 'event.rename' | 'division.add'; name: string } | { action: 'event.remove'; withdrawn: number }))
   | (DivisionPath & (
     | { action: 'division.rename'; name: string }

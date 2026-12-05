@@ -4,9 +4,11 @@
   import { eventsStore } from '../../lib/services/DataStore';
   import { registerLiveRefresh } from '../../lib/crm/liveRefresh';
   import { liveScoresApi, type LiveScoreBoard, type ScoreEvent } from '../../lib/api/LiveScoresApi';
-  import { scoreEventsApi, type DirectoryTeam, type ScoringEvent } from '../../lib/api/ScoreEventsApi';
+  import { BackendApiError } from '../../lib/api/BackendApi';
+  import { scoreEventsApi, type DivisionScores, type ScoringEvent } from '../../lib/api/ScoreEventsApi';
   import { groupScoreEvents } from './live-scores/scoreEventGroups';
   import LiveScoreControl from './live-scores/LiveScoreControl.svelte';
+  import DivisionChallengeResults from './live-scores/DivisionChallengeResults.svelte';
   import './live-scores/live-scores.css';
 
   export let launch: { token: number; scope: string; event: ScoreEvent | null } | null = null;
@@ -14,7 +16,6 @@
   let selectedEvent = '';
   let selectedDivision = '';
   let results: ScoringEvent[] = [];
-  let directory: DirectoryTeam[] = [];
   let resultsError = '';
   let busy = false;
   let loading = false;
@@ -23,12 +24,14 @@
   let error = '';
   let setup = false;
   let editing: LiveScoreBoard | null = null;
+  let editingScoreEvent: ScoringEvent | undefined;
   let linkedEvent: ScoreEvent | null = null;
   let editDivisionBoardId = '';
   let editDivisionName: string | undefined;
   let removingParticipant: number | undefined;
   let resultEditEventId = '';
-  let resultEditDivisionId = '';
+  let resultEditDivisionName: string | undefined;
+  let resultSave: { input: string; id: string } | undefined;
   let showImport = false;
   let mounted = false;
   let loadedScope = '';
@@ -55,7 +58,7 @@
     loadedCanManage = manageEvents;
     generation++;
     sequence++;
-    boards = []; results = []; directory = []; selectedEvent = ''; selectedDivision = ''; undo = {};
+    boards = []; results = []; selectedEvent = ''; selectedDivision = ''; undo = {};
     setup = false; linkedEvent = null; editing = null; removingParticipant = undefined; resultEditEventId = ''; showImport = false; resultsError = '';
     error = ''; busy = false; loading = false; initialLoadComplete = false; blocked = false; loadingSequence = 0;
     if (next) {
@@ -88,7 +91,6 @@
       const reply = await scoreEventsApi.list($tenantIdStore);
       if (gen !== generation || request !== resultsSequence) return;
       results = reply.events;
-      directory = reply.teams;
       resultsError = '';
     } catch (cause) {
       if (gen === generation && request === resultsSequence) {
@@ -113,19 +115,47 @@
     else if (request.event) { newGame(); linkedEvent = request.event; }
   }
   function newGame() {
-    editing = null; linkedEvent = null; editDivisionBoardId = ''; editDivisionName = undefined; error = ''; setup = true;
+    editing = null; editingScoreEvent = undefined; linkedEvent = null; editDivisionBoardId = ''; editDivisionName = undefined; error = ''; setup = true;
   }
   function editSelected() {
     const board = activeDivision?.boards[0] ?? (!activeDivision?.results?.teams.length ? activeEvent?.divisions.flatMap(division => division.boards)[0] : undefined);
     if (board) {
       editing = canManageEvents && board.divisionParentBoardId ? boards.find(item => item.id === board.divisionParentBoardId) ?? null : board;
       if (!editing) { error = 'The parent game could not be loaded. Refresh and try again.'; return; }
+      editingScoreEvent = activeEvent?.results;
       editDivisionBoardId = activeDivision?.boards.length ? board.id : '';
       editDivisionName = activeDivision?.name;
       linkedEvent = null; error = ''; setup = true;
     } else if (canManageEvents && activeEvent?.results) {
       resultEditEventId = activeEvent.results.id;
-      resultEditDivisionId = activeDivision?.results?.id ?? '';
+      resultEditDivisionName = activeDivision?.results?.name;
+      resultSave = undefined;
+      error = '';
+    }
+  }
+  async function saveResults(event: ScoringEvent, name: string, divisions: DivisionScores[]) {
+    if (busy || !canManageEvents) return;
+    const gen = generation;
+    busy = true;
+    error = '';
+    try {
+      const command = { action: 'event.save_divisions' as const, eventId: event.id, revision: event.revision, name, divisions };
+      const input = JSON.stringify(command);
+      if (resultSave?.input !== input) resultSave = { input, id: crypto.randomUUID() };
+      await scoreEventsApi.mutate($tenantIdStore, resultSave.id, command);
+      if (gen !== generation) return;
+      resultEditEventId = '';
+      await loadResults();
+    } catch (cause) {
+      if (gen === generation) {
+        error = cause instanceof Error ? cause.message : 'Scores could not be saved.';
+        if (cause instanceof BackendApiError && cause.code === 'stale_score_event') {
+          resultEditEventId = '';
+          await loadResults();
+        }
+      }
+    } finally {
+      if (gen === generation) busy = false;
     }
   }
   function scoreValues(board: LiveScoreBoard, participant: number, delta: number, playerId?: string) {
@@ -151,6 +181,10 @@
     } catch (e) {
       if (gen === generation) {
         error = e instanceof Error ? e.message : 'The update could not be saved.';
+        if (e instanceof BackendApiError && e.code === 'stale_score_event') {
+          setup = false;
+          await loadResults();
+        }
         const status = Number((e as { status?: number })?.status);
         if ([401, 403].includes(status)) { boards = []; results = []; blocked = true; setup = false; removingParticipant = undefined; }
       }
@@ -220,16 +254,7 @@
             onAction={name => action(board, name)} />
         {/each}
         {#if activeDivision?.results?.teams.length}
-          <div class="score-teams score-result-teams">
-            {#each activeDivision.results.teams as team (team.id)}
-              <div class="score-result-team">
-                <div><span class="score-team-name">{team.name}</span>{#if team.score != null}<strong>{team.score}</strong>{/if}</div>
-                {#each team.challenges as challenge (challenge.id)}
-                  {#if challenge.score != null}<div class="score-result-challenge"><span>{challenge.name}</span><span>{challenge.score}</span></div>{/if}
-                {/each}
-              </div>
-            {/each}
-          </div>
+          {#key activeDivision.results.id}<DivisionChallengeResults division={activeDivision.results} />{/key}
         {:else if !activeDivision?.boards.length}
           <p class="score-no-teams">No teams yet.</p>
         {/if}
@@ -242,6 +267,7 @@
 {#if setup && authorized}
   {#await import('./live-scores/LiveScoreSetup.svelte') then module}
     <svelte:component this={module.default} board={editing} event={linkedEvent} events={eventOptions} {teamChallenges} {busy} {error}
+      scoringResult={editingScoreEvent}
       divisionBoards={boards.filter(board => editing?.divisionBoardIds?.includes(board.id))}
       initialDivisionBoardId={editDivisionBoardId}
       initialDivisionName={editDivisionName}
@@ -274,9 +300,11 @@
   {/key}
 {/if}
 {#if editingResult && canManageEvents && !blocked}
-  {#await import('./live-scores/ScoreEventsWorkspace.svelte') then module}
-    <svelte:component this={module.default} tenantId={$tenantIdStore} event={editingResult} initialDivisionId={resultEditDivisionId} {directory}
-      onClose={() => resultEditEventId = ''} onUpdated={() => void loadResults()} />
+  {#await import('./live-scores/LiveScoreSetup.svelte') then module}
+    <svelte:component this={module.default} scoringResult={editingResult} initialDivisionName={resultEditDivisionName} {busy} {error}
+      canManageEvents resultOnly {teamChallenges} onSave={() => {}}
+      onClose={() => { resultEditEventId = ''; error = ''; }}
+      onSaveResults={(name, divisions) => void saveResults(editingResult, name, divisions)} />
   {:catch}
     {@render dialogLoadError()}
   {/await}

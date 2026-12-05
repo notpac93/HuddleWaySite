@@ -23,6 +23,10 @@ import type { Writable } from 'svelte/store';
 import type { LiveScoreBoard } from '../../src/lib/api/LiveScoresApi';
 const tenant = tenantIdStore as Writable<string>;
 const role = activeTenantRole as Writable<string>;
+async function chooseAdd(dialog: ReturnType<typeof within>, name: string) {
+  await fireEvent.click(dialog.getByText(/^\+ Add/));
+  await fireEvent.click(dialog.getByRole('button', { name, exact: true }));
+}
 function board(values = {}): LiveScoreBoard {
   return { id: 'game-1', tenantId: 'tenant-a', title: 'U14 basketball', names: ['HuddleWay', 'Westside'], scores: [0, 0], display: 'duel', status: 'draft', revision: 0, started: false, ...values };
 }
@@ -75,12 +79,12 @@ describe('Live Scores workspace', () => {
     await fireEvent.click(dialog.getByRole('button', { name: 'Remove Westside' }));
     expect(api.save).not.toHaveBeenCalled();
     await fireEvent.input(dialog.getByLabelText('Event name'), { target: { value: 'State Tech Games' } });
-    await fireEvent.click(dialog.getByRole('button', { name: '+ Add division' }));
+    await chooseAdd(dialog, 'Add division');
     await fireEvent.input(dialog.getByLabelText('Division name'), { target: { value: 'Elementary' } });
     expect(dialog.getByRole('button', { name: 'Elementary' })).toHaveAttribute('aria-pressed', 'true');
     expect(dialog.queryByRole('region', { name: 'Junior High' })).toBeNull();
     const elementary = within(await dialog.findByRole('region', { name: 'Elementary' }));
-    await fireEvent.click(elementary.getByRole('button', { name: '+ Add team' }));
+    await chooseAdd(dialog, 'Add team');
     await fireEvent.input(elementary.getByLabelText('Team name'), { target: { value: 'Robo Hawks' } });
     expect(elementary.queryByRole('button', { name: /Move team/ })).toBeNull();
     await fireEvent.click(dialog.getByRole('button', { name: 'Junior High' }));
@@ -112,7 +116,7 @@ describe('Live Scores workspace', () => {
     render(Workspace);
     await fireEvent.click(await screen.findByRole('button', { name: 'Edit U14 basketball' }));
     const dialog = within(await screen.findByRole('dialog'));
-    expect(dialog.queryByRole('button', { name: '+ Add division' })).toBeNull();
+    expect(dialog.queryByText(/^\+ Add$/)).toBeNull();
     expect(scoreEventsRequest).not.toHaveBeenCalled();
   });
 
@@ -251,7 +255,7 @@ describe('Live Scores workspace', () => {
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByLabelText('Event name')).toHaveValue('U14 basketball');
     expect(within(dialog).queryByLabelText('Game')).toBeNull();
-    await fireEvent.click(within(dialog).getByRole('button', { name: '+ Add team' }));
+    await chooseAdd(within(dialog), 'Add team');
     expect(within(dialog).getByRole('button', { name: /1v1/ })).toBeDisabled();
     expect(within(dialog).getByRole('button', { name: /Bars/ })).toHaveAttribute('aria-pressed', 'true');
     expect(api.save).not.toHaveBeenCalled();
@@ -264,7 +268,7 @@ describe('Live Scores workspace', () => {
     render(Workspace);
     await fireEvent.click(await screen.findByRole('button', { name: 'Edit U14 basketball' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Final score' }));
-    await fireEvent.click(dialog.getByRole('button', { name: '+ Add team' }));
+    await chooseAdd(dialog, 'Add team');
     const ninthTeam = dialog.getAllByLabelText('Team name')[8];
     expect(ninthTeam).toHaveFocus();
     await fireEvent.input(ninthTeam, { target: { value: 'Robo Hawks' } });
@@ -275,6 +279,37 @@ describe('Live Scores workspace', () => {
       })] }),
     }), final.id));
     expect(await screen.findByText('Robo Hawks')).toBeVisible();
+  });
+  it('edits imported and new challenges in matching sections and filters results by team', async () => {
+    const results = { id: 'scores', name: 'Robotics Meet', revision: 4, divisions: [{
+      id: 'junior', name: 'Elementary', teams: [
+        { id: 'kimball', name: 'Kimball Team', directoryId: 'team-k', challenges: [{ id: 'obstacle-k', name: 'Obstacle Course', score: 22 }] },
+        { id: 'hawks', name: 'Henrie Hawks', directoryId: 'team-h', challenges: [{ id: 'obstacle-h', name: 'Obstacle Course', score: 31 }] },
+      ],
+    }] };
+    scoreEventsRequest.mockImplementation(async (path) => path === '/admin/score-events/mutations'
+      ? { eventId: 'scores', withdrawn: 0 } : { events: [results], teams: [] });
+    render(Workspace);
+    await fireEvent.change(await screen.findByLabelText('Team'), { target: { value: 'kimball' } });
+    const current = within(screen.getByRole('region', { name: 'Obstacle Course' }));
+    expect(current.getByText('22')).toBeVisible();
+    expect(current.queryByText('Henrie Hawks')).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: 'Edit Robotics Meet' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Edit final results' }));
+    await chooseAdd(dialog, 'Add challenge');
+    const newChallenge = within(dialog.getByRole('region', { name: 'New challenge' }));
+    expect(newChallenge.getAllByLabelText('Team name').map(input => (input as HTMLInputElement).value)).toEqual(['Kimball Team', 'Henrie Hawks']);
+    await fireEvent.input(newChallenge.getByLabelText('Challenge name'), { target: { value: 'Precision Run' } });
+    await fireEvent.input(newChallenge.getAllByRole('spinbutton')[0], { target: { value: '0' } });
+    await fireEvent.click(dialog.getByRole('button', { name: 'Save final' }));
+    await waitFor(() => expect(scoreEventsRequest).toHaveBeenCalledWith('/admin/score-events/mutations', {
+      method: 'POST', body: expect.objectContaining({ action: 'event.save_divisions', eventId: 'scores', revision: 4,
+        divisions: [expect.objectContaining({ challenges: [
+          expect.objectContaining({ name: 'Obstacle Course', scores: [22, 31] }),
+          expect.objectContaining({ name: 'Precision Run', scores: [0, null] }),
+        ] })],
+      }),
+    }));
   });
   it('creates a STEM team challenge under its selected event and division', async () => {
     tenant.set('stem-it-up-sports');

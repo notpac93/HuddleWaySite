@@ -49,7 +49,21 @@
 
 .score-edit-divisions { display: grid; gap: 12px; margin-block: 12px; }
 .score-division-toolbar { display: flex; align-items: center; gap: 8px; min-width: 0; container-type: inline-size; }
-.score-division-toolbar > button { flex: none; margin-inline-start: auto; white-space: nowrap; padding-inline: 10px; }
+.score-add-menu { position: relative; flex: none; margin-inline-start: auto; }
+.score-add-menu summary { display: flex; align-items: center; justify-content: center; gap: .4rem; list-style: none; white-space: nowrap; }
+.score-add-menu summary::-webkit-details-marker { display: none; }
+.score-add-menu > div {
+  position: absolute; z-index: 2; inset-inline-end: 0; inset-block-start: calc(100% + 6px);
+  display: grid; min-width: 152px; padding: 4px;
+  border: 1px solid var(--crm-border, #d6e0eb); border-radius: 12px;
+  background: var(--crm-surface, #fff); color: var(--crm-text, #172536);
+  box-shadow: 0 6px 18px #08255433;
+}
+.score-add-menu > div button {
+  min-height: 44px; padding: 6px 10px; border: 0; border-radius: 7px;
+  background: transparent; color: inherit; text-align: start; white-space: nowrap; font: inherit; font-weight: 650;
+}
+.score-add-menu > div button:hover:not(:disabled) { background: var(--crm-brand-surface, #edf5ff); }
 .score-division-picker { display: flex; align-items: center; gap: 6px; min-width: 0; overflow-x: auto; padding: 4px; }
 .score-division-pill {
   flex: none;
@@ -68,14 +82,12 @@
   font-weight: 650;
 }
 .score-division-pill[aria-pressed="true"] { background: var(--crm-brand-control, #003366); color: var(--crm-on-primary, #fff); }
-.score-add-division span { margin-inline-start: .3em; }
-
-@container (max-width: 300px) {
-  .score-add-division { min-width: 44px; }
-  .score-add-division span { display: none; }
-}
-
 .score-edit-division { display: grid; justify-items: start; gap: 12px; min-width: 0; }
+.score-challenge-section { display: grid; gap: 12px; width: 100%; min-width: 0; }
+.score-challenge-section + .score-challenge-section {
+  border-top: 1px solid var(--crm-border, #d6e0eb); padding-top: 12px; margin-top: 6px;
+}
+.score-challenge-section h3 { margin: 0; }
 .score-game-editor .score-division-field { width: 100%; align-items: center; }
 .score-game-editor .score-division-field h3 { flex: 1; min-width: 0; margin: 0; }
 .score-game-editor .score-unassigned-teams { margin: 0; }

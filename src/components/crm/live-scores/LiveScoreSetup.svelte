@@ -2,7 +2,8 @@
   import { tick } from 'svelte';
   import { scoreModalViewport } from '../../../lib/ui/scoreModalViewport';
   import { modalFocus } from '../../../lib/ui/modalFocus';
-  import type { LiveScoreBoard, ScoreEvent } from '../../../lib/api/LiveScoresApi';
+  import { scoreBoardTeamLimit, type LiveScoreBoard, type ScoreEvent } from '../../../lib/api/LiveScoresApi';
+  import type { DivisionScores, ScoringEvent } from '../../../lib/api/ScoreEventsApi';
   import GameDivisionRoster, { makeGameDivision, newDivisionTeam } from './GameDivisionRoster.svelte';
   import divisionEditorStyles from './game-division-editor.css?url';
   export let board: LiveScoreBoard | null = null;
@@ -10,6 +11,8 @@
   export let initialDivisionBoardId = '';
   export let initialDivisionName: string | undefined = undefined;
   export let event: ScoreEvent | null = null;
+  export let scoringResult: ScoringEvent | undefined = undefined;
+  export let resultOnly = false;
   export let events: ScoreEvent[] = [];
   export let teamChallenges = false;
   export let busy = false;
@@ -17,6 +20,7 @@
   export let canManageEvents = false;
   export let onClose: () => void;
   export let onSave: (values: Record<string, unknown>) => void;
+  export let onSaveResults: ((name: string, divisions: DivisionScores[]) => void) | undefined = undefined;
   export let onRemoveTeam: ((participant: number) => void) | undefined = undefined;
   function workspaceOverlay(node: HTMLElement) {
     // Escape the main pane's stacking context while retaining tenant tokens.
@@ -24,7 +28,7 @@
     host.appendChild(node);
     return { destroy: () => node.remove() };
   }
-  let title = board?.scoringEventName || board?.title || events.find(item => item.id === event?.id)?.title || event?.title || '';
+  let title = scoringResult?.name || board?.scoringEventName || board?.title || events.find(item => item.id === event?.id)?.title || event?.title || '';
   let division = board?.division || '';
   let names = board?.names.slice() || ['', ''];
   let scores = board?.scores.slice() || [0, 0];
@@ -33,19 +37,29 @@
   let display = board?.display || 'duel';
   let eventId = board?.eventId || event?.id || '';
   const originalEventId = eventId;
-  const primary = makeGameDivision(division, board ?? undefined);
-  if (!board) primary.teams = [newDivisionTeam(), newDivisionTeam()];
+  const nameKey = (value: string) => value.trim().replace(/\s+/g, ' ').toLowerCase();
+  const findResult = (name: string, source?: LiveScoreBoard) => scoringResult?.divisions.find(item =>
+    item.id === source?.scoringDivisionId || nameKey(item.name) === nameKey(name));
+  function makeDivision(name: string, source?: LiveScoreBoard) {
+    return makeGameDivision(name, source, findResult(name, source));
+  }
+  const primary = makeDivision(division, board ?? undefined);
+  if (!board && !resultOnly) primary.teams = [newDivisionTeam(), newDivisionTeam()];
   const savedNames = board?.inlineDivisionNames?.slice(1) ?? [];
-  let divisionGroups = [primary, ...savedNames.map(name => makeGameDivision(name || '', divisionBoards.find(child => child.division === name))),
-    ...divisionBoards.filter(child => !savedNames.includes(child.division ?? null)).map(child => makeGameDivision(child.division || '', child))];
+  let divisionGroups = resultOnly && scoringResult?.divisions.length
+    ? scoringResult.divisions.map(result => makeGameDivision(result.name, undefined, result))
+    : [primary, ...savedNames.map(name => makeDivision(name || '', divisionBoards.find(child => child.division === name))),
+      ...divisionBoards.filter(child => !savedNames.includes(child.division ?? null)).map(child => makeDivision(child.division || '', child))];
   let selectedDivisionId = divisionGroups.find(group => initialDivisionBoardId
     ? group.board?.id === initialDivisionBoardId
-    : group.name === initialDivisionName)?.id ?? primary.id;
+    : group.name === initialDivisionName)?.id ?? divisionGroups[0].id;
   let divisionPicker: HTMLElement;
+  let addMenu: HTMLDetailsElement;
+  let editingDivisionName = false;
   let validationError = '';
-  const nameKey = (value: string) => value.trim().replace(/\s+/g, ' ').toLowerCase();
-  $: locked = Boolean(board?.started || board?.status === 'live' || board?.status === 'final');
-  $: isFinal = board?.status === 'final';
+  $: locked = resultOnly || Boolean(board?.started || board?.status === 'live' || board?.status === 'final');
+  $: isFinal = resultOnly || board?.status === 'final';
+  $: selectedGroup = divisionGroups.find(group => group.id === selectedDivisionId);
   $: canCorrectScores = board?.status === 'live' || isFinal;
   $: teamCount = canManageEvents ? divisionGroups[0].teams.length : names.length;
   $: if (teamCount !== 2 && display === 'duel') display = 'bars';
@@ -56,6 +70,7 @@
     if (value !== 2) display = 'bars';
   }
   async function selectDivision(id: string, focusName = false) {
+    editingDivisionName = focusName;
     selectedDivisionId = id;
     await tick();
     divisionPicker?.querySelector('[aria-pressed="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
@@ -65,6 +80,28 @@
     const group = makeGameDivision('');
     divisionGroups = [...divisionGroups, group];
     void selectDivision(group.id, true);
+  }
+  async function addTeam() {
+    if (!selectedGroup) return;
+    const team = newDivisionTeam();
+    selectedGroup.teams = [...selectedGroup.teams, team];
+    divisionGroups = divisionGroups;
+    await tick();
+    divisionPicker.closest('.score-edit-divisions')?.querySelector<HTMLElement>('[data-score-team="' + team.id + '"]')?.focus();
+  }
+  async function addChallenge() {
+    if (!selectedGroup) return;
+    const challenge = { id: crypto.randomUUID(), name: '', scores: {} };
+    selectedGroup.challenges = [...selectedGroup.challenges, challenge];
+    if (!selectedGroup.name) editingDivisionName = true;
+    divisionGroups = divisionGroups;
+    await tick();
+    if (editingDivisionName) divisionPicker.closest('.score-edit-divisions')?.querySelector<HTMLElement>('.score-division-field input')?.focus();
+    else document.getElementById('score-challenge-' + challenge.id)?.focus();
+  }
+  function runAdd(action: () => void) {
+    addMenu.open = false;
+    action();
   }
   function removeDivision(index: number) {
     const next = divisionGroups[index - 1];
@@ -76,10 +113,14 @@
     for (const group of divisionGroups) {
       const name = nameKey(group.name);
       let message = '';
-      if (!name && divisionGroups.length > 1) message = 'Enter a name for this division.';
+      if (!name && (resultOnly || divisionGroups.length > 1 || group.challenges.length)) message = 'Enter a name for this division.';
       else if (names.has(name)) message = 'Enter a different name for each division.';
       else if ((group === divisionGroups[0] || group.board) && !group.teams.length) message = 'Add at least one team to this division.';
       else if (group.teams.some(team => !team.name.trim())) message = 'Enter a name for each team.';
+      else if (group.challenges.some(challenge => !nameKey(challenge.name))) message = 'Enter a name for each challenge.';
+      else if (new Set(group.challenges.map(challenge => nameKey(challenge.name))).size !== group.challenges.length) {
+        message = 'Enter a different name for each challenge.';
+      }
       else if (!teamChallenges && group.teams.some(team => team.players.some(player => !player.name.trim()))) message = 'Enter a name for each player.';
       else if (group.teams.some(team => team.score !== undefined && (!Number.isInteger(team.score) || team.score < 0 || team.score > 999999))) {
         message = 'Enter a whole-number score from 0 to 999999.';
@@ -93,6 +134,10 @@
     }
     return true;
   }
+  const challengeValues = (group: typeof primary) => group.challenges.map(challenge => ({
+    name: challenge.name.trim(), previousName: challenge.previousName,
+    scores: group.teams.map(team => challenge.scores[team.id] ?? null),
+  }));
   function submit() {
     if (busy) return;
     const normalizedName = nameKey(title);
@@ -105,13 +150,25 @@
         return;
       }
       if (!validateDivisions()) return;
+      if (resultOnly) {
+        onSaveResults?.(title.trim(), divisionGroups.map(group => ({
+          ...(group.result ? { id: group.result.id } : {}),
+          name: group.name.trim(),
+          teams: group.teams.map(team => ({ id: team.resultId, name: team.name.trim(), score: team.score ?? null })),
+          challenges: challengeValues(group),
+        })));
+        return;
+      }
       onSave({ title: title.trim(), eventId: linkedId, display,
         ...(board ? { action: 'edit', revision: board.revision } : {}),
         scoringEvent: { unifiedName: true,
           ...(board?.scoringEventId && board.scoringEventName ? { expectedEventName: board.scoringEventName } : {}),
+          ...(divisionGroups.some(group => group.challenges.length) ? { expectedRevision: scoringResult?.revision ?? null } : {}),
           inlineDivisions: divisionGroups.map(group => ({ name: group.name.trim(),
             ...(group.board ? { boardId: group.board.id, revision: group.board.revision } : {}),
+            ...(group.challenges.length ? { challenges: challengeValues(group), resultDivisionId: group.result?.id } : {}),
             teams: group.teams.map(team => ({ name: team.name.trim(), origin: team.origin, score: team.score,
+              ...(group.challenges.length && team.resultId ? { resultId: team.resultId } : {}),
               ...(!teamChallenges ? { players: team.players } : {}) })),
           })),
         },
@@ -130,7 +187,7 @@
 <div class="score-modal-backdrop" use:scoreModalViewport use:workspaceOverlay>
   <div class="score-modal score-game-editor" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="score-setup-title" use:modalFocus={{ onEscape: () => { if (!busy) onClose(); }, initialFocusSelector: board ? 'header button' : 'input' }}>
     <form on:submit|preventDefault={submit}>
-      <header><h2 id="score-setup-title">{isFinal ? 'Final score' : board ? (teamChallenges ? 'Challenge details' : 'Game details') : (teamChallenges ? 'New challenge' : 'New game')}</h2><button type="button" class="score-icon" aria-label={teamChallenges ? 'Close challenge setup' : 'Close game setup'} disabled={busy} on:click={onClose}>×</button></header>
+      <header><h2 id="score-setup-title">{resultOnly ? 'Edit final results' : isFinal ? 'Final score' : board ? (teamChallenges ? 'Challenge details' : 'Game details') : (teamChallenges ? 'New challenge' : 'New game')}</h2><button type="button" class="score-icon" aria-label={teamChallenges ? 'Close challenge setup' : 'Close game setup'} disabled={busy} on:click={onClose}>×</button></header>
       <label>Event name<input required maxlength="80" bind:value={title} readonly={!canManageEvents && Boolean(board?.scoringEventId)} /></label>
       {#if !canManageEvents}<div class="score-setup-grid">
         {#if !locked}<label>Participants<select aria-label="Participants" value={names.length} on:change={e => count(Number(e.currentTarget.value))}>{#if board?.names.length === 1}<option value={1}>1</option>{/if}{#each Array.from({ length: 7 }, (_, i) => i + 2) as n}<option value={n}>{n}</option>{/each}{#if board && board.names.length > 8}<option value={board.names.length}>{board.names.length}</option>{/if}</select></label>{/if}
@@ -146,12 +203,31 @@
                   title={group.name.trim() || `Division ${i + 1}`} disabled={busy} on:click={() => void selectDivision(group.id)}>{group.name.trim() || `Division ${i + 1}`}</button>
               {/each}
             </div>
-            <button type="button" class="crm-ui-button-secondary score-add-division" title="Add division" aria-label="+ Add division" disabled={busy || divisionGroups.length >= 50} on:click={addDivision}>+<span> Add division</span></button>
+            <!-- svelte-ignore a11y_no_noninteractive_element_interactions (Handle Escape from the native disclosure's controls.) -->
+            <details class="score-add-menu" bind:this={addMenu} on:focusout={event => {
+              if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget as Node)) event.currentTarget.open = false;
+            }} on:keydown={event => {
+              if (event.key === 'Escape' && addMenu.open) {
+                event.preventDefault();
+                event.stopPropagation();
+                addMenu.open = false;
+                addMenu.querySelector('summary')?.focus();
+              }
+            }}>
+              <summary class="crm-ui-button-secondary">+ Add <span aria-hidden="true">⌄</span></summary>
+              <div role="group" aria-label="Add to Live Scores">
+                <button type="button" disabled={busy || divisionGroups.length >= 50} on:click={() => runAdd(addDivision)}>Add division</button>
+                <button type="button" disabled={busy || !selectedGroup || selectedGroup.teams.length >= (resultOnly ? 500 : scoreBoardTeamLimit(selectedGroup.board))} on:click={() => runAdd(addTeam)}>Add team</button>
+                <button type="button" disabled={busy || !selectedGroup || selectedGroup.challenges.length >= 100} on:click={() => runAdd(addChallenge)}>Add challenge</button>
+                {#if selectedGroup?.challenges.length}<button type="button" disabled={busy} on:click={() => runAdd(() => void selectDivision(selectedDivisionId, true))}>Rename division</button>{/if}
+              </div>
+            </details>
           </div>
           {#each divisionGroups as group, i (group.id)}
             {#if group.id === selectedDivisionId}
             <GameDivisionRoster bind:group={divisionGroups[i]} index={i} {busy} requiredName={divisionGroups.length > 1}
-              scoreLabel={(group.board?.status || board?.status) === 'final' ? 'Final score' : 'Score'} showPlayers={!teamChallenges}
+              scoreLabel={isFinal ? 'Final score' : 'Score'} showPlayers={!teamChallenges && !resultOnly}
+              editDivisionName={editingDivisionName} {resultOnly}
               onRemoveDivision={i > 0 && !group.board && !group.teams.length ? () => removeDivision(i) : undefined} />
             {/if}
           {/each}
