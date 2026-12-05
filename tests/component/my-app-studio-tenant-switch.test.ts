@@ -384,10 +384,13 @@ describe('MyAppStudio tenant preview isolation', () => {
     const postToPreview = vi.spyOn(canvas.contentWindow!, 'postMessage');
     dispatchPreviewResponse(canvas, previewResponse(canvas, 'huddleway.crm.preview.ready'));
     expect(screen.queryByRole('button', { name: 'App settings' })).toBeNull();
-    expect(screen.getAllByRole('button', { name: /^Edit$/ })).toHaveLength(1);
-    await fireEvent.click(screen.getByRole('button', { name: /^Edit$/ }));
+    const controls = screen.getByRole('group', { name: 'Preview controls' });
+    expect(controls.parentElement?.nextElementSibling).toContainElement(canvas);
+    expect(controls).not.toContainElement(canvas);
+    await fireEvent.click(within(controls).getByRole('button', { name: /^Edit$/ }));
     expect(postMessage).not.toHaveBeenCalled();
     await screen.findByLabelText('App edit mode');
+    expect(screen.queryByRole('group', { name: 'Preview controls' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Edit app' })).toBeNull();
     expect(view.container.querySelectorAll('iframe')).toHaveLength(1);
     expect(screen.getByTitle('Alpha League mobile app preview')).toBe(canvas);
@@ -420,6 +423,7 @@ describe('MyAppStudio tenant preview isolation', () => {
       previewOrigin,
     ));
     await fireEvent.click(within(screen.getByLabelText('App edit mode')).getByRole('button', { name: /^Done$/ }));
+    expect(await screen.findByRole('group', { name: 'Preview controls' })).toBeVisible();
     expect(screen.getByTitle('Alpha League mobile app preview')).toBe(canvas);
     expect(canvas.getAttribute('src')).toBe(source);
   });
@@ -966,8 +970,24 @@ describe('MyAppStudio tenant preview isolation', () => {
     }), expect.any(String), expect.any(String));
   });
 
-  it('omits tab editing from the Admin app workspace', async () => {
+  it('previews the published tabs in the Admin app workspace without allowing tab edits', async () => {
+    const scores = { key: 'scores', pageId: 'scores_page', route: '/scores', label: 'Scores', enabled: true };
+    const published = configurationSnapshot('tenant-a').configuration.navigationTabs
+      .filter(tab => tab.route !== '/events').concat(scores);
+    const fetchPublished = vi.fn(async () => Response.json({
+      bundle: { tenantId: 'tenant-a', aboveTheFold: { navigation: { tabs: published } } },
+    }));
+    vi.stubGlobal('fetch', fetchPublished);
     render(TestedMyAppStudio, { allowNavigationEditing: false });
+    const preview = await screen.findByTitle('Alpha League mobile app preview') as HTMLIFrameElement;
+    const postMessage = vi.spyOn(preview.contentWindow!, 'postMessage');
+    dispatchPreviewResponse(preview, previewResponse(preview, 'huddleway.crm.preview.ready'));
+    await waitFor(() => expect(postMessage).toHaveBeenCalled());
+    expect(JSON.parse(String(postMessage.mock.calls.at(-1)?.[0])).configuration.navigationTabs).toEqual(published);
+    expect(fetchPublished).toHaveBeenCalledWith(
+      expect.objectContaining({ pathname: '/public/page-bundle', search: '?tenantId=tenant-a&route=%2F' }),
+      expect.objectContaining({ cache: 'no-store' }),
+    );
     await openAppearanceSettings();
     expect(screen.queryByRole('button', { name: 'Pages' })).toBeNull();
     expect(appMocks.componentStudio).toHaveBeenCalledTimes(1);

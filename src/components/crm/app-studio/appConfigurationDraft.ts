@@ -77,23 +77,34 @@ export function visibleNavigationSignature(tabs: NavigationTabDraft[]) {
     .map(({ key, pageId, route, label }) => [key, pageId, route, label.trim()]));
 }
 
+export async function loadPublishedNavigation(
+  backendUrl: string,
+  tenantId: string,
+): Promise<NavigationTabDraft[] | null> {
+  try {
+    const url = new URL('/public/page-bundle', backendUrl);
+    url.search = new URLSearchParams({ tenantId, route: '/' }).toString();
+    const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(8000) });
+    if (!response.ok) return null;
+    const { bundle } = await response.json();
+    const tabs = bundle?.aboveTheFold?.navigation?.tabs;
+    if (bundle?.tenantId !== tenantId || !Array.isArray(tabs) || !tabs.length) return null;
+    if (!tabs.every((tab) => tab && typeof tab.key === 'string' && typeof tab.pageId === 'string'
+      && typeof tab.route === 'string' && typeof tab.label === 'string'
+      && typeof tab.enabled === 'boolean')) return null;
+    return tabs;
+  } catch {
+    return null;
+  }
+}
+
 export async function verifyPublishedNavigation(
   backendUrl: string,
   tenantId: string,
   tabs: NavigationTabDraft[],
 ) {
-  const url = new URL('/public/page-bundle', backendUrl);
-  url.search = new URLSearchParams({ tenantId, route: '/' }).toString();
-  try {
-    const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(8000) });
-    if (!response.ok) return false;
-    const { bundle } = await response.json();
-    return bundle?.tenantId === tenantId &&
-      Array.isArray(bundle.aboveTheFold?.navigation?.tabs) &&
-      visibleNavigationSignature(bundle.aboveTheFold.navigation.tabs) === visibleNavigationSignature(tabs);
-  } catch {
-    return false;
-  }
+  const published = await loadPublishedNavigation(backendUrl, tenantId);
+  return published !== null && visibleNavigationSignature(published) === visibleNavigationSignature(tabs);
 }
 
 export function permanentTabName(tab: NavigationTabDraft) {

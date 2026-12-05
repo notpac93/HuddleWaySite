@@ -90,6 +90,7 @@
     completeFiveTabSlots,
     configurationSignature,
     initialTabs,
+    loadPublishedNavigation,
     portalNavigationTabs,
     useSingleTeamsTab,
     validAppConfiguration,
@@ -108,6 +109,8 @@
   let glassAppearance = normalizeGlassAppearance();
   let appStyle: 'light' | 'dark' | 'system' = 'system';
   let tabsConfig: NavigationTabDraft[] = [];
+  let publishedPreviewTabs: NavigationTabDraft[] | null = null;
+  let configLoadSequence = 0;
   let suggestedTabKeys = new Set<string>();
   let logoUrl = null;
   let logoFile: File | null = null;
@@ -267,8 +270,12 @@
     tabsConfig;
     logoUrl;
     logoPreviewDataUrl;
+    publishedPreviewTabs;
+    allowNavigationEditing;
+    const configuration = currentConfiguration();
     previewConfiguration = {
-      ...currentConfiguration(),
+      ...configuration,
+      navigationTabs: allowNavigationEditing ? configuration.navigationTabs : publishedPreviewTabs ?? configuration.navigationTabs,
       logoUrl: logoPreviewDataUrl || logoUrl,
     };
   }
@@ -302,6 +309,7 @@
     glassAppearance = normalizeGlassAppearance();
     publicationPending = false;
     tabsConfig = [];
+    publishedPreviewTabs = null;
     suggestedTabKeys = new Set();
     logoUrl = null;
     logoFile = null;
@@ -467,20 +475,25 @@
     savedDraft = null;
   }
 
-  async function loadTenantConfig(tenantId) {
+  async function loadTenantConfig(tenantId: string) {
+    const sequence = ++configLoadSequence;
     configLoadState = 'loading';
     suggestedTabKeys = new Set();
     retainedConfigSignature = '';
     configLoadMessage = '';
     configVersionToken = '';
-    const result = await controller.loadConfiguration(tenantId);
-    if (result.status === 'stale' || $tenantIdStore !== tenantId) return;
+    const [result, publishedTabs] = await Promise.all([
+      controller.loadConfiguration(tenantId),
+      allowNavigationEditing ? null : loadPublishedNavigation(resolveBackendUrl(publicEnvironment), tenantId),
+    ]);
+    if (sequence !== configLoadSequence || result.status === 'stale' || $tenantIdStore !== tenantId) return;
     if (result.status === 'ready') {
       const snapshot = result.snapshot;
 
       configMode = snapshot.mode;
       configVersion = snapshot.configVersion;
       configVersionToken = snapshot.versionToken;
+      publishedPreviewTabs = publishedTabs;
       if (snapshot.configuration) {
         const configuration = snapshot.configuration;
         primaryColor = configuration.primaryColor;
@@ -666,6 +679,15 @@
     </header>
   {/if}
 <div class="my-app-canvas" class:section-editing={editingComponents} class:tools-open={showTools} aria-label="My App canvas">
+  {#if !$desktopDashboard && !editingComponents}
+    <div class="canvas-top-space">
+      {#if active && !showTools && !canvasEditing}
+        <div class="canvas-tools" role="group" aria-label="Preview controls">
+          <button type="button" aria-label="Edit" on:click={editOnCanvas}><Icon name="myApp" size={18} />Edit{#if isDirty}<span class="draft-dot" aria-label="Unpublished changes"></span>{/if}</button>
+        </div>
+      {/if}
+    </div>
+  {/if}
   <div class="studio-preview" aria-label="Consumer app preview">
   {#if $desktopDashboard}<h3>{activeTab === 'Pages' && isDirty ? 'Draft app preview' : 'Consumer app preview'}</h3>{/if}
   {#if !suspendInactivePreviews || active}
@@ -678,7 +700,6 @@
   {#if componentsMounted}<div class="canvas-edit-tools" hidden={!editingComponents}>
     <ComponentsStudio bind:this={canvasEditor} canvasOnly externalCanvas {editSessionId} canvasEditing={editingComponents} previewSynced={layoutPreviewSynced} active={active} previewActive={false} organizationName={selectedOrganizationName} onSettings={openTools} onDone={() => $desktopDashboard ? selectStudioSection('Branding') : canvasEditing = false} onPageDraftChange={setPageDraft} tenantId={String($tenantIdStore || '')} configuration={previewConfiguration} configurationReady={configLoadState === 'ready'} previewOrigin={previewBaseUrl} {previewEnvironment} expectedSourceCommit={publicEnvironment.PUBLIC_APP_PREVIEW_COMMIT || ''} expectedReleaseId={publicEnvironment.PUBLIC_APP_PREVIEW_RELEASE_ID || ''} />
   </div>{/if}
-  {#if active && !$desktopDashboard && !showTools && !canvasEditing}<div class="canvas-tools"><button type="button" aria-label="Edit" on:click={editOnCanvas}><Icon name="myApp" size={18} />Edit{#if isDirty}<span class="draft-dot" aria-label="Unpublished changes"></span>{/if}</button></div>{/if}
 </div>
 {#if toolsMounted || $desktopDashboard}
 <AppStudioTools open={settingsOpen} embedded={$desktopDashboard} focusEnabled={!showPublishReview}>
@@ -776,8 +797,9 @@
     .desktop-studio { grid-template-columns: minmax(0, 1fr) minmax(220px, 35%); gap: 9px; padding: 10px; }
   }
 
-  .my-app-canvas { position: relative; display: flex; flex: 1; min-height: 0; width: min(100%, 480px); max-width: 480px; height: 100%; padding-top: max(80px, calc(env(safe-area-inset-top) + 80px)); margin: 0 auto; overflow: hidden; background: #fafafa; }
-  .canvas-tools { position: absolute; bottom: max(100px, calc(env(safe-area-inset-bottom) + 92px)); left: 50%; transform: translateX(-50%); z-index: 10; padding: 4px; background: white; border: 1px solid #dce2eb; border-radius: 18px; box-shadow: 0 5px 20px #0002; }
+  .my-app-canvas { position: relative; display: flex; flex: 1; flex-direction: column; min-height: 0; width: min(100%, 480px); max-width: 480px; height: 100%; margin: 0 auto; overflow: hidden; background: #fafafa; }
+  .canvas-top-space { display: flex; flex: none; align-items: flex-start; min-height: calc(env(safe-area-inset-top) + 80px); padding: max(12px, env(safe-area-inset-top)) 12px 12px; }
+  .canvas-tools { padding: 4px; background: white; border: 1px solid #dce2eb; border-radius: 18px; box-shadow: 0 5px 20px #0002; }
   .canvas-edit-tools { position: absolute; top: max(4px, env(safe-area-inset-top)); left: 4px; right: 4px; z-index: 20; }
   .my-app-canvas.section-editing { width: min(100%, 1100px); max-width: 1100px; padding-left: min(440px, 46%); padding-top: 0; }
   .section-editing :global(.immersive) { max-width: 480px; margin: 0 auto; }

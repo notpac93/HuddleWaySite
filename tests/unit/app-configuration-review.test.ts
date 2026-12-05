@@ -5,7 +5,7 @@ import {
   hasDuplicateTabLabels,
   readableTextColor,
 } from '../../src/lib/ui/appConfigurationReview';
-import { completeFiveTabSlots, validAppConfiguration, verifyPublishedNavigation } from '../../src/components/crm/app-studio/appConfigurationDraft';
+import { completeFiveTabSlots, loadPublishedNavigation, validAppConfiguration, verifyPublishedNavigation } from '../../src/components/crm/app-studio/appConfigurationDraft';
 import type { CrmAppConfiguration } from '../../src/lib/api/BackendApi';
 
 const baseline: CrmAppConfiguration = {
@@ -21,6 +21,20 @@ const baseline: CrmAppConfiguration = {
 };
 
 describe('app configuration publication review', () => {
+  it('does not expose another tenant’s published navigation in a preview', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({
+      bundle: {
+        tenantId: 'tenant-b',
+        aboveTheFold: { navigation: { tabs: baseline.navigationTabs } },
+      },
+    })));
+    try {
+      await expect(loadPublishedNavigation('https://api.example.test', 'tenant-a')).resolves.toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('verifies the rendered order against the selected tenant’s public home bundle', async () => {
     const [home, retired] = baseline.navigationTabs;
     const staff = { key: 'staff', pageId: 'staff_page', route: '/staff', label: 'Staff', enabled: true };
