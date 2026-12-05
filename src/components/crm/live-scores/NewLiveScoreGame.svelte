@@ -268,7 +268,7 @@
 <style>
   .new-score-game, .new-game-heading, .new-game-form { display: grid; gap: 12px; }
   .new-game-heading { justify-items: start; gap: 5px; }
-  .new-game-heading .score-text-button { color: var(--crm-on-sidebar, #fff); }
+  .new-game-heading :is(.score-text-button, .crm-ui-page-title) { color: var(--crm-on-sidebar, #fff); }
   .new-score-game h3 { margin: 0; }
   .copy-choice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
   .copy-choice > div, .copy-games { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -281,10 +281,14 @@
   .division-name::placeholder { color: inherit; opacity: 1; }
   .editable-team { display: flex; align-items: center; min-height: 48px; padding-block: 2px; }
   .editable-team input { width: 100%; background: transparent; padding-inline: 0; border: 0; font-weight: 700; }
+  .editable-team input::placeholder { color: var(--crm-on-brand-surface, #172536); opacity: 1; }
   .new-game-form .score-teams { margin-bottom: 0; }
   .copy-picker { display: grid; gap: 12px; }
   .copy-games label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 12px; border-radius: 999px; background: var(--crm-brand-surface, #edf3fa); color: var(--crm-on-brand-surface, #172536); font-weight: 650; }
   .copy-games label:has(:checked) { background: var(--crm-brand-control, #003366); color: var(--crm-on-primary, #fff); }
   .copy-games input { margin: 0; }
   .new-game-footer, .copy-picker footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+  @media (pointer: coarse) {
+    .new-game-form input { font-size: 16px; }
+  }
 </style>
