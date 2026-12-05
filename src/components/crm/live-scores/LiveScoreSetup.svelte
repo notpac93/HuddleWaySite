@@ -200,7 +200,8 @@
             <div class="score-division-picker" role="group" aria-label="Divisions" bind:this={divisionPicker}>
               {#each divisionGroups as group, i (group.id)}
                 <button type="button" class="score-division-pill" aria-pressed={selectedDivisionId === group.id}
-                  title={group.name.trim() || `Division ${i + 1}`} disabled={busy} on:click={() => void selectDivision(group.id)}>{group.name.trim() || `Division ${i + 1}`}</button>
+                  title={group.id === selectedDivisionId && group.challenges.length ? 'Edit division name' : group.name.trim()}
+                  disabled={busy} on:click={() => void selectDivision(group.id, group.id === selectedDivisionId && !!group.challenges.length)}>{group.name.trim() || `Division ${i + 1}`}</button>
               {/each}
             </div>
             <!-- svelte-ignore a11y_no_noninteractive_element_interactions (Handle Escape from the native disclosure's controls.) -->
@@ -219,7 +220,6 @@
                 <button type="button" disabled={busy || divisionGroups.length >= 50} on:click={() => runAdd(addDivision)}>Add division</button>
                 <button type="button" disabled={busy || !selectedGroup || selectedGroup.teams.length >= (resultOnly ? 500 : scoreBoardTeamLimit(selectedGroup.board))} on:click={() => runAdd(addTeam)}>Add team</button>
                 <button type="button" disabled={busy || !selectedGroup || selectedGroup.challenges.length >= 100} on:click={() => runAdd(addChallenge)}>Add challenge</button>
-                {#if selectedGroup?.challenges.length}<button type="button" disabled={busy} on:click={() => runAdd(() => void selectDivision(selectedDivisionId, true))}>Rename division</button>{/if}
               </div>
             </details>
           </div>

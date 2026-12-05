@@ -77,6 +77,7 @@
 
   $: limit = resultOnly ? 500 : scoreBoardTeamLimit(group.board);
   $: showOverall = !group.challenges.length || group.board?.status === 'live'
+    || group.board?.scores.some(score => score !== 0)
     || group.teams.some(team => Boolean(team.score) || team.players.length)
     || group.result?.teams.some(team => team.score != null);
 
