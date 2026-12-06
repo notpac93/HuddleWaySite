@@ -7,7 +7,10 @@ export function scoreModalViewport(node: HTMLElement) {
   const update = () => {
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => {
-      node.style.setProperty('--score-modal-top', `${viewport?.offsetTop || 0}px`);
+      const resized = viewport && viewport.height < window.innerHeight - 1;
+      const zoomed = viewport && viewport.scale > 1;
+      // Ignore WebKit's transient viewport offset during rubber-band scrolling.
+      node.style.setProperty('--score-modal-top', `${resized || zoomed ? viewport?.offsetTop || 0 : 0}px`);
       node.style.setProperty('--score-modal-height', `${viewport?.height || window.innerHeight}px`);
     });
   };

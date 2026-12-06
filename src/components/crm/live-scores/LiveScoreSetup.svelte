@@ -1,5 +1,6 @@
 <script lang="ts">
   import { flushSync } from 'svelte';
+  import { scoreModalScroll } from '../../../lib/ui/scoreModalScroll';
   import { scoreModalViewport } from '../../../lib/ui/scoreModalViewport';
   import { modalFocus } from '../../../lib/ui/modalFocus';
   import { scoreBoardTeamLimit, type LiveScoreBoard, type ScoreEvent } from '../../../lib/api/LiveScoresApi';
@@ -193,7 +194,7 @@
   }
 </script>
 <svelte:head><link rel="stylesheet" href={divisionEditorStyles} /></svelte:head>
-<div class="score-modal-backdrop" use:scoreModalViewport use:workspaceOverlay>
+<div class="score-modal-backdrop" use:scoreModalViewport use:scoreModalScroll use:workspaceOverlay>
   <div class="score-modal score-game-editor" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="score-setup-title" use:modalFocus={{ onEscape: () => { if (!busy) onClose(); }, initialFocusSelector: board ? 'header button' : 'input' }}>
     <form on:submit|preventDefault={submit}>
       <header><h2 id="score-setup-title">{resultOnly ? 'Edit final results' : isFinal ? 'Final score' : board ? (teamChallenges ? 'Challenge details' : 'Game details') : 'New game'}</h2><button type="button" class="score-icon" aria-label={teamChallenges && board ? 'Close challenge setup' : 'Close game setup'} disabled={busy} on:click={onClose}>×</button></header>
