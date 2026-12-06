@@ -28,7 +28,7 @@
   <div class="score-teams" role="group" aria-label="Scoring team">
     {#each board.names as name, i}
       <button type="button" class:selected={selected === i && board.status !== 'final'} aria-pressed={board.status === 'final' ? undefined : selected === i} aria-label={board.status === 'final' ? `${name}, ${board.scores[i]} points` : `Select ${name}`} disabled={busy || !canEdit || board.status === 'final'} aria-expanded={!teamChallenges && board.players?.[i]?.length ? expanded === i : undefined} on:click={() => { selected = i; playerId = undefined; if (!teamChallenges && board.players?.[i]?.length) expanded = expanded === i ? null : i; }}>
-        <span class="score-team-name">{name}</span><strong>{board.scores[i]}</strong>
+        <span class="score-team-name">{name}</span><strong>{board.status === 'draft' && board.rosterFromHistory ? '—' : board.scores[i]}</strong>
       </button>
       {#if !teamChallenges && expanded === i && board.players?.[i]?.length}
         <div class="score-player-list">

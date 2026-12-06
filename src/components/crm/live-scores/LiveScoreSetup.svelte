@@ -63,7 +63,7 @@
   $: canCorrectScores = board?.status === 'live' || isFinal;
   $: teamCount = canManageEvents ? divisionGroups[0].teams.length : names.length;
   $: if (teamCount !== 2 && display === 'duel') display = 'bars';
-  const nameLimit = board?.importedFromCsv ? 160 : 40;
+  const nameLimit = board?.importedFromCsv || board?.rosterFromHistory ? 160 : 40;
   function count(value: number) {
     names = Array.from({ length: value }, (_, i) => names[i] || '');
     players = Array.from({ length: value }, (_, i) => players[i] || []);

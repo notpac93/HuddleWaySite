@@ -127,7 +127,7 @@
   {#each group.teams as team, i (team.id)}
     <section class="score-edit-team" aria-label={team.name.trim() || `Team ${i + 1}`}>
       <div class="score-edit-team-fields">
-        <h4><span class="sr-only">{team.name.trim() || 'Team name'}</span><input data-score-team={team.id} class="score-inline-name score-team-title" aria-label="Team name" placeholder="Team name" required maxlength={resultOnly || group.board?.importedFromCsv ? 160 : 40} bind:value={team.name} disabled={busy} /></h4>
+        <h4><span class="sr-only">{team.name.trim() || 'Team name'}</span><input data-score-team={team.id} class="score-inline-name score-team-title" aria-label="Team name" placeholder="Team name" required maxlength={resultOnly || group.board?.importedFromCsv || group.board?.rosterFromHistory ? 160 : 40} bind:value={team.name} disabled={busy} /></h4>
         {#if challenge}
           <label>{scoreLabel}<input type="number" inputmode="numeric" min="0" max="999999" step="1" placeholder="—" bind:value={challenge.scores[team.id]} disabled={busy} /></label>
         {:else}

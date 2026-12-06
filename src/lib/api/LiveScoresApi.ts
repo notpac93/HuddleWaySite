@@ -22,11 +22,12 @@ export interface LiveScoreBoard {
   rosterRevision?: number;
   started: boolean;
   importedFromCsv?: boolean;
+  rosterFromHistory?: boolean;
 }
 export interface ScoreEvent { id: string; title: string }
 
-export function scoreBoardTeamLimit(board?: Pick<LiveScoreBoard, 'importedFromCsv'>): number {
-  return board?.importedFromCsv ? 500 : 50;
+export function scoreBoardTeamLimit(board?: Pick<LiveScoreBoard, 'importedFromCsv' | 'rosterFromHistory'>): number {
+  return board?.importedFromCsv || board?.rosterFromHistory ? 500 : 50;
 }
 
 function validBoard(board: LiveScoreBoard, tenantId: string): boolean {
@@ -35,7 +36,7 @@ function validBoard(board: LiveScoreBoard, tenantId: string): boolean {
     && (board.division == null || typeof board.division === 'string')
     && (board.rosterRevision === undefined || (Number.isInteger(board.rosterRevision) && board.rosterRevision > 0 && board.rosterRevision <= board.revision))
     && Number.isInteger(board.revision) && board.revision >= 0 && Array.isArray(board.names) && Array.isArray(board.scores)
-    && board.names.length >= (board.importedFromCsv || board.rosterRevision || board.divisionBoardIds || board.divisionParentBoardId ? 1 : 2)
+    && board.names.length >= (board.importedFromCsv || board.rosterFromHistory || board.rosterRevision || board.divisionBoardIds || board.divisionParentBoardId ? 1 : 2)
     && board.names.length <= scoreBoardTeamLimit(board) && board.names.length === board.scores.length
     && board.names.every(name => typeof name === 'string') && board.scores.every(score => Number.isInteger(score) && score >= 0));
 }

@@ -3,7 +3,7 @@
   import { BackendApiError } from '../../../lib/api/BackendApi';
   import { scoreEventsApi, type GameCopyPreview, type PastGame } from '../../../lib/api/ScoreEventsApi';
   import type { ScoreEvent } from '../../../lib/api/LiveScoresApi';
-  import DivisionChallengeResults from './DivisionChallengeResults.svelte';
+  import CopiedDivisionResults from './CopiedDivisionResults.svelte';
   import './game-division-editor.css';
 
   export let tenantId: string;
@@ -20,9 +20,12 @@
   let divisions = [division()];
   let divisionIndex = 0;
   let title = event?.title ?? '';
-  let step: 'details' | 'games' | 'preview' = 'details';
+  let step: 'details' | 'games' | 'scores' | 'preview' = 'details';
   let selected: string[] = [];
   let applied: string[] = [];
+  let includeScores: boolean | null = null;
+  let removedTeamIds: string[] = [];
+  let returnToPreview = false;
   let games: PastGame[] = [];
   let next: number | null = null;
   let loaded = false;
@@ -36,18 +39,37 @@
   let divisionInput: HTMLInputElement;
   let roster: HTMLDivElement;
   let heading: HTMLHeadingElement;
+  let backButton: HTMLButtonElement;
   let active = true;
   onDestroy(() => { active = false; });
   const nameKey = (value: string) => value.trim().replace(/\s+/g, ' ').toLowerCase();
   $: current = divisions[divisionIndex];
-  $: result = review?.event.divisions.find(item => item.id === resultDivision) ?? review?.event.divisions[0];
+  $: visibleDivisions = (review?.event.divisions ?? []).map(group => ({
+    ...group, teams: group.teams.filter(team => !removedTeamIds.includes(team.id)),
+  }));
+  $: result = visibleDivisions.find(item => item.id === resultDivision) ?? visibleDivisions[0];
+  $: remainingTeams = visibleDivisions.reduce((count, division) => count + division.teams.length, 0);
   $: locked = busy || working;
+
+  async function go(nextStep: typeof step) {
+    step = nextStep;
+    await tick();
+    if (nextStep === 'details') nameInput?.focus();
+    else heading?.focus();
+  }
 
   function back() {
     localError = '';
-    if (step === 'preview') { step = 'details'; return; }
-    if (step === 'games') { step = review ? 'preview' : 'details'; return; }
-    onClose();
+    switch (step) {
+      case 'preview':
+        selected = [...applied];
+        returnToPreview = false;
+        void go('scores');
+        break;
+      case 'scores': void go('games'); break;
+      case 'games': void go(returnToPreview ? 'preview' : 'details'); break;
+      case 'details': onClose(); break;
+    }
   }
 
   async function loadGames(offset = 0) {
@@ -67,24 +89,25 @@
 
   async function openGames() {
     localError = '';
+    returnToPreview = step === 'preview';
     selected = [...applied];
-    step = 'games';
-    await tick();
-    heading?.focus();
+    await go('games');
     if (!loaded) await loadGames();
   }
 
-  async function preview(sources = selected) {
+  async function preview(withScores: boolean, sources = selected) {
     if (!sources.length || working) return;
     working = true;
     localError = '';
     try {
-      const refreshed = await scoreEventsApi.previewCopy(tenantId, sources);
+      const refreshed = await scoreEventsApi.previewCopy(tenantId, sources, withScores);
+      const teamIds = new Set(refreshed.event.divisions.flatMap(group => group.teams.map(team => team.id)));
+      const keptExclusions = removedTeamIds.filter(id => teamIds.has(id));
+      removedTeamIds = keptExclusions.length < teamIds.size ? keptExclusions : [];
+      includeScores = withScores;
       review = refreshed;
       applied = [...sources];
-      step = 'preview';
-      await tick();
-      heading?.focus();
+      await go('preview');
     } catch (cause) {
       localError = cause instanceof Error ? cause.message : 'Scores could not be previewed.';
     } finally {
@@ -98,11 +121,13 @@
       return;
     }
     localError = '';
-    if (step === 'preview' && review) {
+    if (step === 'preview' && review && includeScores !== null) {
+      const withScores = includeScores;
       working = true;
       let refresh = false;
       try {
-        const input = { name: title.trim(), sources: applied, fingerprint: review.fingerprint, scheduleEventId: event?.id ?? null };
+        const input = { name: title.trim(), sources: applied, includeScores: withScores, removedTeamIds,
+          fingerprint: review.fingerprint, scheduleEventId: event?.id ?? null };
         const key = JSON.stringify(input);
         if (retry?.key !== key) retry = { key, id: crypto.randomUUID() };
         const saved = await scoreEventsApi.applyCopy(tenantId, { ...input, operationId: retry.id });
@@ -114,8 +139,8 @@
         working = false;
       }
       if (refresh) {
-        await preview(applied);
-        if (!localError) localError = 'Scores changed. Review the updated preview before creating the game.';
+        await preview(withScores, applied);
+        if (!localError) localError = 'Past games changed. Review the updated preview before creating the game.';
       }
       return;
     }
@@ -148,7 +173,7 @@
       current.teams = [...current.teams, ''];
       divisions = divisions;
       await tick();
-      roster?.querySelector<HTMLInputElement>('label:last-child input')?.focus();
+      roster?.querySelector<HTMLInputElement>('.editable-team:last-child input')?.focus();
     } else {
       divisions = [...divisions, division([])];
       divisionIndex = divisions.length - 1;
@@ -160,11 +185,26 @@
   function selectGame(id: string, checked: boolean) {
     selected = checked ? [...selected, id] : selected.filter(value => value !== id);
   }
+
+  async function removeDraftTeam(index: number) {
+    current.teams = current.teams.filter((_, position) => position !== index);
+    divisions = divisions;
+    await tick();
+    const fields = roster?.querySelectorAll<HTMLInputElement>('input');
+    (fields?.[Math.min(index, fields.length - 1)] ?? menu?.querySelector('summary'))?.focus();
+  }
+
+  async function removePreviewTeam(id: string) {
+    if (remainingTeams <= 1) return;
+    removedTeamIds = [...removedTeamIds, id];
+    await tick();
+    (roster?.querySelector('button:not(:disabled)') ?? backButton)?.focus();
+  }
 </script>
 
 <div class="new-score-game">
   <header class="new-game-heading">
-    <button type="button" class="score-text-button" disabled={locked} on:click={back}>{step === 'details' ? '‹ Live Scores' : '‹ Back'}</button>
+    <button type="button" class="score-text-button" bind:this={backButton} disabled={locked} on:click={back}>{step === 'details' ? '‹ Live Scores' : '‹ Back'}</button>
     <h2 id="live-scores-title" class="crm-ui-page-title">New game</h2>
   </header>
 
@@ -186,20 +226,36 @@
         {#if next !== null || (!loaded && localError)}
           <button type="button" class="crm-ui-button-secondary" disabled={locked} on:click={() => void loadGames(next ?? 0)}>{loaded ? 'More games' : 'Retry'}</button>
         {/if}
-        <button type="button" class="crm-ui-button-primary" disabled={locked || !selected.length} on:click={() => void preview()}>
-          {working ? 'Loading…' : 'Preview scores'}
+        <button type="button" class="crm-ui-button-primary" disabled={locked || !selected.length} on:click={() => void go('scores')}>
+          {working ? 'Loading…' : 'Continue'}
         </button>
       </footer>
+    </section>
+  {:else if step === 'scores'}
+    <section class="score-control copy-picker">
+      <div class="copy-choice">
+        <h3 id="include-scores" tabindex="-1" bind:this={heading}>Include scores?</h3>
+        <div role="group" aria-labelledby="include-scores">
+          <button type="button" class="crm-ui-button-secondary" aria-pressed={includeScores === true} disabled={locked} on:click={() => void preview(true)}>Yes</button>
+          <button type="button" class="crm-ui-button-secondary" aria-pressed={includeScores === false} disabled={locked} on:click={() => void preview(false)}>No</button>
+        </div>
+      </div>
+      {#if localError}<p class="score-error" role="alert">{localError}</p>{/if}
     </section>
   {:else}
     <form on:submit|preventDefault={() => void save()}>
       <section class="score-control new-game-form">
         {#if step === 'details' && canManageEvents}
           <div class="copy-choice">
-            <h3>Add from past games?</h3>
-            <div role="group" aria-label="Add from past games?">
+            <h3>Use History?</h3>
+            <div role="group" aria-label="Use History?">
               <button type="button" class="crm-ui-button-secondary" disabled={locked} on:click={() => void openGames()}>Yes</button>
-              <button type="button" class="crm-ui-button-primary" aria-pressed="true" disabled={locked} on:click={() => nameInput?.focus()}>No</button>
+              <button type="button" class="crm-ui-button-primary" aria-pressed="true" disabled={locked} on:click={() => {
+                applied = [];
+                includeScores = null;
+                removedTeamIds = [];
+                nameInput?.focus();
+              }}>No</button>
             </div>
           </div>
         {/if}
@@ -207,17 +263,23 @@
           <input bind:this={nameInput} bind:value={title} required maxlength="80" disabled={locked} />
         </label>
         {#if step === 'preview'}
-          <h3 tabindex="-1" bind:this={heading}>Preview scores</h3>
-          <div class="score-card-toolbar">
+          <div class="copy-choice"><h3 tabindex="-1" bind:this={heading}>Preview</h3><span>{includeScores ? 'Scores included' : 'No scores'}</span></div>
+          <div class="score-card-toolbar preview-toolbar">
             <div class="score-card-divisions" role="group" aria-label="Divisions">
-              {#each review?.event.divisions ?? [] as group (group.id)}
+              {#each visibleDivisions as group (group.id)}
                 <button type="button" aria-pressed={result?.id === group.id} on:click={() => resultDivision = group.id}>{group.name}</button>
               {/each}
             </div>
             <button type="button" class="crm-ui-button-secondary" disabled={locked} on:click={() => void openGames()}>Change games</button>
           </div>
           <h3>Teams</h3>
-          {#if result}{#key result.id}<DivisionChallengeResults division={result} />{/key}{/if}
+          <div bind:this={roster}>
+            {#if result?.teams.length}
+              <CopiedDivisionResults division={result} onRemoveTeam={id => void removePreviewTeam(id)} removalDisabled={locked || remainingTeams <= 1} />
+            {:else}
+              <p class="score-no-teams">No teams yet.</p>
+            {/if}
+          </div>
         {:else}
           <div class="score-card-toolbar">
             <div class="score-card-divisions" role="group" aria-label="Divisions">
@@ -251,12 +313,13 @@
           </div>
           <h3>Teams</h3>
           <div class="score-teams" bind:this={roster}>
-            {#each current.teams as _, index}
-              <label class="score-result-team editable-team">
+            {#each current.teams as team, index}
+              <div class="score-result-team editable-team">
                 <input aria-label={'Team ' + (index + 1)} placeholder={'Team ' + (index + 1)}
                   bind:value={current.teams[index]} maxlength="40" disabled={locked} />
-                <strong aria-hidden="true">—</strong>
-              </label>
+                <button type="button" class="score-icon" disabled={locked}
+                  aria-label={'Remove ' + (team.trim() || 'Team ' + (index + 1))} on:click={() => void removeDraftTeam(index)}>×</button>
+              </div>
             {:else}
               <p class="score-no-teams">No teams yet.</p>
             {/each}
@@ -285,6 +348,7 @@
   .division-name::placeholder { color: inherit; opacity: 1; }
   .editable-team { display: flex; align-items: center; min-height: 48px; padding-block: 2px; }
   .editable-team input { width: 100%; background: transparent; padding-inline: 0; border: 0; font-weight: 700; }
+  .editable-team .score-icon { flex: none; width: 44px; min-height: 44px; padding: 0; justify-content: center; }
   .editable-team input::placeholder { color: var(--crm-on-brand-surface, #172536); opacity: 1; }
   .new-game-form .score-teams { margin-bottom: 0; }
   .copy-picker { display: grid; gap: 12px; }
@@ -292,6 +356,9 @@
   .copy-games label:has(:checked) { background: var(--crm-brand-control, #003366); color: var(--crm-on-primary, #fff); }
   .copy-games input { margin: 0; }
   .new-game-footer, .copy-picker footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+  @media (max-width: 440px) {
+    .preview-toolbar { flex-wrap: wrap; }
+  }
   @media (pointer: coarse) {
     .new-game-form input { font-size: 16px; }
   }

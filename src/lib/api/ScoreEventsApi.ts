@@ -65,10 +65,11 @@ const importPath = (id: string) => base + '/imports/' + encodeURIComponent(id);
 export const scoreEventsApi = {
   pastGames: (tenantId: string, offset = 0) =>
     backendClient.request<{ games: PastGame[]; nextOffset: number | null }>(base + '/copy/sources', { query: { tenantId, offset: String(offset) } }),
-  previewCopy: (tenantId: string, sources: string[]) =>
-    backendClient.request<GameCopyPreview>(base + '/copy/preview', { method: 'POST', body: { tenantId, sources } }),
+  previewCopy: (tenantId: string, sources: string[], includeScores: boolean) =>
+    backendClient.request<GameCopyPreview>(base + '/copy/preview', { method: 'POST', body: { tenantId, sources, includeScores } }),
   applyCopy: (tenantId: string, values: {
-    operationId: string; name: string; sources: string[]; fingerprint: string; scheduleEventId: string | null;
+    operationId: string; name: string; sources: string[]; includeScores: boolean; removedTeamIds: string[];
+    fingerprint: string; scheduleEventId: string | null;
   }) => backendClient.request<{ eventId: string }>(base + '/copy/apply', { method: 'POST', body: { tenantId, ...values } }),
   list: (tenantId: string) =>
     backendClient.request<{ events: ScoringEvent[]; teams: DirectoryTeam[] }>(base, { query: { tenantId } }),

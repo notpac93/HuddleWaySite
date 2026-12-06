@@ -9,6 +9,7 @@
   import { groupScoreEvents } from './live-scores/scoreEventGroups';
   import LiveScoreControl from './live-scores/LiveScoreControl.svelte';
   import DivisionChallengeResults from './live-scores/DivisionChallengeResults.svelte';
+  import CopiedDivisionResults from './live-scores/CopiedDivisionResults.svelte';
   import './live-scores/live-scores.css';
 
   export let launch: { token: number; scope: string; event: ScoreEvent | null } | null = null;
@@ -125,7 +126,7 @@
     selectedDivision = '';
     creating = false;
     linkedEvent = null;
-    await loadResults();
+    await Promise.all([loadResults(), load()]);
   }
   function editSelected() {
     const board = activeDivision?.boards[0] ?? (!activeDivision?.results?.teams.length ? activeEvent?.divisions.flatMap(division => division.boards)[0] : undefined);
@@ -277,7 +278,13 @@
             onAction={name => action(board, name)} />
         {/each}
         {#if activeDivision?.results?.teams.length}
-          {#key activeDivision.results.id}<DivisionChallengeResults division={activeDivision.results} />{/key}
+          {#key activeDivision.results.id}
+            {#if activeDivision.boards.some(board => board.rosterFromHistory)}
+              <CopiedDivisionResults division={activeDivision.results} showRoster={false} />
+            {:else}
+              <DivisionChallengeResults division={activeDivision.results} />
+            {/if}
+          {/key}
         {:else if !activeDivision?.boards.length}
           <p class="score-no-teams">No teams yet.</p>
         {/if}
