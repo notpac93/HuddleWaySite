@@ -72,10 +72,15 @@ describe('Live Scores workspace', () => {
     const choice = within(await screen.findByRole('group', { name: 'Include scores?' }));
     await fireEvent.click(choice.getByRole('button', { name: 'No' }));
     expect(await screen.findByRole('heading', { name: 'Preview' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Change games' })).toBeNull();
     expect(within(screen.getByRole('region', { name: 'Robotics' })).getByText('—')).toBeVisible();
     await fireEvent.click(screen.getByRole('button', { name: 'Remove Owls' }));
     expect(screen.queryByText('Owls')).toBeNull();
-    await fireEvent.click(screen.getByRole('button', { name: /Back/ }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Back', exact: true }));
+    expect(screen.getByRole('heading', { name: 'Include scores?' })).toBeVisible();
+    await fireEvent.click(screen.getByRole('button', { name: 'Back', exact: true }));
+    expect(screen.getByRole('checkbox', { name: 'Fall qualifier' })).toBeChecked();
+    await fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     await fireEvent.click(within(screen.getByRole('group', { name: 'Include scores?' })).getByRole('button', { name: 'Yes' }));
     expect(await screen.findByRole('heading', { name: 'Preview' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Elementary' })).toHaveAttribute('aria-pressed', 'true');
@@ -285,7 +290,7 @@ describe('Live Scores workspace', () => {
     await screen.findByRole('heading', { name: 'Start your first game' });
     await fireEvent.click(screen.getAllByRole('button', { name: /New game/ })[0]);
     expect(pane.contains(await screen.findByRole('heading', { name: 'New game' }))).toBe(true);
-    await fireEvent.click(screen.getByRole('button', { name: /Live Scores/ }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Back', exact: true }));
     expect(await screen.findByRole('heading', { name: 'Live Scores' })).toBeVisible();
     expect(screen.queryByRole('dialog')).toBeNull();
     view.unmount(); shell.remove();

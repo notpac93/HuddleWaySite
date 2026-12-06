@@ -25,7 +25,6 @@
   let applied: string[] = [];
   let includeScores: boolean | null = null;
   let removedTeamIds: string[] = [];
-  let returnToPreview = false;
   let games: PastGame[] = [];
   let next: number | null = null;
   let loaded = false;
@@ -63,11 +62,10 @@
     switch (step) {
       case 'preview':
         selected = [...applied];
-        returnToPreview = false;
         void go('scores');
         break;
       case 'scores': void go('games'); break;
-      case 'games': void go(returnToPreview ? 'preview' : 'details'); break;
+      case 'games': void go('details'); break;
       case 'details': onClose(); break;
     }
   }
@@ -89,7 +87,6 @@
 
   async function openGames() {
     localError = '';
-    returnToPreview = step === 'preview';
     selected = [...applied];
     await go('games');
     if (!loaded) await loadGames();
@@ -204,7 +201,7 @@
 
 <div class="new-score-game">
   <header class="new-game-heading">
-    <button type="button" class="score-text-button" bind:this={backButton} disabled={locked} on:click={back}>{step === 'details' ? '‹ Live Scores' : '‹ Back'}</button>
+    <button type="button" class="score-text-button" bind:this={backButton} disabled={locked} on:click={back}><span aria-hidden="true">‹</span> Back</button>
     <h2 id="live-scores-title" class="crm-ui-page-title">New game</h2>
   </header>
 
@@ -264,13 +261,12 @@
         </label>
         {#if step === 'preview'}
           <div class="copy-choice"><h3 tabindex="-1" bind:this={heading}>Preview</h3><span>{includeScores ? 'Scores included' : 'No scores'}</span></div>
-          <div class="score-card-toolbar preview-toolbar">
+          <div class="score-card-toolbar">
             <div class="score-card-divisions" role="group" aria-label="Divisions">
               {#each visibleDivisions as group (group.id)}
                 <button type="button" aria-pressed={result?.id === group.id} on:click={() => resultDivision = group.id}>{group.name}</button>
               {/each}
             </div>
-            <button type="button" class="crm-ui-button-secondary" disabled={locked} on:click={() => void openGames()}>Change games</button>
           </div>
           <h3>Teams</h3>
           <div bind:this={roster}>
@@ -356,9 +352,6 @@
   .copy-games label:has(:checked) { background: var(--crm-brand-control, #003366); color: var(--crm-on-primary, #fff); }
   .copy-games input { margin: 0; }
   .new-game-footer, .copy-picker footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; }
-  @media (max-width: 440px) {
-    .preview-toolbar { flex-wrap: wrap; }
-  }
   @media (pointer: coarse) {
     .new-game-form input { font-size: 16px; }
   }
