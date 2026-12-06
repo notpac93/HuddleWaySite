@@ -39,7 +39,9 @@
 .score-empty { display:flex; flex-direction:column; align-items:center; gap:18px; padding:56px 20px; text-align:center; border:1px solid #dbe2ea; border-radius:24px; background:var(--crm-surface,#fff); }
 .score-empty h3 { margin:0; font-size:1.3rem; font-weight:650; }
 .score-error { padding:12px 16px; border:1px solid #fecaca; border-radius:14px; color:#991b1b; background:#fff5f5; margin-bottom:12px; }
-.score-modal-backdrop { position:fixed; top:var(--score-modal-top,0px); left:0; right:0; height:var(--score-modal-height,100dvh); isolation:isolate; z-index:200; display:flex; align-items:center; justify-content:center; padding:20px; }
+.score-editor-open,
+.score-editor-open :is(.crm-ui-shell-main, .live-scores-workspace) { overflow:hidden; }
+.score-modal-backdrop { position:fixed; top:var(--score-modal-top,0px); left:0; right:0; height:var(--score-modal-height,100dvh); overflow:hidden; overscroll-behavior:none; isolation:isolate; z-index:200; display:flex; align-items:center; justify-content:center; padding:20px; }
 /* Blur a sibling layer, never an ancestor of editable text: WebKit can offset
    the caret inside filtered, scrolling containers when the keyboard pans. */
 .score-modal-backdrop::before { content:""; position:absolute; inset:0; z-index:-1; background:var(--crm-modal-scrim,#0b1d3870); backdrop-filter:blur(5px); pointer-events:none; }

@@ -77,9 +77,9 @@ describe('Live Scores workspace', () => {
     expect(within(screen.getByRole('region', { name: 'Robotics' })).getByText('—')).toBeVisible();
     await fireEvent.click(screen.getByRole('button', { name: 'Remove Owls' }));
     expect(screen.queryByText('Owls')).toBeNull();
-    await fireEvent.click(screen.getByRole('button', { name: 'Back', exact: true }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(screen.getByRole('heading', { name: 'Include scores?' })).toBeVisible();
-    await fireEvent.click(screen.getByRole('button', { name: 'Back', exact: true }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(screen.getByRole('checkbox', { name: 'Fall qualifier' })).toBeChecked();
     await fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     await fireEvent.click(within(screen.getByRole('group', { name: 'Include scores?' })).getByRole('button', { name: 'Yes' }));
@@ -140,11 +140,14 @@ describe('Live Scores workspace', () => {
     expect(api.save).not.toHaveBeenCalled();
     await fireEvent.input(dialog.getByLabelText('Event name'), { target: { value: 'State Tech Games' } });
     await chooseAdd(dialog, 'Add division');
+    expect(dialog.getByRole('button', { name: 'Division 2' })).toHaveAttribute('aria-pressed', 'true');
+    expect(dialog.getByLabelText('Division name')).toHaveFocus();
     await fireEvent.input(dialog.getByLabelText('Division name'), { target: { value: 'Elementary' } });
     expect(dialog.getByRole('button', { name: 'Elementary' })).toHaveAttribute('aria-pressed', 'true');
     expect(dialog.queryByRole('region', { name: 'Junior High' })).toBeNull();
     const elementary = within(await dialog.findByRole('region', { name: 'Elementary' }));
     await chooseAdd(dialog, 'Add team');
+    expect(elementary.getByLabelText('Team name')).toHaveFocus();
     await fireEvent.input(elementary.getByLabelText('Team name'), { target: { value: 'Robo Hawks' } });
     expect(elementary.queryByRole('button', { name: /Move team/ })).toBeNull();
     await fireEvent.click(dialog.getByRole('button', { name: 'Junior High' }));
@@ -292,7 +295,7 @@ describe('Live Scores workspace', () => {
     await screen.findByRole('heading', { name: 'Start your first game' });
     await fireEvent.click(screen.getAllByRole('button', { name: /New game/ })[0]);
     expect(pane.contains(await screen.findByRole('heading', { name: 'New game' }))).toBe(true);
-    await fireEvent.click(screen.getByRole('button', { name: 'Back', exact: true }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(await screen.findByRole('heading', { name: 'Live Scores' })).toBeVisible();
     expect(screen.queryByRole('dialog')).toBeNull();
     view.unmount(); shell.remove();
@@ -360,7 +363,7 @@ describe('Live Scores workspace', () => {
     }), final.id));
     expect(await screen.findByText('Robo Hawks')).toBeVisible();
   });
-  it('edits imported and new challenges in matching sections and filters results by team', async () => {
+  it('shows every team in challenge results and focuses the new challenge name', async () => {
     const results = { id: 'scores', name: 'Robotics Meet', revision: 4, divisions: [{
       id: 'junior', name: 'Elementary', teams: [
         { id: 'kimball', name: 'Kimball Team', directoryId: 'team-k', challenges: [{ id: 'obstacle-k', name: 'Obstacle Course', score: 22 }] },
@@ -370,15 +373,16 @@ describe('Live Scores workspace', () => {
     scoreEventsRequest.mockImplementation(async (path) => path === '/admin/score-events/mutations'
       ? { eventId: 'scores', withdrawn: 0 } : { events: [results], teams: [] });
     render(Workspace);
-    await fireEvent.change(await screen.findByLabelText('Team'), { target: { value: 'kimball' } });
-    const current = within(screen.getByRole('region', { name: 'Obstacle Course' }));
+    const current = within(await screen.findByRole('region', { name: 'Obstacle Course' }));
+    expect(screen.queryByRole('combobox', { name: 'Team' })).toBeNull();
     expect(current.getByText('22')).toBeVisible();
-    expect(current.queryByText('Henrie Hawks')).toBeNull();
+    expect(current.getByText('Henrie Hawks')).toBeVisible();
     await fireEvent.click(screen.getByRole('button', { name: 'Edit Robotics Meet' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Edit final results' }));
     await chooseAdd(dialog, 'Add challenge');
     const newChallenge = within(dialog.getByRole('region', { name: 'New challenge' }));
     expect(newChallenge.getAllByLabelText('Team name').map(input => (input as HTMLInputElement).value)).toEqual(['Kimball Team', 'Henrie Hawks']);
+    expect(newChallenge.getByLabelText('Challenge name')).toHaveFocus();
     await fireEvent.input(newChallenge.getByLabelText('Challenge name'), { target: { value: 'Precision Run' } });
     await fireEvent.input(newChallenge.getAllByRole('spinbutton')[0], { target: { value: '0' } });
     await fireEvent.click(dialog.getByRole('button', { name: 'Save final' }));
@@ -390,6 +394,26 @@ describe('Live Scores workspace', () => {
         ] })],
       }),
     }));
+  });
+  it('keeps the game editor isolated and focuses a new challenge in an unnamed division', async () => {
+    api.list.mockResolvedValue([board()]);
+    const shell = document.createElement('div');
+    shell.className = 'crm-ui-shell-root';
+    document.body.append(shell);
+    const { unmount } = render(Workspace, { target: shell });
+    try {
+      await fireEvent.click(await screen.findByRole('button', { name: 'Edit U14 basketball' }));
+      const dialog = within(await screen.findByRole('dialog', { name: 'Game details' }));
+      expect(shell).toHaveClass('score-editor-open');
+      await chooseAdd(dialog, 'Add challenge');
+      expect(dialog.getByLabelText('Division name')).toBeVisible();
+      expect(dialog.getByLabelText('Challenge name')).toHaveFocus();
+      await fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+      expect(shell).not.toHaveClass('score-editor-open');
+    } finally {
+      unmount();
+      shell.remove();
+    }
   });
   it('creates a STEM game under its selected event and division', async () => {
     tenant.set('stem-it-up-sports');

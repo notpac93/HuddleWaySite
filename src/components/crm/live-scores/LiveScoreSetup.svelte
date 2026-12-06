@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { flushSync } from 'svelte';
   import { scoreModalViewport } from '../../../lib/ui/scoreModalViewport';
   import { modalFocus } from '../../../lib/ui/modalFocus';
   import { scoreBoardTeamLimit, type LiveScoreBoard, type ScoreEvent } from '../../../lib/api/LiveScoresApi';
@@ -26,7 +26,11 @@
     // Escape the main pane's stacking context while retaining tenant tokens.
     const host = node.closest('.crm-ui-shell-root') || document.body;
     host.appendChild(node);
-    return { destroy: () => node.remove() };
+    host.classList.add('score-editor-open');
+    return { destroy() {
+      node.remove();
+      if (!host.querySelector(':scope > .score-modal-backdrop')) host.classList.remove('score-editor-open');
+    } };
   }
   let title = scoringResult?.name || board?.scoringEventName || board?.title || events.find(item => item.id === event?.id)?.title || event?.title || '';
   let division = board?.division || '';
@@ -54,6 +58,7 @@
     ? group.board?.id === initialDivisionBoardId
     : group.name === initialDivisionName)?.id ?? divisionGroups[0].id;
   let divisionPicker: HTMLElement;
+  let divisionEditor: HTMLElement;
   let addMenu: HTMLDetailsElement;
   let editingDivisionName = false;
   let validationError = '';
@@ -69,35 +74,39 @@
     players = Array.from({ length: value }, (_, i) => players[i] || []);
     if (value !== 2) display = 'bars';
   }
-  async function selectDivision(id: string, focusName = false) {
-    editingDivisionName = focusName;
-    selectedDivisionId = id;
-    await tick();
+  function selectDivision(id: string, focusName = false) {
+    flushSync(() => {
+      editingDivisionName = focusName;
+      selectedDivisionId = id;
+    });
     divisionPicker?.querySelector('[aria-pressed="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
-    if (focusName) divisionPicker?.closest('.score-edit-divisions')?.querySelector<HTMLInputElement>('.score-division-title')?.focus();
+    if (focusName) divisionEditor?.querySelector<HTMLInputElement>('.score-division-field input')?.focus();
   }
   function addDivision() {
     const group = makeGameDivision('');
     divisionGroups = [...divisionGroups, group];
-    void selectDivision(group.id, true);
+    selectDivision(group.id, true);
   }
-  async function addTeam() {
-    if (!selectedGroup) return;
+  function addTeam() {
+    const group = selectedGroup;
+    if (!group) return;
     const team = newDivisionTeam();
-    selectedGroup.teams = [...selectedGroup.teams, team];
-    divisionGroups = divisionGroups;
-    await tick();
-    divisionPicker.closest('.score-edit-divisions')?.querySelector<HTMLElement>('[data-score-team="' + team.id + '"]')?.focus();
+    flushSync(() => {
+      group.teams = [...group.teams, team];
+      divisionGroups = divisionGroups;
+    });
+    divisionEditor.querySelector<HTMLInputElement>(`[data-score-team="${team.id}"]`)?.focus();
   }
-  async function addChallenge() {
-    if (!selectedGroup) return;
+  function addChallenge() {
+    const group = selectedGroup;
+    if (!group) return;
     const challenge = { id: crypto.randomUUID(), name: '', scores: {} };
-    selectedGroup.challenges = [...selectedGroup.challenges, challenge];
-    if (!selectedGroup.name) editingDivisionName = true;
-    divisionGroups = divisionGroups;
-    await tick();
-    if (editingDivisionName) divisionPicker.closest('.score-edit-divisions')?.querySelector<HTMLElement>('.score-division-field input')?.focus();
-    else document.getElementById('score-challenge-' + challenge.id)?.focus();
+    flushSync(() => {
+      group.challenges = [...group.challenges, challenge];
+      if (!group.name.trim()) editingDivisionName = true;
+      divisionGroups = divisionGroups;
+    });
+    divisionEditor.querySelector<HTMLInputElement>(`#score-challenge-${challenge.id}`)?.focus();
   }
   function runAdd(action: () => void) {
     addMenu.open = false;
@@ -106,7 +115,7 @@
   function removeDivision(index: number) {
     const next = divisionGroups[index - 1];
     divisionGroups = divisionGroups.filter((_, i) => i !== index);
-    void selectDivision(next.id);
+    selectDivision(next.id);
   }
   function validateDivisions() {
     const names = new Set<string>();
@@ -127,7 +136,7 @@
       }
       if (message) {
         validationError = message;
-        void selectDivision(group.id);
+        selectDivision(group.id);
         return false;
       }
       names.add(name);
@@ -195,13 +204,13 @@
           <label>Division<input maxlength="80" bind:value={division} placeholder="e.g. Elementary" /></label>
       </div>{/if}
       {#if canManageEvents}
-        <div class="score-edit-divisions">
+        <div class="score-edit-divisions" bind:this={divisionEditor}>
           <div class="score-division-toolbar">
             <div class="score-division-picker" role="group" aria-label="Divisions" bind:this={divisionPicker}>
               {#each divisionGroups as group, i (group.id)}
                 <button type="button" class="score-division-pill" aria-pressed={selectedDivisionId === group.id}
                   title={group.id === selectedDivisionId && group.challenges.length ? 'Edit division name' : group.name.trim()}
-                  disabled={busy} on:click={() => void selectDivision(group.id, group.id === selectedDivisionId && !!group.challenges.length)}>{group.name.trim() || `Division ${i + 1}`}</button>
+                  disabled={busy} on:click={() => selectDivision(group.id, group.id === selectedDivisionId && !!group.challenges.length)}>{group.name.trim() || `Division ${i + 1}`}</button>
               {/each}
             </div>
             <!-- svelte-ignore a11y_no_noninteractive_element_interactions (Handle Escape from the native disclosure's controls.) -->
