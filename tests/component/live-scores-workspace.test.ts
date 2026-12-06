@@ -72,6 +72,7 @@ describe('Live Scores workspace', () => {
     const choice = within(await screen.findByRole('group', { name: 'Include scores?' }));
     await fireEvent.click(choice.getByRole('button', { name: 'No' }));
     expect(await screen.findByRole('heading', { name: 'Preview' })).toBeVisible();
+    expect(screen.getByText('No scores', { exact: true })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Change games' })).toBeNull();
     expect(within(screen.getByRole('region', { name: 'Robotics' })).getByText('—')).toBeVisible();
     await fireEvent.click(screen.getByRole('button', { name: 'Remove Owls' }));
@@ -83,6 +84,7 @@ describe('Live Scores workspace', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     await fireEvent.click(within(screen.getByRole('group', { name: 'Include scores?' })).getByRole('button', { name: 'Yes' }));
     expect(await screen.findByRole('heading', { name: 'Preview' })).toBeVisible();
+    expect(screen.queryByText('Scores included', { exact: true })).toBeNull();
     expect(screen.getByRole('button', { name: 'Elementary' })).toHaveAttribute('aria-pressed', 'true');
     expect(within(screen.getByRole('region', { name: 'Robotics' })).getByText('0')).toBeVisible();
     expect(screen.getByLabelText('Game name')).toHaveValue('Championship');

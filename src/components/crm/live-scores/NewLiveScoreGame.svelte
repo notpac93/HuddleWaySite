@@ -260,7 +260,10 @@
           <input bind:this={nameInput} bind:value={title} required maxlength="80" disabled={locked} />
         </label>
         {#if step === 'preview'}
-          <div class="copy-choice"><h3 tabindex="-1" bind:this={heading}>Preview</h3><span>{includeScores ? 'Scores included' : 'No scores'}</span></div>
+          <div class="copy-choice">
+            <h3 tabindex="-1" bind:this={heading}>Preview</h3>
+            {#if includeScores === false}<span>No scores</span>{/if}
+          </div>
           <div class="score-card-toolbar">
             <div class="score-card-divisions" role="group" aria-label="Divisions">
               {#each visibleDivisions as group (group.id)}
