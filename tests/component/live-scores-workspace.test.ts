@@ -80,6 +80,11 @@ describe('Live Scores workspace', () => {
     expect(screen.getByRole('heading', { name: 'Challenge 1' })).toBeVisible();
     expect(screen.queryByRole('heading', { name: 'Teams' })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Overall scores' })).toBeNull();
+    const footer = screen.getByRole('contentinfo', { name: 'Live game actions' });
+    expect(challenge.queryByRole('button', { name: 'Finish' })).toBeNull();
+    await fireEvent.click(within(footer).getByRole('button', { name: 'Finish' }));
+    expect(within(footer).getByRole('button', { name: 'End game' })).toBeVisible();
+    await fireEvent.click(within(footer).getByRole('button', { name: 'Keep live' }));
     await fireEvent.click(challenge.getByRole('button', { name: 'Select Westside' }));
     for (const [points, total] of [[1, 1], [2, 3], [3, 6]]) {
       await fireEvent.click(challenge.getByRole('button', { name: `Add ${points} point${points === 1 ? '' : 's'}` }));
@@ -91,6 +96,27 @@ describe('Live Scores workspace', () => {
     }));
     expect(challenge.getByRole('button', { name: 'Select HuddleWay' })).toHaveTextContent('—');
     expect(api.save).not.toHaveBeenCalled();
+  });
+
+  it('adds and saves an empty division without opening it or leaving the current division', async () => {
+    const game = board({ division: 'Middle School', status: 'live', started: true });
+    api.list.mockResolvedValue([game]);
+    api.save.mockResolvedValue({ ...game, inlineDivisionNames: ['Middle School', 'Elementary'] });
+    render(Workspace);
+    await fireEvent.click(await screen.findByRole('button', { name: 'Edit U14 basketball' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Game details' }));
+    await nameAddedItem(dialog, 'Division', 'Elementary');
+    expect(dialog.getByRole('button', { name: 'Elementary' })).toHaveAttribute('aria-pressed', 'false');
+    expect(dialog.getByRole('region', { name: 'Middle School' })).toBeVisible();
+    expect(dialog.queryByText('No teams assigned')).toBeNull();
+    await fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const card = within(screen.getByRole('article', { name: 'U14 basketball' }));
+    expect(card.getByRole('button', { name: 'Elementary' })).toHaveAttribute('aria-pressed', 'false');
+    expect(card.getByRole('button', { name: 'Middle School' })).toHaveAttribute('aria-pressed', 'true');
+    expect(api.save).toHaveBeenCalledWith('tenant-a', expect.objectContaining({
+      scoringEvent: expect.objectContaining({ inlineDivisions: expect.arrayContaining([{ name: 'Elementary', teams: [] }]) }),
+    }), game.id);
   });
 
   it('opens a ready-to-fill page, adds teams from the right menu and previews past games on request', async () => {
@@ -195,8 +221,10 @@ describe('Live Scores workspace', () => {
     expect(api.save).not.toHaveBeenCalled();
     await fireEvent.input(dialog.getByLabelText('Event name'), { target: { value: 'State Tech Games' } });
     await nameAddedItem(dialog, 'Division', 'Elementary');
-    expect(dialog.getByRole('button', { name: 'Elementary' })).toHaveAttribute('aria-pressed', 'true');
-    expect(dialog.queryByRole('region', { name: 'Junior High' })).toBeNull();
+    expect(dialog.getByRole('button', { name: 'Elementary' })).toHaveAttribute('aria-pressed', 'false');
+    expect(dialog.getByRole('button', { name: 'Junior High' })).toHaveAttribute('aria-pressed', 'true');
+    expect(dialog.queryByText('No teams assigned')).toBeNull();
+    await fireEvent.click(dialog.getByRole('button', { name: 'Elementary' }));
     const elementary = within(await dialog.findByRole('region', { name: 'Elementary' }));
     await nameAddedItem(dialog, 'Team', 'Robo Hawks');
     expect(api.save).not.toHaveBeenCalled();

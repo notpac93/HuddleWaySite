@@ -113,7 +113,6 @@
     if (kind === 'division') {
       const division = makeGameDivision(name);
       divisionGroups = [...divisionGroups, division];
-      selectDivision(division.id);
     } else if (group) {
       if (kind === 'team') group.teams = [...group.teams, { ...newDivisionTeam(), name }];
       else {
@@ -123,6 +122,7 @@
       divisionGroups = divisionGroups;
     }
     flushSync();
+    if (kind === 'division') divisionPicker.lastElementChild?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
     addButton.focus({ preventScroll: true });
   }
   function dismissEditor() {

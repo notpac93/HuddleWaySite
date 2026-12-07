@@ -8,7 +8,7 @@
   export let showGameActions = true;
   export let unscored: boolean[] = [];
   export let onScore: (participant: number, delta: number, playerId?: string) => void;
-  export let onAction: (action: 'start' | 'finish' | 'undo') => void;
+  export let onAction: (action: 'start' | 'undo') => void;
   let selected = 0;
   let expanded: number | null = null;
   let playerId: string | undefined;
@@ -22,7 +22,6 @@
   $: roster = board.players?.[selected] || [];
   $: selectedPlayer = roster.find(p => p.id === playerId);
   $: bucket = selectedPlayer ? selectedPlayer.points : board.scores[selected] - roster.reduce((sum, p) => sum + p.points, 0);
-  let confirmingFinish = false;
   $: if (selected >= board.names.length) selected = 0;
   $: live = board.status === 'live';
 </script>
@@ -49,8 +48,7 @@
         <button type="button" class="score-plus-two" aria-label="Add 2 points" disabled={busy} on:click={() => onScore(selected, 2, playerId)}>+2</button>
         <button type="button" class="score-plus-three" aria-label="Add 3 points" disabled={busy} on:click={() => onScore(selected, 3, playerId)}>+3</button>
       </div>
-      {#if showGameActions}<footer><button type="button" class="score-text-button" disabled={busy || !undoAvailable} on:click={() => onAction('undo')}>Undo</button><button type="button" class="score-text-button" disabled={busy} on:click={() => confirmingFinish = !confirmingFinish}>Finish</button></footer>{/if}
-      {#if confirmingFinish}<div class="score-finish"><strong>End game?</strong><button type="button" class="crm-ui-button-secondary" disabled={busy} on:click={() => confirmingFinish = false}>Keep live</button><button type="button" class="crm-ui-button-primary" disabled={busy} on:click={() => onAction('finish')}>End game</button></div>{/if}
+      {#if showGameActions}<footer><button type="button" class="score-text-button" disabled={busy || !undoAvailable} on:click={() => onAction('undo')}>Undo</button></footer>{/if}
     {:else if board.status === 'draft' && showGameActions}
       <button type="button" class="crm-ui-button-primary score-start" disabled={busy} on:click={() => onAction('start')}>● Start live</button>
     {/if}

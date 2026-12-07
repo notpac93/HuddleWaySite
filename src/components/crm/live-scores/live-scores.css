@@ -37,6 +37,11 @@
 .score-start { display:block; width:100%; min-height:56px; }
 .score-finish { display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding-top:14px; border-top:1px solid #e2e8f0; }
 .score-finish strong { flex:1; }
+.live-scores-workspace.has-live-footer { display:flex; flex-direction:column; padding-bottom:0; }
+.has-live-footer > .score-workspace-content { flex:none; padding-bottom:12px; }
+.score-live-footer { position:sticky; bottom:0; z-index:1; flex:none; margin-top:auto; display:grid; justify-items:end; gap:4px; padding:4px 12px; border:1px solid var(--crm-border,#d6e0eb); border-radius:14px 14px 0 0; background:var(--crm-surface,#fff); color:var(--crm-text,#172536); }
+.score-live-footer .score-finish { width:100%; border:0; padding:4px 0; }
+.score-live-footer .score-finish button { width:auto; }
 .score-empty { display:flex; flex-direction:column; align-items:center; gap:18px; padding:56px 20px; text-align:center; border:1px solid #dbe2ea; border-radius:24px; background:var(--crm-surface,#fff); }
 .score-empty h3 { margin:0; font-size:1.3rem; font-weight:650; }
 .score-error { padding:12px 16px; border:1px solid #fecaca; border-radius:14px; color:#991b1b; background:#fff5f5; margin-bottom:12px; }

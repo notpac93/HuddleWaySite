@@ -42,6 +42,7 @@
   let loadingSequence = 0;
   let consumedLaunch = 0;
   let undo: Record<string, { participant: number; delta: number; playerId?: string; revision: number }> = {};
+  let finishingBoardId = '';
   $: authorized = ['owner', 'editor', 'platform_admin'].includes($activeTenantRole || '');
   $: canManageEvents = $activeTenantRole === 'owner';
   $: teamChallenges = $tenantIdStore === 'stem-it-up-sports';
@@ -51,7 +52,9 @@
   $: groups = groupScoreEvents(boards, canManageEvents ? results : [], eventOptions);
   $: activeEvent = groups.find(group => group.key === selectedEvent) ?? groups[0];
   $: activeDivision = activeEvent?.divisions.find(division => division.key === selectedDivision) ?? activeEvent?.divisions[0];
-  $: liveChallengeBoard = activeDivision?.boards.find(board => board.status === 'live');
+  $: activeLiveBoards = activeDivision?.boards.filter(board => board.status === 'live') ?? [];
+  $: liveChallengeBoard = activeLiveBoards[0];
+  $: if (finishingBoardId && !activeLiveBoards.some(board => board.id === finishingBoardId)) finishingBoardId = '';
   $: challengeNames = activeDivision?.results?.teams.flatMap(team => team.challenges.map(challenge => challenge.name.trim().replace(/\s+/g, ' ').toLowerCase())) ?? [];
   $: firstScoreLabel = challengeNames.length ? (challengeNames.includes('challenge 1') ? 'Game score' : 'Challenge 1') : 'Teams';
   $: editingResult = results.find(event => event.id === resultEditEventId);
@@ -248,7 +251,7 @@
   });
 </script>
 
-<section class="live-scores-workspace" aria-labelledby="live-scores-title">
+<section class="live-scores-workspace" class:has-live-footer={authorized && !blocked && !creating && !loading && activeLiveBoards.length > 0} aria-labelledby="live-scores-title">
   {#if creating && authorized && !blocked}
     {#key scope}
       {#await import('./live-scores/NewLiveScoreGame.svelte') then module}
@@ -262,6 +265,7 @@
       {/await}
     {/key}
   {:else}
+  <div class="score-workspace-content">
   <header class="score-workspace-header">
     <h2 class="crm-ui-page-title" id="live-scores-title">Live Scores</h2>
     {#if authorized}
@@ -318,6 +322,19 @@
     {:else if !blocked}
       <div class="score-empty"><h3>Start your first {teamChallenges ? 'challenge' : 'game'}</h3></div>
     {/if}
+  {/if}
+  </div>
+  {#if authorized && !blocked && !loading && activeLiveBoards.length}
+    <footer class="score-live-footer" aria-label="Live game actions">
+      {#each activeLiveBoards as board (board.id)}
+        {#if finishingBoardId === board.id}
+          <div class="score-finish"><strong>End game?</strong><button type="button" class="crm-ui-button-secondary" disabled={busy} on:click={() => finishingBoardId = ''}>Keep live</button><button type="button" class="crm-ui-button-primary" disabled={busy} on:click={() => action(board, 'finish')}>End game</button></div>
+        {:else}
+          <button type="button" class="score-text-button" aria-label={activeLiveBoards.length === 1 ? 'Finish' : 'Finish ' + board.title}
+            disabled={busy} on:click={() => finishingBoardId = board.id}>Finish</button>
+        {/if}
+      {/each}
+    </footer>
   {/if}
   {/if}
 </section>
