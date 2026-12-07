@@ -24,6 +24,19 @@ import type { LiveScoreBoard } from '../../src/lib/api/LiveScoresApi';
 const tenant = tenantIdStore as Writable<string>;
 const role = activeTenantRole as Writable<string>;
 async function chooseAdd(dialog: ReturnType<typeof within>, name: string) {
+  const trigger = dialog.queryByRole('button', { name: '+ Add' });
+  if (trigger) {
+    await fireEvent.click(trigger);
+    const action = dialog.getByRole('button', { name });
+    await fireEvent.pointerDown(action, { pointerType: 'touch' });
+    // iOS can move focus off the trigger before it dispatches the tap's click.
+    await fireEvent.focusOut(trigger, { relatedTarget: dialog.getByLabelText('Event name') });
+    expect(action).toBeVisible();
+    await fireEvent.pointerUp(action, { pointerType: 'touch' });
+    await fireEvent.click(action);
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    return;
+  }
   const summary = dialog.getByText(/^\+ Add/);
   await fireEvent.click(summary);
   const details = summary.closest('details');

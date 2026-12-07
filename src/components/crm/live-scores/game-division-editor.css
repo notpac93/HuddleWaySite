@@ -49,7 +49,13 @@
 
 .score-edit-divisions { display: grid; gap: 12px; margin-block: 12px; }
 .score-division-toolbar { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.score-game-editor .score-division-toolbar { position: relative; z-index: 1; }
+.score-editor-add-trigger { flex: none; margin-inline-start: auto; white-space: nowrap; }
+.score-editor-add-actions:not([hidden]) { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 4px; }
+.score-editor-add-actions button {
+  min-height: 44px; padding: 6px 10px; border: 1px solid var(--crm-border, #d6e0eb); border-radius: 8px;
+  background: var(--crm-surface, #fff); color: var(--crm-text, #172536); white-space: nowrap; font: inherit; font-weight: 650;
+}
+.score-editor-add-actions button:hover:not(:disabled) { background: var(--crm-brand-surface, #edf5ff); }
 .score-add-menu { position: relative; flex: none; margin-inline-start: auto; }
 .score-add-menu summary { display: flex; align-items: center; justify-content: center; gap: .4rem; list-style: none; white-space: nowrap; }
 .score-add-menu summary::-webkit-details-marker { display: none; }

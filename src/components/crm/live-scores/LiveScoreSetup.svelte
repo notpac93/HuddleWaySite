@@ -60,7 +60,8 @@
     : group.name === initialDivisionName)?.id ?? divisionGroups[0].id;
   let divisionPicker: HTMLElement;
   let divisionEditor: HTMLElement;
-  let addMenu: HTMLDetailsElement;
+  let addMenuOpen = false;
+  let addButton: HTMLButtonElement;
   let editingDivisionName = false;
   let validationError = '';
   $: locked = resultOnly || Boolean(board?.started || board?.status === 'live' || board?.status === 'final');
@@ -110,8 +111,14 @@
     divisionEditor.querySelector<HTMLInputElement>(`#score-challenge-${challenge.id}`)?.focus();
   }
   function runAdd(action: () => void) {
-    addMenu.open = false;
+    addMenuOpen = false;
     action();
+  }
+  function dismissEditor() {
+    if (addMenuOpen) {
+      addMenuOpen = false;
+      addButton.focus();
+    } else if (!busy) onClose();
   }
   function removeDivision(index: number) {
     const next = divisionGroups[index - 1];
@@ -195,7 +202,7 @@
 </script>
 <svelte:head><link rel="stylesheet" href={divisionEditorStyles} /></svelte:head>
 <div class="score-modal-backdrop" use:scoreModalViewport use:scoreModalScroll use:workspaceOverlay>
-  <div class="score-modal score-game-editor" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="score-setup-title" use:modalFocus={{ onEscape: () => { if (!busy) onClose(); }, initialFocusSelector: board ? 'header button' : 'input' }}>
+  <div class="score-modal score-game-editor" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="score-setup-title" use:modalFocus={{ onEscape: dismissEditor, initialFocusSelector: board ? 'header button' : 'input' }}>
     <form on:submit|preventDefault={submit}>
       <header><h2 id="score-setup-title">{resultOnly ? 'Edit final results' : isFinal ? 'Final score' : board ? (teamChallenges ? 'Challenge details' : 'Game details') : 'New game'}</h2><button type="button" class="score-icon" aria-label={teamChallenges && board ? 'Close challenge setup' : 'Close game setup'} disabled={busy} on:click={onClose}>×</button></header>
       <label>Event name<input required maxlength="80" bind:value={title} readonly={!canManageEvents && Boolean(board?.scoringEventId)} /></label>
@@ -211,27 +218,20 @@
               {#each divisionGroups as group, i (group.id)}
                 <button type="button" class="score-division-pill" aria-pressed={selectedDivisionId === group.id}
                   title={group.id === selectedDivisionId && group.challenges.length ? 'Edit division name' : group.name.trim()}
-                  disabled={busy} on:click={() => selectDivision(group.id, group.id === selectedDivisionId && !!group.challenges.length)}>{group.name.trim() || `Division ${i + 1}`}</button>
+                  disabled={busy} on:click={() => {
+                    addMenuOpen = false;
+                    selectDivision(group.id, group.id === selectedDivisionId && !!group.challenges.length);
+                  }}>{group.name.trim() || `Division ${i + 1}`}</button>
               {/each}
             </div>
-            <!-- svelte-ignore a11y_no_noninteractive_element_interactions (Handle Escape from the native disclosure's controls.) -->
-            <details class="score-add-menu" bind:this={addMenu} on:focusout={event => {
-              if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget as Node)) event.currentTarget.open = false;
-            }} on:keydown={event => {
-              if (event.key === 'Escape' && addMenu.open) {
-                event.preventDefault();
-                event.stopPropagation();
-                addMenu.open = false;
-                addMenu.querySelector('summary')?.focus();
-              }
-            }}>
-              <summary class="crm-ui-button-secondary">+ Add <span aria-hidden="true">⌄</span></summary>
-              <div role="group" aria-label="Add to Live Scores">
-                <button type="button" disabled={busy || divisionGroups.length >= 50} on:click={() => runAdd(addDivision)}>Add division</button>
-                <button type="button" disabled={busy || !selectedGroup || selectedGroup.teams.length >= (resultOnly ? 500 : scoreBoardTeamLimit(selectedGroup.board))} on:click={() => runAdd(addTeam)}>Add team</button>
-                <button type="button" disabled={busy || !selectedGroup || selectedGroup.challenges.length >= 100} on:click={() => runAdd(addChallenge)}>Add challenge</button>
-              </div>
-            </details>
+            <button type="button" class="crm-ui-button-secondary score-editor-add-trigger" bind:this={addButton}
+              disabled={busy} aria-expanded={addMenuOpen} aria-controls="score-editor-add-actions"
+              on:click={() => addMenuOpen = !addMenuOpen}>+ Add <span aria-hidden="true">⌄</span></button>
+          </div>
+          <div id="score-editor-add-actions" class="score-editor-add-actions" role="group" aria-label="Add to Live Scores" hidden={!addMenuOpen}>
+            <button type="button" disabled={busy || divisionGroups.length >= 50} on:click={() => runAdd(addDivision)}>Add division</button>
+            <button type="button" disabled={busy || !selectedGroup || selectedGroup.teams.length >= (resultOnly ? 500 : scoreBoardTeamLimit(selectedGroup.board))} on:click={() => runAdd(addTeam)}>Add team</button>
+            <button type="button" disabled={busy || !selectedGroup || selectedGroup.challenges.length >= 100} on:click={() => runAdd(addChallenge)}>Add challenge</button>
           </div>
           {#each divisionGroups as group, i (group.id)}
             {#if group.id === selectedDivisionId}
