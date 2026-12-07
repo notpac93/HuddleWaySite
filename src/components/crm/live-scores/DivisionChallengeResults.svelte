@@ -1,17 +1,46 @@
 <script lang="ts">
-  import type { ScoringDivision } from '../../../lib/api/ScoreEventsApi';
+  import type { LiveScoreBoard } from '../../../lib/api/LiveScoresApi';
+  import type { ScoringChallenge, ScoringDivision, ScoringTeam } from '../../../lib/api/ScoreEventsApi';
   import CopiedDivisionResults from './CopiedDivisionResults.svelte';
+  import LiveScoreControl from './LiveScoreControl.svelte';
 
   export let division: ScoringDivision;
+  export let showOverall = true;
+  export let liveBoard: LiveScoreBoard | undefined = undefined;
+  export let busy = false;
+  export let onScore: (teamId: string, challenge: ScoringChallenge, delta: number) => void = () => {};
   $: challenges = [...new Map(division.teams.flatMap(team => team.challenges)
     .map(challenge => [key(challenge.name), challenge.name])).entries()];
   const key = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase();
+
+  function challengeRoster(teams: ScoringTeam[], nameKey: string) {
+    return teams.flatMap(team => {
+      const challenge = team.challenges.find(item => key(item.name) === nameKey);
+      return challenge ? [{ team, challenge }] : [];
+    });
+  }
 </script>
 
-{#if division.teams.some(team => team.copiedScores?.length)}
-  <CopiedDivisionResults {division} />
+{#if liveBoard && challenges.length}
+  {#each challenges as [nameKey, name] (nameKey)}
+    {@const roster = challengeRoster(division.teams, nameKey)}
+    <section class="score-challenge-card" aria-label={name}>
+      <h3>{name}</h3>
+      <LiveScoreControl board={{ ...liveBoard, players: undefined, names: roster.map(row => row.team.name),
+        scores: roster.map(row => row.challenge.score ?? 0) }} unscored={roster.map(row => row.challenge.score == null)}
+        teamChallenges showGameActions={false} {busy} onAction={() => {}}
+        onScore={(i, delta) => onScore(roster[i].team.id, roster[i].challenge, delta)} />
+      {#each roster as {team} (team.id)}
+        {#each team.copiedScores?.filter(score => score.challenge && key(score.title) === nameKey) ?? [] as score (score.id)}
+          <p class="score-history-value">{team.name} · {score.sourceName} <strong>{score.score}</strong></p>
+        {/each}
+      {/each}
+    </section>
+  {/each}
+{:else if division.teams.some(team => team.copiedScores?.length)}
+  <CopiedDivisionResults {division} showRoster={showOverall} />
 {:else}
-{#if !challenges.length || division.teams.some(team => team.score != null)}
+{#if showOverall && (!challenges.length || division.teams.some(team => team.score != null))}
   <div class="score-teams score-result-teams">
     {#if challenges.length}<h4>Overall scores</h4>{/if}
     {#each division.teams as team (team.id)}
@@ -38,5 +67,6 @@
 
 <style>
   .score-result-section + .score-result-section { border-top: 1px solid var(--crm-border, #d6e0eb); padding-top: 12px; }
+  .score-history-value { display: flex; justify-content: space-between; gap: 8px; margin: 8px 0; }
   h4 { margin: 0; }
 </style>

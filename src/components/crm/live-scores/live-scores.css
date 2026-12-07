@@ -14,6 +14,7 @@
 .score-card-divisions button[aria-pressed="true"] { background:var(--crm-brand-control,#003366); color:var(--crm-on-primary,#fff); }
 .score-card-toolbar .score-icon { height:44px; width:44px; flex:none; color:var(--crm-brand-link,#003366); }
 .score-control h3 { margin:12px 0 8px; font-size:1rem; font-weight:700; }
+.score-challenge-card { border-top:1px solid var(--crm-border,#d6e0eb); margin-top:12px; padding-top:4px; }
 .score-no-teams { margin:0; }
 .score-result-teams:only-child { margin-bottom:0; }
 .score-result-team { display:grid; gap:4px; padding:9px 12px; border:1px solid var(--crm-border,#d6e0eb); border-radius:13px; background:var(--crm-brand-surface,#edf3fa); color:var(--crm-on-brand-surface,#172536); }

@@ -5,11 +5,10 @@
   import { registerLiveRefresh } from '../../lib/crm/liveRefresh';
   import { liveScoresApi, type LiveScoreBoard, type ScoreEvent } from '../../lib/api/LiveScoresApi';
   import { BackendApiError } from '../../lib/api/BackendApi';
-  import { scoreEventsApi, type DivisionScores, type ScoringEvent } from '../../lib/api/ScoreEventsApi';
+  import { scoreEventsApi, type DivisionScores, type ScoringChallenge, type ScoringDivision, type ScoringEvent } from '../../lib/api/ScoreEventsApi';
   import { groupScoreEvents } from './live-scores/scoreEventGroups';
   import LiveScoreControl from './live-scores/LiveScoreControl.svelte';
   import DivisionChallengeResults from './live-scores/DivisionChallengeResults.svelte';
-  import CopiedDivisionResults from './live-scores/CopiedDivisionResults.svelte';
   import './live-scores/live-scores.css';
 
   export let launch: { token: number; scope: string; event: ScoreEvent | null } | null = null;
@@ -52,6 +51,9 @@
   $: groups = groupScoreEvents(boards, canManageEvents ? results : [], eventOptions);
   $: activeEvent = groups.find(group => group.key === selectedEvent) ?? groups[0];
   $: activeDivision = activeEvent?.divisions.find(division => division.key === selectedDivision) ?? activeEvent?.divisions[0];
+  $: liveChallengeBoard = activeDivision?.boards.find(board => board.status === 'live');
+  $: challengeNames = activeDivision?.results?.teams.flatMap(team => team.challenges.map(challenge => challenge.name.trim().replace(/\s+/g, ' ').toLowerCase())) ?? [];
+  $: firstScoreLabel = challengeNames.length ? (challengeNames.includes('challenge 1') ? 'Game score' : 'Challenge 1') : 'Teams';
   $: editingResult = results.find(event => event.id === resultEditEventId);
   $: if (mounted && loadedScope === scope && scope && !loading && !error && launch && launch.scope === scope && launch.token !== consumedLaunch) consumeLaunch(launch);
 
@@ -172,6 +174,27 @@
   function scoreValues(board: LiveScoreBoard, participant: number, delta: number, playerId?: string) {
     return { action: 'score', participant, delta, playerId, ...(board.rosterRevision ? { rosterRevision: board.rosterRevision } : {}) };
   }
+  async function adjustChallenge(event: ScoringEvent, division: ScoringDivision, teamId: string, challenge: ScoringChallenge, delta: number) {
+    if (!canManageEvents || !liveChallengeBoard || busy || blocked) return;
+    const score = (challenge.score ?? 0) + delta;
+    if (score < 0 || score > 999999) return;
+    const gen = generation;
+    busy = true;
+    error = '';
+    try {
+      await scoreEventsApi.mutate($tenantIdStore, crypto.randomUUID(), {
+        action: 'score.set', eventId: event.id, revision: event.revision, divisionId: division.id,
+        teamId, challengeId: challenge.id, score,
+      });
+      if (gen === generation) await loadResults();
+    } catch (cause) {
+      if (gen !== generation) return;
+      error = cause instanceof Error ? cause.message : 'The challenge score could not be saved.';
+      if (cause instanceof BackendApiError && cause.code === 'stale_score_event') await loadResults();
+    } finally {
+      if (gen === generation) busy = false;
+    }
+  }
   async function mutate(values: Record<string, unknown>, board?: LiveScoreBoard, score?: { participant: number; delta: number; playerId?: string }) {
     if (!authorized || blocked || busy || !scope) return;
     const gen = generation, tenant = $tenantIdStore;
@@ -214,7 +237,11 @@
   }
   onMount(() => {
     mounted = true;
-    const poll = () => { if (!document.hidden && !busy && !setup && !creating && !blocked) void load(); };
+    const poll = () => {
+      if (document.hidden || busy || setup || editingResult || creating || blocked) return;
+      void load();
+      if (liveChallengeBoard && challengeNames.length && canManageEvents) void loadResults();
+    };
     const timer = window.setInterval(poll, 3000);
     const stopRefresh = registerLiveRefresh(load);
     return () => { mounted = false; generation++; window.clearInterval(timer); stopRefresh(); };
@@ -270,7 +297,7 @@
           {/if}
           <button class="score-icon" type="button" aria-label={'Edit ' + activeEvent.name} disabled={busy} on:click={editSelected}>✎</button>
         </div>
-        <h3>Teams</h3>
+        {#if activeDivision?.boards.length || !challengeNames.length}<h3>{firstScoreLabel}</h3>{/if}
         {#each activeDivision?.boards ?? [] as board (board.id)}
           <LiveScoreControl {board} {busy} {teamChallenges} canEdit={!blocked}
             undoAvailable={undo[board.id]?.revision === board.revision}
@@ -279,11 +306,10 @@
         {/each}
         {#if activeDivision?.results?.teams.length}
           {#key activeDivision.results.id}
-            {#if activeDivision.boards.some(board => board.rosterFromHistory)}
-              <CopiedDivisionResults division={activeDivision.results} showRoster={false} />
-            {:else}
-              <DivisionChallengeResults division={activeDivision.results} />
-            {/if}
+            {@const division = activeDivision.results}
+            <DivisionChallengeResults {division} showOverall={!activeDivision.boards.length || !challengeNames.length && !activeDivision.boards.some(board => board.rosterFromHistory)}
+              liveBoard={liveChallengeBoard} {busy}
+              onScore={(teamId, challenge, delta) => activeEvent?.results && void adjustChallenge(activeEvent.results, division, teamId, challenge, delta)} />
           {/key}
         {:else if !activeDivision?.boards.length}
           <p class="score-no-teams">No teams yet.</p>

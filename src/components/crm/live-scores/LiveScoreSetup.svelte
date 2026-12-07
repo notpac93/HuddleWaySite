@@ -62,6 +62,10 @@
   let divisionEditor: HTMLElement;
   let addMenuOpen = false;
   let addButton: HTMLButtonElement;
+  let adding: 'division' | 'team' | 'challenge' | null = null;
+  let addedName = '';
+  let addInput: HTMLInputElement;
+  $: addedNameLabel = adding ? `${adding[0].toUpperCase()}${adding.slice(1)} name` : '';
   let editingDivisionName = false;
   let validationError = '';
   $: locked = resultOnly || Boolean(board?.started || board?.status === 'live' || board?.status === 'final');
@@ -84,39 +88,49 @@
     divisionPicker?.querySelector('[aria-pressed="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
     if (focusName) divisionEditor?.querySelector<HTMLInputElement>('.score-division-field input')?.focus();
   }
-  function addDivision() {
-    const group = makeGameDivision('');
-    divisionGroups = [...divisionGroups, group];
-    selectDivision(group.id, true);
-  }
-  function addTeam() {
-    const group = selectedGroup;
-    if (!group) return;
-    const team = newDivisionTeam();
+  function runAdd(kind: NonNullable<typeof adding>) {
     flushSync(() => {
-      group.teams = [...group.teams, team];
-      divisionGroups = divisionGroups;
+      addMenuOpen = false;
+      adding = kind;
+      addedName = '';
     });
-    divisionEditor.querySelector<HTMLInputElement>(`[data-score-team="${team.id}"]`)?.focus();
+    addInput.focus();
   }
-  function addChallenge() {
+  function finishAdd() {
+    const name = addedName.trim();
+    if (!adding || !name) return;
     const group = selectedGroup;
-    if (!group) return;
-    const challenge = { id: crypto.randomUUID(), name: '', scores: {} };
-    flushSync(() => {
-      group.challenges = [...group.challenges, challenge];
-      if (!group.name.trim()) editingDivisionName = true;
+    const names = adding === 'division' ? divisionGroups.map(item => item.name) :
+      (adding === 'team' ? group?.teams : group?.challenges)?.map(item => item.name);
+    if (names?.some(existing => nameKey(existing) === nameKey(name))) {
+      validationError = `Enter a different name for this ${adding}.`;
+      addInput.focus();
+      return;
+    }
+    validationError = '';
+    const kind = adding;
+    adding = null;
+    if (kind === 'division') {
+      const division = makeGameDivision(name);
+      divisionGroups = [...divisionGroups, division];
+      selectDivision(division.id);
+    } else if (group) {
+      if (kind === 'team') group.teams = [...group.teams, { ...newDivisionTeam(), name }];
+      else {
+        group.challenges = [...group.challenges, { id: crypto.randomUUID(), name, scores: {} }];
+        if (!group.name.trim()) editingDivisionName = true;
+      }
       divisionGroups = divisionGroups;
-    });
-    divisionEditor.querySelector<HTMLInputElement>(`#score-challenge-${challenge.id}`)?.focus();
-  }
-  function runAdd(action: () => void) {
-    addMenuOpen = false;
-    action();
+    }
+    flushSync();
+    addButton.focus({ preventScroll: true });
   }
   function dismissEditor() {
-    if (addMenuOpen) {
+    if (adding || addMenuOpen) {
+      adding = null;
       addMenuOpen = false;
+      validationError = '';
+      flushSync();
       addButton.focus();
     } else if (!busy) onClose();
   }
@@ -156,7 +170,7 @@
     scores: group.teams.map(team => challenge.scores[team.id] ?? null),
   }));
   function submit() {
-    if (busy) return;
+    if (busy || adding) return;
     const normalizedName = nameKey(title);
     validationError = '';
     const matchingEvents = events.filter(item => normalizedName && nameKey(item.title) === normalizedName);
@@ -218,20 +232,32 @@
               {#each divisionGroups as group, i (group.id)}
                 <button type="button" class="score-division-pill" aria-pressed={selectedDivisionId === group.id}
                   title={group.id === selectedDivisionId && group.challenges.length ? 'Edit division name' : group.name.trim()}
-                  disabled={busy} on:click={() => {
+                  disabled={busy || !!adding} on:click={() => {
                     addMenuOpen = false;
                     selectDivision(group.id, group.id === selectedDivisionId && !!group.challenges.length);
                   }}>{group.name.trim() || `Division ${i + 1}`}</button>
               {/each}
             </div>
-            <button type="button" class="crm-ui-button-secondary score-editor-add-trigger" bind:this={addButton}
-              disabled={busy} aria-expanded={addMenuOpen} aria-controls="score-editor-add-actions"
-              on:click={() => addMenuOpen = !addMenuOpen}>+ Add <span aria-hidden="true">⌄</span></button>
-          </div>
-          <div id="score-editor-add-actions" class="score-editor-add-actions" role="group" aria-label="Add to Live Scores" hidden={!addMenuOpen}>
-            <button type="button" disabled={busy || divisionGroups.length >= 50} on:click={() => runAdd(addDivision)}>Add division</button>
-            <button type="button" disabled={busy || !selectedGroup || selectedGroup.teams.length >= (resultOnly ? 500 : scoreBoardTeamLimit(selectedGroup.board))} on:click={() => runAdd(addTeam)}>Add team</button>
-            <button type="button" disabled={busy || !selectedGroup || selectedGroup.challenges.length >= 100} on:click={() => runAdd(addChallenge)}>Add challenge</button>
+            {#if adding}
+              <div class="score-editor-add-inline" role="group" aria-label={'New ' + adding}>
+                <input bind:this={addInput} bind:value={addedName} aria-label={addedNameLabel} placeholder={addedNameLabel}
+                  maxlength={adding === 'team' ? resultOnly || selectedGroup?.board?.importedFromCsv || selectedGroup?.board?.rosterFromHistory ? 160 : 40 : 80} on:keydown={event => {
+                    if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); finishAdd(); }
+                  }} />
+                <button type="button" class="crm-ui-button-primary" disabled={!addedName.trim()} on:click={finishAdd}>Done</button>
+                <button type="button" class="score-icon" aria-label="Cancel adding" on:click={dismissEditor}>×</button>
+              </div>
+            {/if}
+            <div class="score-add-menu">
+              <button type="button" class="crm-ui-button-secondary score-editor-add-trigger" bind:this={addButton}
+                disabled={busy || !!adding} aria-expanded={addMenuOpen} aria-controls="score-editor-add-actions"
+                on:click={() => addMenuOpen = !addMenuOpen}>+ Add <span aria-hidden="true">⌄</span></button>
+              <div id="score-editor-add-actions" role="group" aria-label="Add to Live Scores" hidden={!addMenuOpen}>
+                <button type="button" disabled={busy || divisionGroups.length >= 50} on:click={() => runAdd('division')}>Add division</button>
+                <button type="button" disabled={busy || !selectedGroup || selectedGroup.teams.length >= (resultOnly ? 500 : scoreBoardTeamLimit(selectedGroup.board))} on:click={() => runAdd('team')}>Add team</button>
+                <button type="button" disabled={busy || !selectedGroup || selectedGroup.challenges.length >= 100} on:click={() => runAdd('challenge')}>Add challenge</button>
+              </div>
+            </div>
           </div>
           {#each divisionGroups as group, i (group.id)}
             {#if group.id === selectedDivisionId}
@@ -256,7 +282,7 @@
       {/if}
       {#if !locked}<fieldset><legend>Display</legend><div class="score-display-options"><button type="button" aria-pressed={display === 'duel'} disabled={teamCount !== 2} on:click={() => display = 'duel'}><span aria-hidden="true">▯ ▯</span>1v1</button><button type="button" aria-pressed={display === 'bars'} on:click={() => display = 'bars'}><span aria-hidden="true">▂ ▆ ▃</span>Bars</button></div></fieldset>{/if}
       {#if validationError || error}<p role="alert" class="score-error">{validationError || error}</p>{/if}
-      <footer><button type="button" class="crm-ui-button-secondary" disabled={busy} on:click={onClose}>Cancel</button><button class="crm-ui-button-primary" disabled={busy}>{busy ? 'Saving…' : isFinal ? 'Save final' : board ? 'Save' : 'Create game'}</button></footer>
+      <footer><button type="button" class="crm-ui-button-secondary" disabled={busy} on:click={onClose}>Cancel</button><button class="crm-ui-button-primary" disabled={busy || !!adding}>{busy ? 'Saving…' : isFinal ? 'Save final' : board ? 'Save' : 'Create game'}</button></footer>
     </form>
   </div>
 </div>
