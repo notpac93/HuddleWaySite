@@ -55,8 +55,8 @@
   $: activeLiveBoards = activeDivision?.boards.filter(board => board.status === 'live') ?? [];
   $: liveChallengeBoard = activeLiveBoards[0];
   $: if (finishingBoardId && !activeLiveBoards.some(board => board.id === finishingBoardId)) finishingBoardId = '';
-  $: challengeNames = activeDivision?.results?.teams.flatMap(team => team.challenges.map(challenge => challenge.name.trim().replace(/\s+/g, ' ').toLowerCase())) ?? [];
-  $: firstScoreLabel = challengeNames.length ? (challengeNames.includes('challenge 1') ? 'Game score' : 'Challenge 1') : 'Teams';
+  $: challengeNames = [...(activeDivision?.results?.emptyChallenges ?? []), ...(activeDivision?.results?.teams.flatMap(team => team.challenges.map(challenge => challenge.name)) ?? [])].map(name => name.trim().replace(/\s+/g, ' ').toLowerCase());
+  $: legacyScoreLabel = challengeNames.length ? (challengeNames.includes('challenge 1') ? 'Game score' : 'Challenge 1') : 'Teams';
   $: editingResult = results.find(event => event.id === resultEditEventId);
   $: if (mounted && loadedScope === scope && scope && !loading && !error && launch && launch.scope === scope && launch.token !== consumedLaunch) consumeLaunch(launch);
 
@@ -134,7 +134,7 @@
     await Promise.all([loadResults(), load()]);
   }
   function editSelected() {
-    const board = activeDivision?.boards[0] ?? (!activeDivision?.results?.teams.length ? activeEvent?.divisions.flatMap(division => division.boards)[0] : undefined);
+    const board = activeDivision?.boards[0] ?? (!(activeDivision?.results?.teams.length || activeDivision?.results?.emptyChallenges?.length) ? activeEvent?.divisions.flatMap(division => division.boards)[0] : undefined);
     if (board) {
       editing = canManageEvents && board.divisionParentBoardId ? boards.find(item => item.id === board.divisionParentBoardId) ?? null : board;
       if (!editing) { error = 'The parent game could not be loaded. Refresh and try again.'; return; }
@@ -301,14 +301,15 @@
           {/if}
           <button class="score-icon" type="button" aria-label={'Edit ' + activeEvent.name} disabled={busy} on:click={editSelected}>✎</button>
         </div>
-        {#if activeDivision?.boards.length || !challengeNames.length}<h3>{firstScoreLabel}</h3>{/if}
+        {#if !activeDivision?.boards.length && !challengeNames.length}<h3>Teams</h3>{/if}
         {#each activeDivision?.boards ?? [] as board (board.id)}
+          {#if board.primaryChallengeName !== null}<h3>{board.primaryChallengeName ?? legacyScoreLabel}</h3>{/if}
           <LiveScoreControl {board} {busy} {teamChallenges} canEdit={!blocked}
             undoAvailable={undo[board.id]?.revision === board.revision}
             onScore={(participant, delta, playerId) => void mutate(scoreValues(board, participant, delta, playerId), board, { participant, delta, playerId })}
             onAction={name => action(board, name)} />
         {/each}
-        {#if activeDivision?.results?.teams.length}
+        {#if activeDivision?.results && (activeDivision.results.teams.length || activeDivision.results.emptyChallenges?.length)}
           {#key activeDivision.results.id}
             {@const division = activeDivision.results}
             <DivisionChallengeResults {division} showOverall={!activeDivision.boards.length || !challengeNames.length && !activeDivision.boards.some(board => board.rosterFromHistory)}

@@ -72,7 +72,7 @@
   $: isFinal = resultOnly || board?.status === 'final';
   $: selectedGroup = divisionGroups.find(group => group.id === selectedDivisionId);
   $: canCorrectScores = board?.status === 'live' || isFinal;
-  $: teamCount = canManageEvents ? divisionGroups[0].teams.length : names.length;
+  $: teamCount = canManageEvents ? divisionGroups[0].teams.filter(team => team.primary).length : names.length;
   $: if (teamCount !== 2 && display === 'duel') display = 'bars';
   const nameLimit = board?.importedFromCsv || board?.rosterFromHistory ? 160 : 40;
   function count(value: number) {
@@ -101,7 +101,7 @@
     if (!adding || !name) return;
     const group = selectedGroup;
     const names = adding === 'division' ? divisionGroups.map(item => item.name) :
-      (adding === 'team' ? group?.teams : group?.challenges)?.map(item => item.name);
+      adding === 'challenge' && group ? [...group.challenges.map(item => item.name), ...(!resultOnly && group.primaryName ? [group.primaryName] : [])] : [];
     if (names?.some(existing => nameKey(existing) === nameKey(name))) {
       validationError = `Enter a different name for this ${adding}.`;
       addInput.focus();
@@ -114,9 +114,24 @@
       const division = makeGameDivision(name);
       divisionGroups = [...divisionGroups, division];
     } else if (group) {
-      if (kind === 'team') group.teams = [...group.teams, { ...newDivisionTeam(), name }];
-      else {
-        group.challenges = [...group.challenges, { id: crypto.randomUUID(), name, scores: {} }];
+      if (kind === 'team') {
+        const existing = group.teams.find(team => nameKey(team.name) === nameKey(name));
+        const team = existing ?? { ...newDivisionTeam(), name };
+        if (existing && (existing.primary || group.primaryName === null) &&
+            group.challenges.every(challenge => challenge.members[existing.id])) {
+          adding = kind;
+          validationError = 'Enter a different name for this team.';
+          flushSync();
+          addInput.focus();
+          return;
+        }
+        if (!existing) group.teams = [...group.teams, team];
+        if (!group.challenges.length && group.primaryName === null) group.primaryName = 'Challenge 1';
+        team.primary = resultOnly || group.primaryName !== null;
+        for (const challenge of group.challenges) challenge.members[team.id] ??= { players: [] };
+      } else {
+        group.challenges = [...group.challenges, { id: crypto.randomUUID(), name,
+          members: Object.fromEntries(activeTeams(group).map(team => [team.id, { players: [] }])) }];
         if (!group.name.trim()) editingDivisionName = true;
       }
       divisionGroups = divisionGroups;
@@ -146,10 +161,9 @@
       let message = '';
       if (!name && (resultOnly || divisionGroups.length > 1 || group.challenges.length)) message = 'Enter a name for this division.';
       else if (names.has(name)) message = 'Enter a different name for each division.';
-      else if ((group === divisionGroups[0] || group.board) && !group.teams.length) message = 'Add at least one team to this division.';
       else if (group.teams.some(team => !team.name.trim())) message = 'Enter a name for each team.';
-      else if (group.challenges.some(challenge => !nameKey(challenge.name))) message = 'Enter a name for each challenge.';
-      else if (new Set(group.challenges.map(challenge => nameKey(challenge.name))).size !== group.challenges.length) {
+      else if (challengeNames(group).some(name => !nameKey(name))) message = 'Enter a name for each challenge.';
+      else if (new Set(challengeNames(group).map(nameKey)).size !== challengeNames(group).length) {
         message = 'Enter a different name for each challenge.';
       }
       else if (!teamChallenges && group.teams.some(team => team.players.some(player => !player.name.trim()))) message = 'Enter a name for each player.';
@@ -165,10 +179,20 @@
     }
     return true;
   }
+  const challengeNames = (group: typeof primary) => [
+    ...(!resultOnly && group.primaryName !== null ? [group.primaryName] : []),
+    ...group.challenges.map(challenge => challenge.name),
+  ];
+  const activeTeams = (group: typeof primary) =>
+    group.teams.filter(team => team.primary || group.challenges.some(challenge => challenge.members[team.id]));
   const challengeValues = (group: typeof primary) => group.challenges.map(challenge => ({
     name: challenge.name.trim(), previousName: challenge.previousName,
-    scores: group.teams.map(team => challenge.scores[team.id] ?? null),
+    included: activeTeams(group).map(team => !!challenge.members[team.id]),
+    scores: activeTeams(group).map(team => challenge.members[team.id]?.score ?? null),
+    ...(!teamChallenges && !resultOnly ? { players: activeTeams(group).map(team => challenge.members[team.id]?.players ?? []) } : {}),
   }));
+  const editsResults = (group: typeof primary) => !!group.challenges.length ||
+    !!group.result?.emptyChallenges?.length || group.result?.teams.some(team => team.challenges.length);
   function submit() {
     if (busy || adding) return;
     const normalizedName = nameKey(title);
@@ -185,7 +209,7 @@
         onSaveResults?.(title.trim(), divisionGroups.map(group => ({
           ...(group.result ? { id: group.result.id } : {}),
           name: group.name.trim(),
-          teams: group.teams.map(team => ({ id: team.resultId, name: team.name.trim(), score: team.score ?? null })),
+          teams: activeTeams(group).map(team => ({ id: team.resultId, name: team.name.trim(), score: team.score ?? null })),
           challenges: challengeValues(group),
         })));
         return;
@@ -194,12 +218,13 @@
         ...(board ? { action: 'edit', revision: board.revision } : {}),
         scoringEvent: { unifiedName: true,
           ...(board?.scoringEventId && board.scoringEventName ? { expectedEventName: board.scoringEventName } : {}),
-          ...(divisionGroups.some(group => group.challenges.length) ? { expectedRevision: scoringResult?.revision ?? null } : {}),
+          ...(divisionGroups.some(editsResults) ? { expectedRevision: scoringResult?.revision ?? null } : {}),
           inlineDivisions: divisionGroups.map(group => ({ name: group.name.trim(),
             ...(group.board ? { boardId: group.board.id, revision: group.board.revision } : {}),
-            ...(group.challenges.length ? { challenges: challengeValues(group), resultDivisionId: group.result?.id } : {}),
-            teams: group.teams.map(team => ({ name: team.name.trim(), origin: team.origin, score: team.score,
-              ...(group.challenges.length && team.resultId ? { resultId: team.resultId } : {}),
+            ...(group.board || group.teams.length || group.challenges.length ? { primaryChallengeName: group.primaryName?.trim() ?? null } : {}),
+            ...(editsResults(group) ? { challenges: challengeValues(group), resultDivisionId: group.result?.id,
+              resultTeams: activeTeams(group).map(team => ({ name: team.name.trim(), id: team.resultId })) } : {}),
+            teams: group.teams.filter(team => team.primary).map(team => ({ name: team.name.trim(), origin: team.origin, score: team.score,
               ...(!teamChallenges ? { players: team.players } : {}) })),
           })),
         },
@@ -230,7 +255,7 @@
           <div class="score-division-toolbar">
             <div class="score-division-picker" role="group" aria-label="Divisions" bind:this={divisionPicker}>
               {#each divisionGroups as group, i (group.id)}
-                <button type="button" class="score-division-pill" aria-pressed={selectedDivisionId === group.id}
+                <button type="button" class="crm-ui-button-secondary score-division-pill" aria-pressed={selectedDivisionId === group.id}
                   title={group.id === selectedDivisionId && group.challenges.length ? 'Edit division name' : group.name.trim()}
                   disabled={busy || !!adding} on:click={() => {
                     addMenuOpen = false;

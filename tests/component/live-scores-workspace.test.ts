@@ -215,6 +215,7 @@ describe('Live Scores workspace', () => {
     expect(middle.getAllByLabelText('Team name')[0]).toHaveValue('HuddleWay');
     await fireEvent.input(middle.getByLabelText('Division name'), { target: { value: 'Junior High' } });
     const huddleway = within(dialog.getByRole('region', { name: 'HuddleWay' }));
+    await fireEvent.click(huddleway.getByRole('button', { name: 'Add player' }));
     await fireEvent.change(huddleway.getByLabelText('Add player name (optional)'), { target: { value: 'Jordan R.' } });
     expect(huddleway.getByLabelText('Player 1 name')).toHaveValue('Jordan R.');
     await fireEvent.click(dialog.getByRole('button', { name: 'Remove Westside' }));
@@ -470,6 +471,45 @@ describe('Live Scores workspace', () => {
       }),
     }));
   });
+  it('edits each challenge roster independently and keeps the first challenge title on save', async () => {
+    const game = board({ division: 'Middle School', scores: [6, 1], status: 'live', started: true,
+      players: [[{ id: 'scored-player', name: 'Alex', points: 3 }], []] });
+    api.list.mockResolvedValue([game]);
+    api.save.mockResolvedValue(game);
+    render(Workspace);
+    await fireEvent.click(await screen.findByRole('button', { name: 'Edit U14 basketball' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Game details' }));
+    const challenge = (name: string) => within(dialog.getByRole('region', { name }));
+    await fireEvent.input(challenge('Challenge 1').getByLabelText('Challenge name'), { target: { value: 'Qualifying' } });
+    await nameAddedItem(dialog, 'Challenge', 'Finals');
+    await nameAddedItem(dialog, 'Challenge', 'Practice');
+    await nameAddedItem(dialog, 'Team', 'Demo Owls');
+    expect(challenge('Qualifying').getByRole('region', { name: 'Demo Owls' })).toBeVisible();
+    await fireEvent.click(challenge('Finals').getByRole('button', { name: 'Remove Demo Owls' }));
+    expect(challenge('Finals').queryByRole('region', { name: 'Demo Owls' })).toBeNull();
+    expect(challenge('Qualifying').getByRole('region', { name: 'Demo Owls' })).toBeVisible();
+    await fireEvent.click(challenge('Qualifying').getByRole('button', { name: 'Remove Westside' }));
+    expect(challenge('Finals').getByRole('region', { name: 'Westside' })).toBeVisible();
+    const primaryTeam = within(challenge('Qualifying').getByRole('region', { name: 'HuddleWay' }));
+    await fireEvent.click(primaryTeam.getByRole('button', { name: 'Add player' }));
+    await fireEvent.click(primaryTeam.getByRole('button', { name: 'Remove player Alex' }));
+    const finalsTeam = within(challenge('Finals').getByRole('region', { name: 'HuddleWay' }));
+    await fireEvent.click(finalsTeam.getByRole('button', { name: 'Add player' }));
+    await fireEvent.change(finalsTeam.getByLabelText('Add player name (optional)'), { target: { value: 'Jordan' } });
+    await fireEvent.input(finalsTeam.getByRole('spinbutton'), { target: { value: '7' } });
+    await fireEvent.click(challenge('Practice').getByRole('button', { name: 'Remove challenge Practice' }));
+    expect(dialog.queryByRole('region', { name: 'Practice' })).toBeNull();
+    await fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(api.save).toHaveBeenCalledWith('tenant-a', expect.objectContaining({
+      scoringEvent: expect.objectContaining({ inlineDivisions: [expect.objectContaining({
+        primaryChallengeName: 'Qualifying',
+        teams: [expect.objectContaining({ name: 'HuddleWay', score: 6, players: [] }), expect.objectContaining({ name: 'Demo Owls' })],
+        challenges: [expect.objectContaining({ name: 'Finals', included: [true, true, false], scores: [7, null, null],
+          players: [[expect.objectContaining({ name: 'Jordan' })], [], []] })],
+      })] }),
+    }), game.id));
+  });
+
   it('keeps the game editor isolated and focuses a new challenge in an unnamed division', async () => {
     api.list.mockResolvedValue([board()]);
     const shell = document.createElement('div');
@@ -482,7 +522,7 @@ describe('Live Scores workspace', () => {
       expect(shell).toHaveClass('score-editor-open');
       await chooseAdd(dialog, 'Add challenge');
       expect(dialog.getByLabelText('Division name')).toBeVisible();
-      const field = dialog.getByLabelText('Challenge name');
+      const field = within(dialog.getByRole('group', { name: 'New challenge' })).getByLabelText('Challenge name');
       expect(field).toHaveFocus();
       await fireEvent.input(field, { target: { value: 'Challenge 2' } });
       const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });

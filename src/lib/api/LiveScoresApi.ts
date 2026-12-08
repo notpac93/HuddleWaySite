@@ -15,6 +15,7 @@ export interface LiveScoreBoard {
   scoringEventName?: string | null;
   scoringDivisionId?: string | null;
   division?: string | null;
+  primaryChallengeName?: string | null;
   divisionBoardIds?: string[];
   divisionParentBoardId?: string;
   inlineDivisionNames?: (string | null)[];
@@ -34,9 +35,10 @@ function validBoard(board: LiveScoreBoard, tenantId: string): boolean {
   return Boolean(board && board.tenantId === tenantId && typeof board.id === 'string' && typeof board.title === 'string'
     && ['draft', 'live', 'final'].includes(board.status) && ['duel', 'bars'].includes(board.display)
     && (board.division == null || typeof board.division === 'string')
+    && (board.primaryChallengeName == null || typeof board.primaryChallengeName === 'string')
     && (board.rosterRevision === undefined || (Number.isInteger(board.rosterRevision) && board.rosterRevision > 0 && board.rosterRevision <= board.revision))
     && Number.isInteger(board.revision) && board.revision >= 0 && Array.isArray(board.names) && Array.isArray(board.scores)
-    && board.names.length >= (board.importedFromCsv || board.rosterFromHistory || board.rosterRevision || board.divisionBoardIds || board.divisionParentBoardId ? 1 : 2)
+    && board.names.length >= (board.primaryChallengeName !== undefined ? 0 : board.importedFromCsv || board.rosterFromHistory || board.rosterRevision || board.divisionBoardIds || board.divisionParentBoardId ? 1 : 2)
     && board.names.length <= scoreBoardTeamLimit(board) && board.names.length === board.scores.length
     && board.names.every(name => typeof name === 'string') && board.scores.every(score => Number.isInteger(score) && score >= 0));
 }

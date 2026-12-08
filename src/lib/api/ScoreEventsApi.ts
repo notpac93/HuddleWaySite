@@ -1,11 +1,14 @@
 import { backendClient } from './backendClient';
 import type { ScoreEventCsvRow } from '../ui/scoreEventCsv';
 
-export type ScoringChallenge = { id: string; name: string; score: number | null };
+import type { LiveScoreBoard } from './LiveScoresApi';
+
+type ChallengePlayers = NonNullable<LiveScoreBoard['players']>[number];
+export type ScoringChallenge = { id: string; name: string; score: number | null; players?: ChallengePlayers };
 export type DirectoryTeam = { id: string; name: string };
 export type CopiedScore = { id: string; title: string; score: number; challenge: boolean; sourceName: string; date: string | null };
 export type ScoringTeam = DirectoryTeam & { directoryId: string | null; score?: number | null; challenges: ScoringChallenge[]; copiedScores?: CopiedScore[] };
-export type ScoringDivision = { id: string; name: string; teams: ScoringTeam[] };
+export type ScoringDivision = { id: string; name: string; teams: ScoringTeam[]; emptyChallenges?: string[] };
 export type ScoringEvent = { id: string; name: string; revision: number; divisions: ScoringDivision[] };
 export type PastGame = { id: string; name: string; date: string | null };
 export type GameCopyPreview = { event: ScoringEvent; fingerprint: string };
@@ -18,7 +21,7 @@ export type DivisionScores = {
   id?: string;
   name: string;
   teams: { id?: string; name: string; score?: number | null }[];
-  challenges: { name: string; previousName?: string; scores: (number | null)[] }[];
+  challenges: { name: string; previousName?: string; scores: (number | null)[]; included?: boolean[]; players?: ChallengePlayers[] }[];
 };
 
 export type ScoreEventCommand =

@@ -9,8 +9,10 @@
   export let liveBoard: LiveScoreBoard | undefined = undefined;
   export let busy = false;
   export let onScore: (teamId: string, challenge: ScoringChallenge, delta: number) => void = () => {};
-  $: challenges = [...new Map(division.teams.flatMap(team => team.challenges)
-    .map(challenge => [key(challenge.name), challenge.name])).entries()];
+  $: challenges = [...new Map([
+    ...(division.emptyChallenges ?? []),
+    ...division.teams.flatMap(team => team.challenges.map(challenge => challenge.name)),
+  ].map(name => [key(name), name])).entries()];
   const key = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase();
 
   function challengeRoster(teams: ScoringTeam[], nameKey: string) {
@@ -26,10 +28,11 @@
     {@const roster = challengeRoster(division.teams, nameKey)}
     <section class="score-challenge-card" aria-label={name}>
       <h3>{name}</h3>
-      <LiveScoreControl board={{ ...liveBoard, players: undefined, names: roster.map(row => row.team.name),
+      {#if roster.length}<LiveScoreControl board={{ ...liveBoard, players: undefined, names: roster.map(row => row.team.name),
         scores: roster.map(row => row.challenge.score ?? 0) }} unscored={roster.map(row => row.challenge.score == null)}
         teamChallenges showGameActions={false} {busy} onAction={() => {}}
         onScore={(i, delta) => onScore(roster[i].team.id, roster[i].challenge, delta)} />
+      {:else}<p class="score-no-teams">No teams assigned</p>{/if}
       {#each roster as {team} (team.id)}
         {#each team.copiedScores?.filter(score => score.challenge && key(score.title) === nameKey) ?? [] as score (score.id)}
           <p class="score-history-value">{team.name} · {score.sourceName} <strong>{score.score}</strong></p>
@@ -55,12 +58,11 @@
 {#each challenges as [nameKey, name] (nameKey)}
   <section class="score-teams score-result-teams score-result-section" aria-label={name}>
     <h4>{name}</h4>
-    {#each division.teams as team (team.id)}
-      {@const score = team.challenges.find(item => key(item.name) === nameKey)?.score}
+    {#each challengeRoster(division.teams, nameKey) as {team, challenge} (team.id)}
       <div class="score-result-team">
-        <div><span class="score-team-name">{team.name}</span><strong>{score ?? '—'}</strong></div>
+        <div><span class="score-team-name">{team.name}</span><strong>{challenge.score ?? '—'}</strong></div>
       </div>
-    {/each}
+    {:else}<p class="score-no-teams">No teams assigned</p>{/each}
   </section>
 {/each}
 {/if}

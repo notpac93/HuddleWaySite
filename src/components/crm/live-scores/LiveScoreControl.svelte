@@ -41,7 +41,7 @@
     {/each}
   </div>
   {#if canEdit}
-    {#if live}
+    {#if live && board.names.length}
       <div class="score-additions" role="group" aria-label={`Add points to ${board.names[selected]}`}>
         <button type="button" class="score-minus" aria-label="Subtract 1 point" disabled={busy || bucket <= 0} on:click={() => onScore(selected, -1, playerId)}>−</button>
         <button type="button" class="score-plus-one" aria-label="Add 1 point" disabled={busy} on:click={() => onScore(selected, 1, playerId)}>+1</button>
