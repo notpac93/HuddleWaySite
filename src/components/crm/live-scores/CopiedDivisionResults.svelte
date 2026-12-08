@@ -34,6 +34,13 @@
   $: challenges = challengeScores(division.teams);
 </script>
 
+{#snippet removeTeamButton(team: ScoringTeam)}
+  {#if onRemoveTeam}
+    <button type="button" class="score-icon remove-history-team" disabled={removalDisabled}
+      aria-label={'Remove ' + team.name} on:click={() => onRemoveTeam?.(team.id)}>×</button>
+  {/if}
+{/snippet}
+
 {#if showRoster}
 <div class="score-teams score-result-teams">
   {#each division.teams as team (team.id)}
@@ -51,10 +58,7 @@
         {:else}
           <strong>{direct[0]?.score ?? team.score ?? '—'}</strong>
         {/if}
-        {#if onRemoveTeam}
-          <button type="button" class="score-icon remove-history-team" disabled={removalDisabled}
-            aria-label={'Remove ' + team.name} on:click={() => onRemoveTeam?.(team.id)}>×</button>
-        {/if}
+        {@render removeTeamButton(team)}
       </div>
     </div>
   {/each}
@@ -69,6 +73,7 @@
         <div>
           <span class="score-team-name">{team.name}{#if sourceName}<small>{sourceName}</small>{/if}</span>
           <strong>{score ?? '—'}</strong>
+          {@render removeTeamButton(team)}
         </div>
       </div>
     {/each}

@@ -194,7 +194,7 @@
   }
 
   async function removePreviewTeam(id: string) {
-    if (remainingTeams <= 1) return;
+    if (locked || remainingTeams <= 1 || removedTeamIds.includes(id)) return;
     removedTeamIds = [...removedTeamIds, id];
     await tick();
     (roster?.querySelector('button:not(:disabled):not([inert] *)') ?? backButton)?.focus();

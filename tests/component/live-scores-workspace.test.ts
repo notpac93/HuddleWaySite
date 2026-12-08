@@ -240,13 +240,22 @@ describe('Live Scores workspace', () => {
 
   it('opens a ready-to-fill page, adds teams from the right menu and previews past games on request', async () => {
     scoreEventsRequest.mockImplementation(async (path, options) => {
-      if (path?.endsWith('/sources')) return { games: [{ id: 'event:fall', name: 'Fall qualifier', date: null }], nextOffset: null };
+      if (path?.endsWith('/sources')) return { games: [
+        { id: 'event:fall', name: 'Fall qualifier', date: null },
+        { id: 'event:spring', name: 'Spring qualifier', date: null },
+      ], nextOffset: null };
       if (path?.endsWith('/preview')) return { fingerprint: 'reviewed', event: { id: 'preview', divisions: [
         { id: 'elementary', name: 'Elementary', teams: [
-          { id: 'falcons', name: 'Falcons', challenges: [{ id: 'robotics', name: 'Robotics', score: null }],
-            copiedScores: options.body.includeScores ? [{ id: 'zero', title: 'Robotics', score: 0, challenge: true, sourceName: 'Fall qualifier', date: null }] : [],
+          { id: 'falcons', name: 'Falcons', challenges: [
+            { id: 'robotics', name: 'Robotics', score: null },
+            { id: 'design', name: 'Design Review', score: null },
+          ], copiedScores: options.body.includeScores ? [
+            { id: 'zero', title: 'Robotics', score: 0, challenge: true, sourceName: 'Fall qualifier', date: null },
+            { id: 'spring', title: 'Robotics', score: 12, challenge: true, sourceName: 'Spring qualifier', date: null },
+          ] : [],
           },
           { id: 'owls', name: 'Owls', challenges: [] },
+          { id: 'hawks', name: 'Hawks', challenges: [] },
         ] },
       ] } };
       if (path?.endsWith('/apply')) return { eventId: 'championship' };
@@ -268,6 +277,7 @@ describe('Live Scores workspace', () => {
     expect(screen.queryByRole('textbox', { name: 'Team 3' })).toBeNull();
     await fireEvent.click(screen.getByRole('button', { name: 'Yes' }));
     await fireEvent.click(await screen.findByRole('checkbox', { name: 'Fall qualifier' }));
+    await fireEvent.click(screen.getByRole('checkbox', { name: 'Spring qualifier' }));
     await fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     const choice = within(await screen.findByRole('group', { name: 'Include scores?' }));
     await fireEvent.click(choice.getByRole('button', { name: 'No' }));
@@ -281,17 +291,27 @@ describe('Live Scores workspace', () => {
     expect(screen.getByRole('heading', { name: 'Include scores?' })).toBeVisible();
     await fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(screen.getByRole('checkbox', { name: 'Fall qualifier' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Spring qualifier' })).toBeChecked();
     await fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     await fireEvent.click(within(screen.getByRole('group', { name: 'Include scores?' })).getByRole('button', { name: 'Yes' }));
     expect(await screen.findByRole('heading', { name: 'Preview' })).toBeVisible();
     expect(screen.queryByText('Scores included', { exact: true })).toBeNull();
     expect(screen.getByRole('button', { name: 'Elementary' })).toHaveAttribute('aria-pressed', 'true');
-    expect(within(screen.getByRole('region', { name: 'Robotics' })).getByText('0')).toBeVisible();
+    const robotics = within(screen.getByRole('region', { name: 'Robotics' }));
+    expect(robotics.getByText('0')).toBeVisible();
+    expect(robotics.getByText('12')).toBeVisible();
+    expect(robotics.getAllByRole('button', { name: 'Remove Falcons' })).toHaveLength(2);
+    await fireEvent.click(within(screen.getByRole('region', { name: 'Design Review' })).getByRole('button', { name: 'Remove Falcons' }));
+    expect(screen.queryByText('Falcons')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Robotics' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Remove Hawks' })).toBeDisabled();
     expect(screen.getByLabelText('Game name')).toHaveValue('Championship');
     expect(screen.queryByText('Owls')).toBeNull();
     await fireEvent.click(screen.getByRole('button', { name: 'Create game' }));
     await waitFor(() => expect(scoreEventsRequest).toHaveBeenCalledWith('/admin/score-events/copy/apply', expect.objectContaining({
-      body: expect.objectContaining({ includeScores: true, removedTeamIds: ['owls'], name: 'Championship' }),
+      body: expect.objectContaining({
+        includeScores: true, sources: ['event:fall', 'event:spring'], removedTeamIds: ['owls', 'falcons'], name: 'Championship',
+      }),
     })));
   });
 
