@@ -230,20 +230,34 @@ export async function fetchPortalPreviewAttestation(
   }
 
   const compiledPortal = artifacts.join('\n');
-  const firebaseProjectMarker = options.contract.environment === 'prod'
-    ? `projectId:"${options.contract.firebaseProjectId}"`
-    : `PUBLIC_FIREBASE_PROJECT_ID:"${options.contract.firebaseProjectId}"`;
   const requiredMarkers = [
     options.contract.previewOrigin,
     options.expectedSourceCommit,
     options.expectedReleaseId,
-    `PUBLIC_APP_PREVIEW_ENVIRONMENT:"${options.contract.environment}"`,
-    firebaseProjectMarker,
   ];
   for (const marker of requiredMarkers) {
     if (!compiledPortal.includes(marker)) {
       throw new Error(
         `The deployed portal does not attest the selected consumer release marker: ${marker}.`,
+      );
+    }
+  }
+
+  const firebaseProjectKey = options.contract.environment === 'prod'
+    ? 'projectId'
+    : 'PUBLIC_FIREBASE_PROJECT_ID';
+  const requiredProperties = [
+    ['PUBLIC_APP_PREVIEW_ENVIRONMENT', options.contract.environment],
+    [firebaseProjectKey, options.contract.firebaseProjectId],
+  ];
+  for (const [name, value] of requiredProperties) {
+    // The minifier can emit any quote delimiter for a static string literal.
+    const matches = ['"', "'", '`'].some(
+      (quote) => compiledPortal.includes(`${name}:${quote}${value}${quote}`),
+    );
+    if (!matches) {
+      throw new Error(
+        `The deployed portal does not attest the selected consumer release marker: ${name}="${value}".`,
       );
     }
   }

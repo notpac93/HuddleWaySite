@@ -171,8 +171,8 @@ describe('deployed app preview parity contract', () => {
         'https://huddleway-app-preview-prod.web.app',
         sourceCommit,
         'consumer-prod-aaaaaaaaaaaa',
-        'PUBLIC_APP_PREVIEW_ENVIRONMENT:"prod"',
-        'projectId:"sports-team-apps"',
+        'PUBLIC_APP_PREVIEW_ENVIRONMENT:`prod`',
+        'projectId:`sports-team-apps`',
         ...Array.from({ length: 74 }, (_, index) => `import("./chunk-${index}.js")`),
       ].join('|')],
     ]);
