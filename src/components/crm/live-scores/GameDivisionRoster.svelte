@@ -135,13 +135,13 @@
   {/if}
   {#if !showOverall && !group.challenges.length}<p class="score-unassigned-teams">No teams assigned</p>{/if}
   {#if showOverall}
-    <section class="score-challenge-section" transition:scoreRow aria-label={resultOnly ? (hasStandaloneScores ? 'Scores without a challenge' : 'Teams') : group.primaryName ?? 'Challenge 1'}>
+    <section class="score-challenge-section" transition:scoreRow aria-label={resultOnly ? (hasStandaloneScores ? 'Team scores' : 'Teams') : group.primaryName ?? 'Challenge 1'}>
       {#if !resultOnly && group.primaryName !== null}
         <div class="score-challenge-heading">
           {@render challengeName(group.primaryName, value => group.primaryName = value)}
           <button type="button" class="score-icon score-roster-remove" aria-label={`Remove challenge ${group.primaryName}`} disabled={busy} on:click={removePrimary}>×</button>
         </div>
-      {:else if hasStandaloneScores}<h3>Scores without a challenge</h3>{/if}
+      {:else if hasStandaloneScores}<h3>Team scores</h3>{/if}
       {@render roster()}
     </section>
   {/if}

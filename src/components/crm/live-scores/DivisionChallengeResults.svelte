@@ -46,8 +46,8 @@
 {:else}
 {#if showOverall && (!challenges.length || hasStandaloneScores)}
   <section class="score-teams score-result-teams" class:score-result-section={hasStandaloneScores}
-    aria-label={hasStandaloneScores ? 'Scores without a challenge' : undefined}>
-    {#if hasStandaloneScores}<h4>Scores without a challenge</h4>{/if}
+    aria-label={hasStandaloneScores ? 'Team scores' : undefined}>
+    {#if hasStandaloneScores}<h4>Team scores</h4>{/if}
     {#each division.teams as team (team.id)}
       {#if !challenges.length || team.score != null}
         <div class="score-result-team">
@@ -57,21 +57,27 @@
     {/each}
   </section>
 {/if}
-{#each challenges as [nameKey, name] (nameKey)}
-  <section class="score-teams score-result-teams score-result-section" aria-label={name}>
-    <h4>{name}</h4>
-    {#each challengeRoster(division.teams, nameKey) as {team, challenge} (team.id)}
-      <div class="score-result-team">
-        <div><span class="score-team-name">{team.name}</span><strong>{challenge.score ?? '—'}</strong></div>
-      </div>
-    {:else}<p class="score-no-teams">No teams assigned</p>{/each}
-  </section>
-{/each}
+{#if challenges.length}
+  <div class="score-challenge-results">
+    {#if showOverall && hasStandaloneScores}<h3>Challenges</h3>{/if}
+    {#each challenges as [nameKey, name] (nameKey)}
+      <section class="score-teams score-result-teams score-result-section" aria-label={name}>
+        <h4>{name}</h4>
+        {#each challengeRoster(division.teams, nameKey) as {team, challenge} (team.id)}
+          <div class="score-result-team">
+            <div><span class="score-team-name">{team.name}</span><strong>{challenge.score ?? '—'}</strong></div>
+          </div>
+        {:else}<p class="score-no-teams">No teams assigned</p>{/each}
+      </section>
+    {/each}
+  </div>
+{/if}
 {/if}
 
 <style>
   .score-result-section { padding-top: 12px; }
-  .score-result-section + .score-result-section { border-top: 1px solid var(--crm-border, #d6e0eb); }
+  .score-result-section + .score-result-section,
+  .score-result-section + .score-challenge-results { border-top: 1px solid var(--crm-border, #d6e0eb); }
   .score-history-value { display: flex; justify-content: space-between; gap: 8px; margin: 8px 0; }
   h4 { margin: 0; }
 </style>

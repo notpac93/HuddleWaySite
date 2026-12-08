@@ -131,7 +131,10 @@ describe('Live Scores workspace', () => {
     assertChallenge('Robot Run', [['Byte Builders, Jr.', '24'], ['Circuit Cats', '0'], ['Pixel Owls', '—']]);
     assertChallenge('Design Review', [['Byte Builders, Jr.', '18'], ['Pixel Owls', '20']]);
     assertChallenge('Skills Relay', [['Byte Builders, Jr.', '15'], ['Circuit Cats', '11']]);
-    assertChallenge('Scores without a challenge', [['Byte Builders, Jr.', '57'], ['Scorekeepers', '8']]);
+    assertChallenge('Team scores', [['Byte Builders, Jr.', '57'], ['Scorekeepers', '8']]);
+    expect(within(game).getAllByRole('heading').map(heading => heading.textContent)).toEqual([
+      'Team scores', 'Challenges', 'Robot Run', 'Design Review', 'Skills Relay',
+    ]);
     await fireEvent.click(within(game).getByRole('button', { name: 'Middle School' }));
     assertChallenge('Robot Run', [['Byte Builders, Jr.', '41'], ['Logic Lynx', '39']]);
     assertChallenge('Precision Course', [['Logic Lynx', '22']]);
@@ -168,7 +171,7 @@ describe('Live Scores workspace', () => {
     }], teams: [] });
     render(Workspace);
     const game = within(await screen.findByRole('article', { name: 'Skills results' }));
-    const scores = within(game.getByRole('region', { name: 'Scores without a challenge' }));
+    const scores = within(game.getByRole('region', { name: 'Team scores' }));
     expect(scores.getByText('Hawks')).toBeVisible();
     expect(scores.getByText('0')).toBeVisible();
     expect(game.queryByRole('heading', { name: 'Teams' })).toBeNull();
@@ -194,7 +197,7 @@ describe('Live Scores workspace', () => {
     const challenge = within(await screen.findByRole('region', { name: 'Challenge 2' }));
     expect(screen.getByRole('heading', { name: 'Challenge 1' })).toBeVisible();
     expect(screen.queryByRole('heading', { name: 'Teams' })).toBeNull();
-    expect(screen.queryByRole('heading', { name: 'Scores without a challenge' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Team scores' })).toBeNull();
     const footer = screen.getByRole('contentinfo', { name: 'Live game actions' });
     expect(challenge.queryByRole('button', { name: 'Finish' })).toBeNull();
     await fireEvent.click(within(footer).getByRole('button', { name: 'Finish' }));
