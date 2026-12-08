@@ -70,6 +70,7 @@
 </script>
 
 <script lang="ts">
+  import { scoreRow } from './scoreMotion';
   import { scoreBoardTeamLimit } from '../../../lib/api/LiveScoresApi';
 
   export let group: GameDivisionDraft;
@@ -133,7 +134,7 @@
   {/if}
   {#if !showOverall && !group.challenges.length}<p class="score-unassigned-teams">No teams assigned</p>{/if}
   {#if showOverall}
-    <section class="score-challenge-section" aria-label={resultOnly ? 'Overall scores' : group.primaryName ?? 'Challenge 1'}>
+    <section class="score-challenge-section" transition:scoreRow aria-label={resultOnly ? 'Overall scores' : group.primaryName ?? 'Challenge 1'}>
       {#if !resultOnly && group.primaryName !== null}
         <div class="score-challenge-heading">
           {@render challengeName(group.primaryName, value => group.primaryName = value)}
@@ -144,7 +145,7 @@
     </section>
   {/if}
   {#each group.challenges as challenge (challenge.id)}
-    <section class="score-challenge-section" aria-label={challenge.name.trim() || 'New challenge'}>
+    <section class="score-challenge-section" transition:scoreRow aria-label={challenge.name.trim() || 'New challenge'}>
       <div class="score-challenge-heading">
         {@render challengeName(challenge.name, value => { challenge.name = value; group = group; })}
         <button type="button" class="score-icon score-roster-remove" aria-label={`Remove challenge ${challenge.name}`} disabled={busy}
@@ -170,7 +171,7 @@
   {#each teams as team, i (team.id)}
     {@const member = challenge ? challenge.members[team.id] : team}
     {@const playerKey = `${challenge?.id ?? 'primary'}-${team.id}`}
-    <section class="score-edit-team" aria-label={team.name.trim() || `Team ${i + 1}`}>
+    <section class="score-edit-team" transition:scoreRow aria-label={team.name.trim() || `Team ${i + 1}`}>
       <div class="score-edit-team-fields">
         <div class="score-edit-team-name">
           <h4><span class="sr-only">{team.name.trim() || 'Team name'}</span><input class="score-inline-name score-team-title" aria-label="Team name" placeholder="Team name" required maxlength={resultOnly || group.board?.importedFromCsv || group.board?.rosterFromHistory ? 160 : 40} bind:value={team.name} disabled={busy} /></h4>
@@ -183,17 +184,21 @@
         <button type="button" class="score-icon score-roster-remove" disabled={busy} aria-label={`Remove ${team.name || `team ${i + 1}`}`} title="Remove team" on:click={() => removeTeam(team, challenge)}>×</button>
       </div>
       {#if showPlayers}
-        <div id={playerKey} hidden={expandedPlayers !== playerKey}>
-          {#each member.players as player, playerIndex (player.id)}
-            <div class="score-edit-player">
-              <input class="score-inline-name" aria-label={`Player ${playerIndex + 1} name`} required maxlength="40" bind:value={player.name} disabled={busy} />
-              <button type="button" class="score-icon score-roster-remove" aria-label={`Remove player ${player.name}`} disabled={busy} on:click={() => removePlayer(member, player.id)}>×</button>
+        <div id={playerKey}>
+          {#if expandedPlayers === playerKey}
+            <div class="score-edit-player-list" transition:scoreRow>
+              {#each member.players as player, playerIndex (player.id)}
+                <div class="score-edit-player" transition:scoreRow>
+                  <input class="score-inline-name" aria-label={`Player ${playerIndex + 1} name`} required maxlength="40" bind:value={player.name} disabled={busy} />
+                  <button type="button" class="score-icon score-roster-remove" aria-label={`Remove player ${player.name}`} disabled={busy} on:click={() => removePlayer(member, player.id)}>×</button>
+                </div>
+              {/each}
+              {#if member.players.length < 50}
+                <input class="score-inline-name score-add-player" aria-label="Add player name (optional)" placeholder="Player name" maxlength="40" disabled={busy}
+                  on:change={event => addPlayer(member, event.currentTarget)}
+                  on:keydown={event => { if (event.key === 'Enter') { event.preventDefault(); addPlayer(member, event.currentTarget); } }} />
+              {/if}
             </div>
-          {/each}
-          {#if member.players.length < 50}
-            <input class="score-inline-name score-add-player" aria-label="Add player name (optional)" placeholder="Player name" maxlength="40" disabled={busy}
-              on:change={event => addPlayer(member, event.currentTarget)}
-              on:keydown={event => { if (event.key === 'Enter') { event.preventDefault(); addPlayer(member, event.currentTarget); } }} />
           {/if}
         </div>
       {/if}

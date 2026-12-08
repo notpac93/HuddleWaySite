@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy, tick } from 'svelte';
+  import { scoreFade, scoreRow } from './scoreMotion';
   import { BackendApiError } from '../../../lib/api/BackendApi';
   import { scoreEventsApi, type GameCopyPreview, type PastGame } from '../../../lib/api/ScoreEventsApi';
   import type { ScoreEvent } from '../../../lib/api/LiveScoresApi';
@@ -16,7 +17,8 @@
   export let onSave: (payload: Record<string, unknown>) => Promise<void>;
   export let onCopied: (id: string) => void;
 
-  const division = (teams = ['', '']) => ({ id: crypto.randomUUID(), name: '', teams });
+  const draftTeam = () => ({ id: crypto.randomUUID(), name: '' });
+  const division = (teams = [draftTeam(), draftTeam()]) => ({ id: crypto.randomUUID(), name: '', teams });
   let divisions = [division()];
   let divisionIndex = 0;
   let title = event?.title ?? '';
@@ -147,7 +149,7 @@
       return;
     }
     const groups = divisions.map(group => ({ name: group.name.trim(),
-      teams: group.teams.map(team => team.trim()).filter(Boolean).map(name => ({ name })),
+      teams: group.teams.map(team => team.name.trim()).filter(Boolean).map(name => ({ name })),
     }));
     const invalid = groups.findIndex((group, index) => (index === 0 && group.teams.length < (canManageEvents ? 1 : 2)) ||
       new Set(group.teams.map(team => nameKey(team.name))).size !== group.teams.length);
@@ -167,7 +169,7 @@
   async function add(kind: 'team' | 'division') {
     menu.open = false;
     if (kind === 'team') {
-      current.teams = [...current.teams, ''];
+      current.teams = [...current.teams, draftTeam()];
       divisions = divisions;
       await tick();
       roster?.querySelector<HTMLInputElement>('.editable-team:last-child input')?.focus();
@@ -187,7 +189,7 @@
     current.teams = current.teams.filter((_, position) => position !== index);
     divisions = divisions;
     await tick();
-    const fields = roster?.querySelectorAll<HTMLInputElement>('input');
+    const fields = roster?.querySelectorAll<HTMLInputElement>('.editable-team:not([inert]) input');
     (fields?.[Math.min(index, fields.length - 1)] ?? menu?.querySelector('summary'))?.focus();
   }
 
@@ -195,7 +197,7 @@
     if (remainingTeams <= 1) return;
     removedTeamIds = [...removedTeamIds, id];
     await tick();
-    (roster?.querySelector('button:not(:disabled)') ?? backButton)?.focus();
+    (roster?.querySelector('button:not(:disabled):not([inert] *)') ?? backButton)?.focus();
   }
 </script>
 
@@ -206,7 +208,7 @@
   </header>
 
   {#if step === 'games'}
-    <section class="score-control copy-picker">
+    <section class="score-control copy-picker" in:scoreFade>
       <h3 tabindex="-1" bind:this={heading}>Select past games</h3>
       {#if loaded && !games.length}<p class="score-no-teams">No past games yet.</p>{/if}
       <div class="copy-games">
@@ -229,7 +231,7 @@
       </footer>
     </section>
   {:else if step === 'scores'}
-    <section class="score-control copy-picker">
+    <section class="score-control copy-picker" in:scoreFade>
       <div class="copy-choice">
         <h3 id="include-scores" tabindex="-1" bind:this={heading}>Include scores?</h3>
         <div role="group" aria-labelledby="include-scores">
@@ -241,7 +243,7 @@
     </section>
   {:else}
     <form on:submit|preventDefault={() => void save()}>
-      <section class="score-control new-game-form">
+      <section class="score-control new-game-form" in:scoreFade>
         {#if step === 'details' && canManageEvents}
           <div class="copy-choice">
             <h3>Use History?</h3>
@@ -312,12 +314,12 @@
           </div>
           <h3>Teams</h3>
           <div class="score-teams" bind:this={roster}>
-            {#each current.teams as team, index}
-              <div class="score-result-team editable-team">
+            {#each current.teams as team, index (team.id)}
+              <div class="score-result-team editable-team" transition:scoreRow>
                 <input aria-label={'Team ' + (index + 1)} placeholder={'Team ' + (index + 1)}
-                  bind:value={current.teams[index]} maxlength="40" disabled={locked} />
+                  bind:value={team.name} maxlength="40" disabled={locked} />
                 <button type="button" class="score-icon" disabled={locked}
-                  aria-label={'Remove ' + (team.trim() || 'Team ' + (index + 1))} on:click={() => void removeDraftTeam(index)}>×</button>
+                  aria-label={'Remove ' + (team.name.trim() || 'Team ' + (index + 1))} on:click={() => void removeDraftTeam(index)}>×</button>
               </div>
             {:else}
               <p class="score-no-teams">No teams yet.</p>
@@ -343,7 +345,7 @@
   .game-name { display: grid; gap: 4px; font-weight: 650; }
   .game-name input, .division-name, .editable-team input { min-height: 44px; padding: 6px 10px; font: inherit; color: inherit; }
   .game-name input { border: 1px solid var(--crm-border, #d6e0eb); border-radius: 8px; background: var(--crm-surface, #fff); }
-  .division-name { width: 9.5rem; max-width: 100%; border: 1px solid var(--crm-border, #d6e0eb); border-radius: 999px; background: var(--crm-brand-control, #003366); color: var(--crm-on-primary, #fff); font-weight: 700; }
+  .division-name { width: 9.5rem; max-width: 100%; border: 1px solid var(--crm-border, #d6e0eb); border-radius: var(--crm-button-radius, 0.6rem); background: var(--crm-brand-control, #003366); color: var(--crm-on-primary, #fff); font-weight: 700; }
   .division-name::placeholder { color: inherit; opacity: 1; }
   .editable-team { display: flex; align-items: center; min-height: 48px; padding-block: 2px; }
   .editable-team input { width: 100%; background: transparent; padding-inline: 0; border: 0; font-weight: 700; }
@@ -351,7 +353,7 @@
   .editable-team input::placeholder { color: var(--crm-on-brand-surface, #172536); opacity: 1; }
   .new-game-form .score-teams { margin-bottom: 0; }
   .copy-picker { display: grid; gap: 12px; }
-  .copy-games label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 12px; border-radius: 999px; background: var(--crm-brand-surface, #edf3fa); color: var(--crm-on-brand-surface, #172536); font-weight: 650; }
+  .copy-games label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 12px; border-radius: var(--crm-button-radius, 0.6rem); background: var(--crm-brand-surface, #edf3fa); color: var(--crm-on-brand-surface, #172536); font-weight: 650; }
   .copy-games label:has(:checked) { background: var(--crm-brand-control, #003366); color: var(--crm-on-primary, #fff); }
   .copy-games input { margin: 0; }
   .new-game-footer, .copy-picker footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; }

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { flushSync } from 'svelte';
+  import { scoreFade, scoreRow } from './scoreMotion';
   import { scoreModalScroll } from '../../../lib/ui/scoreModalScroll';
   import { scoreModalViewport } from '../../../lib/ui/scoreModalViewport';
   import { modalFocus } from '../../../lib/ui/modalFocus';
@@ -240,7 +241,7 @@
   }
 </script>
 <svelte:head><link rel="stylesheet" href={divisionEditorStyles} /></svelte:head>
-<div class="score-modal-backdrop" use:scoreModalViewport use:scoreModalScroll use:workspaceOverlay>
+<div class="score-modal-backdrop" use:scoreModalViewport use:scoreModalScroll use:workspaceOverlay transition:scoreFade|global>
   <div class="score-modal score-game-editor" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="score-setup-title" use:modalFocus={{ onEscape: dismissEditor, initialFocusSelector: board ? 'header button' : 'input' }}>
     <form on:submit|preventDefault={submit}>
       <header><h2 id="score-setup-title">{resultOnly ? 'Edit final results' : isFinal ? 'Final score' : board ? (teamChallenges ? 'Challenge details' : 'Game details') : 'New game'}</h2><button type="button" class="score-icon" aria-label={teamChallenges && board ? 'Close challenge setup' : 'Close game setup'} disabled={busy} on:click={onClose}>×</button></header>
@@ -255,7 +256,7 @@
           <div class="score-division-toolbar">
             <div class="score-division-picker" role="group" aria-label="Divisions" bind:this={divisionPicker}>
               {#each divisionGroups as group, i (group.id)}
-                <button type="button" class="crm-ui-button-secondary score-division-pill" aria-pressed={selectedDivisionId === group.id}
+                <button type="button" class="crm-ui-button-secondary score-division-pill" transition:scoreFade aria-pressed={selectedDivisionId === group.id}
                   title={group.id === selectedDivisionId && group.challenges.length ? 'Edit division name' : group.name.trim()}
                   disabled={busy || !!adding} on:click={() => {
                     addMenuOpen = false;
@@ -264,7 +265,7 @@
               {/each}
             </div>
             {#if adding}
-              <div class="score-editor-add-inline" role="group" aria-label={'New ' + adding}>
+              <div class="score-editor-add-inline" in:scoreRow role="group" aria-label={'New ' + adding}>
                 <input bind:this={addInput} bind:value={addedName} aria-label={addedNameLabel} placeholder={addedNameLabel}
                   maxlength={adding === 'team' ? resultOnly || selectedGroup?.board?.importedFromCsv || selectedGroup?.board?.rosterFromHistory ? 160 : 40 : 80} on:keydown={event => {
                     if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); finishAdd(); }

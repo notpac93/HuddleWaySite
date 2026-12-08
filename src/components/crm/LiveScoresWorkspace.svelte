@@ -6,6 +6,7 @@
   import { liveScoresApi, type LiveScoreBoard, type ScoreEvent } from '../../lib/api/LiveScoresApi';
   import { BackendApiError } from '../../lib/api/BackendApi';
   import { scoreEventsApi, type DivisionScores, type ScoringChallenge, type ScoringDivision, type ScoringEvent } from '../../lib/api/ScoreEventsApi';
+  import { scoreFade } from './live-scores/scoreMotion';
   import { groupScoreEvents } from './live-scores/scoreEventGroups';
   import LiveScoreControl from './live-scores/LiveScoreControl.svelte';
   import DivisionChallengeResults from './live-scores/DivisionChallengeResults.svelte';
@@ -301,24 +302,28 @@
           {/if}
           <button class="score-icon" type="button" aria-label={'Edit ' + activeEvent.name} disabled={busy} on:click={editSelected}>✎</button>
         </div>
-        {#if !activeDivision?.boards.length && !challengeNames.length}<h3>Teams</h3>{/if}
-        {#each activeDivision?.boards ?? [] as board (board.id)}
-          {#if board.primaryChallengeName !== null}<h3>{board.primaryChallengeName ?? legacyScoreLabel}</h3>{/if}
-          <LiveScoreControl {board} {busy} {teamChallenges} canEdit={!blocked}
-            undoAvailable={undo[board.id]?.revision === board.revision}
-            onScore={(participant, delta, playerId) => void mutate(scoreValues(board, participant, delta, playerId), board, { participant, delta, playerId })}
-            onAction={name => action(board, name)} />
-        {/each}
-        {#if activeDivision?.results && (activeDivision.results.teams.length || activeDivision.results.emptyChallenges?.length)}
-          {#key activeDivision.results.id}
-            {@const division = activeDivision.results}
-            <DivisionChallengeResults {division} showOverall={!activeDivision.boards.length || !challengeNames.length && !activeDivision.boards.some(board => board.rosterFromHistory)}
-              liveBoard={liveChallengeBoard} {busy}
-              onScore={(teamId, challenge, delta) => activeEvent?.results && void adjustChallenge(activeEvent.results, division, teamId, challenge, delta)} />
-          {/key}
-        {:else if !activeDivision?.boards.length}
-          <p class="score-no-teams">No teams yet.</p>
-        {/if}
+        {#key activeEvent.key + ":" + (activeDivision?.key ?? "")}
+          <div in:scoreFade>
+            {#if !activeDivision?.boards.length && !challengeNames.length}<h3>Teams</h3>{/if}
+            {#each activeDivision?.boards ?? [] as board (board.id)}
+              {#if board.primaryChallengeName !== null}<h3>{board.primaryChallengeName ?? legacyScoreLabel}</h3>{/if}
+              <LiveScoreControl {board} {busy} {teamChallenges} canEdit={!blocked}
+                undoAvailable={undo[board.id]?.revision === board.revision}
+                onScore={(participant, delta, playerId) => void mutate(scoreValues(board, participant, delta, playerId), board, { participant, delta, playerId })}
+                onAction={name => action(board, name)} />
+            {/each}
+            {#if activeDivision?.results && (activeDivision.results.teams.length || activeDivision.results.emptyChallenges?.length)}
+              {#key activeDivision.results.id}
+                {@const division = activeDivision.results}
+                <DivisionChallengeResults {division} showOverall={!activeDivision.boards.length || !challengeNames.length && !activeDivision.boards.some(board => board.rosterFromHistory)}
+                  liveBoard={liveChallengeBoard} {busy}
+                  onScore={(teamId, challenge, delta) => activeEvent?.results && void adjustChallenge(activeEvent.results, division, teamId, challenge, delta)} />
+              {/key}
+            {:else if !activeDivision?.boards.length}
+              <p class="score-no-teams">No teams yet.</p>
+            {/if}
+          </div>
+        {/key}
       </article>
     {:else if !blocked}
       <div class="score-empty"><h3>Start your first {teamChallenges ? 'challenge' : 'game'}</h3></div>
@@ -329,7 +334,7 @@
     <footer class="score-live-footer" aria-label="Live game actions">
       {#each activeLiveBoards as board (board.id)}
         {#if finishingBoardId === board.id}
-          <div class="score-finish"><strong>End game?</strong><button type="button" class="crm-ui-button-secondary" disabled={busy} on:click={() => finishingBoardId = ''}>Keep live</button><button type="button" class="crm-ui-button-primary" disabled={busy} on:click={() => action(board, 'finish')}>End game</button></div>
+          <div class="score-finish" in:scoreFade><strong>End game?</strong><button type="button" class="crm-ui-button-secondary" disabled={busy} on:click={() => finishingBoardId = ''}>Keep live</button><button type="button" class="crm-ui-button-primary" disabled={busy} on:click={() => action(board, 'finish')}>End game</button></div>
         {:else}
           <button type="button" class="score-text-button" aria-label={activeLiveBoards.length === 1 ? 'Finish' : 'Finish ' + board.title}
             disabled={busy} on:click={() => finishingBoardId = board.id}>Finish</button>

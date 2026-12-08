@@ -98,7 +98,6 @@
 
 .score-edit-team {
   display: grid;
-  gap: 4px;
   width: 100%;
   min-width: 0;
   padding: 8px 12px 10px;
@@ -132,6 +131,7 @@
 .score-game-editor .score-inline-name { border-color: transparent; background: transparent; padding-inline: 2px; }
 .score-game-editor :is(.score-division-title, .score-team-title) { font-size: 1.125rem; font-weight: 700; }
 .score-game-editor :is(.score-division-title, .score-team-title):hover { text-decoration: underline; text-underline-offset: 4px; }
+.score-edit-player-list { padding-block-start: 4px; }
 .score-edit-player { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 8px; align-items: center; }
 .score-game-editor .score-add-player::placeholder { color: var(--crm-muted-text, #506174); opacity: 1; }
 .score-game-editor .score-roster-remove { width: 44px; min-height: 44px; background: transparent; border-color: transparent; }

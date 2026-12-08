@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { scoreRow } from './scoreMotion';
   import type { ScoringDivision, ScoringTeam } from '../../../lib/api/ScoreEventsApi';
   export let division: ScoringDivision;
   export let showRoster = true;
@@ -37,7 +38,7 @@
 <div class="score-teams score-result-teams">
   {#each division.teams as team (team.id)}
     {@const direct = (team.copiedScores ?? []).filter(score => !score.challenge)}
-    <div class="score-result-team">
+    <div class="score-result-team" transition:scoreRow>
       <div>
         <span class="score-team-name">{team.name}</span>
         {#if direct.length > 1 || (direct.length && team.score != null)}
@@ -64,7 +65,7 @@
   <section class="score-teams score-result-teams" aria-label={challenge.title}>
     <h4>{challenge.title}</h4>
     {#each challenge.rows as {team, id, score, sourceName} (team.id + ':' + id)}
-      <div class="score-result-team">
+      <div class="score-result-team" transition:scoreRow>
         <div>
           <span class="score-team-name">{team.name}{#if sourceName}<small>{sourceName}</small>{/if}</span>
           <strong>{score ?? '—'}</strong>

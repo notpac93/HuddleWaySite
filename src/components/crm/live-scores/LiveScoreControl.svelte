@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { scoreRow, scoreValue } from './scoreMotion';
   import type { LiveScoreBoard } from '../../../lib/api/LiveScoresApi';
   export let board: LiveScoreBoard;
   export let teamChallenges = false;
@@ -28,13 +29,14 @@
 <div class="score-division-controls">
   <div class="score-teams" role="group" aria-label="Scoring team">
     {#each board.names as name, i}
+      {@const displayedScore = unscored[i] || (board.status === 'draft' && board.rosterFromHistory) ? '—' : board.scores[i]}
       <button type="button" class:selected={selected === i && board.status !== 'final'} aria-pressed={board.status === 'final' ? undefined : selected === i} aria-label={board.status === 'final' ? `${name}, ${board.scores[i]} points` : `Select ${name}`} disabled={busy || !canEdit || board.status === 'final'} aria-expanded={!teamChallenges && board.players?.[i]?.length ? expanded === i : undefined} on:click={() => { selected = i; playerId = undefined; if (!teamChallenges && board.players?.[i]?.length) expanded = expanded === i ? null : i; }}>
-        <span class="score-team-name">{name}</span><strong>{unscored[i] || (board.status === 'draft' && board.rosterFromHistory) ? '—' : board.scores[i]}</strong>
+        <span class="score-team-name">{name}</span><strong use:scoreValue={displayedScore}>{displayedScore}</strong>
       </button>
       {#if !teamChallenges && expanded === i && board.players?.[i]?.length}
-        <div class="score-player-list">
+        <div class="score-player-list" transition:scoreRow>
           {#each board.players?.[i] || [] as player (player.id)}
-            <button type="button" class:selected={playerId === player.id} aria-pressed={playerId === player.id} disabled={busy || !canEdit || !live} on:click={() => { selected = i; playerId = player.id; }}><span class="score-team-name">{player.name}</span><strong>{player.points}</strong></button>
+            <button type="button" class:selected={playerId === player.id} aria-pressed={playerId === player.id} disabled={busy || !canEdit || !live} on:click={() => { selected = i; playerId = player.id; }}><span class="score-team-name">{player.name}</span><strong use:scoreValue={player.points}>{player.points}</strong></button>
           {/each}
         </div>
       {/if}
