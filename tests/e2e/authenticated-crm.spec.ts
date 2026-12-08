@@ -682,25 +682,18 @@ test('owner previews a Live Scores CSV and publishes it from the event hierarchy
     const body = route.request().postDataJSON();
     expect(body.eventId).toBe(event.id);
     expect(body.revision).toBe(event.revision);
-    const createdId = 'new-' + (++event.revision);
-    if (body.action === 'division.add') {
-      event.divisions.push({ id: createdId, name: body.name, teams: [] });
-    } else {
-      const division = event.divisions.find((item) => item.id === body.divisionId)!;
-      if (body.action === 'team.add') {
-        const team = directory.find((item) => item.id === body.directoryId)!;
-        division.teams.push({ id: createdId, directoryId: team.id, name: team.name, challenges: [] });
-      } else if (body.action === 'challenge.add') {
-        const team = division.teams.find((item) => item.id === body.teamId)!;
-        team.challenges.push({ id: createdId, name: body.name, score: null });
-      } else if (body.action === 'score.set') {
-        const team = division.teams.find((item) => item.id === body.teamId)!;
-        team.challenges.find((item) => item.id === body.challengeId)!.score = body.score;
-      } else {
-        throw new Error('Unexpected scoring change ' + body.action);
-      }
-    }
-    await route.fulfill({ json: { eventId: event.id, createdId, withdrawn: 0 } });
+    expect(body).toMatchObject({
+      action: 'event.save_divisions',
+      name: 'Fixture Practice',
+      divisions: [{
+        id: 'middle', name: 'Middle School',
+        teams: [{ id: 'member', name: 'Circuit Breakers', score: null }],
+        challenges: [{ name: 'Obstacle Course', included: [true], scores: [0] }],
+      }],
+    });
+    event.divisions[0].teams[0].challenges[0].score = body.divisions[0].challenges[0].scores[0];
+    event.revision += 1;
+    await route.fulfill({ json: { eventId: event.id, withdrawn: 0 } });
   });
   const progress = { totalEvents: 1, completedEvents: 0, totalTeams: 1, completedTeams: 0, done: false };
   await page.route('**/admin/score-events?**', (route) => route.fulfill({
@@ -769,26 +762,38 @@ test('owner previews a Live Scores CSV and publishes it from the event hierarchy
   await card.getByRole('button', { name: 'Edit Fixture Practice' }).click();
   const results = page.getByRole('dialog', { name: 'Edit final results' });
   await expect(results).toBeVisible();
-  await results.getByRole('button', { name: 'Edit score for Obstacle Course' }).click();
-  const editScore = page.getByRole('dialog', { name: 'Edit score for Obstacle Course' });
-  await editScore.getByRole('spinbutton').fill('0');
-  await editScore.getByRole('button', { name: 'Save final score', exact: true }).click();
-  await results.getByRole('button', { name: 'Close dialog' }).click();
+  const challenge = results.getByRole('region', { name: 'Obstacle Course' });
+  const team = challenge.getByRole('region', { name: 'Circuit Breakers' });
+  const score = team.getByRole('spinbutton', { name: 'Final score' });
+  await expect(score).toHaveValue('100');
+  await score.fill('0');
+  await results.getByRole('button', { name: 'Save final', exact: true }).click();
+  await expect(results).toBeHidden();
   await expect(card.getByText('0', { exact: true })).toBeVisible();
+
   await newGame.click();
-  const boardSetup = page.getByRole('dialog', { name: 'New game' });
-  await boardSetup.getByRole('textbox', { name: 'Event name' }).fill('Fixture Practice');
-  await boardSetup.getByRole('textbox', { name: 'Division name' }).fill('Middle School');
-  await boardSetup.getByRole('button', { name: '+ Add division', exact: true }).click();
-  await boardSetup.getByRole('textbox', { name: 'Division name', exact: true }).fill('Junior');
-  await expect(boardSetup.getByRole('region', { name: 'Junior' }).getByRole('button', { name: '+ Add team', exact: true })).toBeVisible();
-  await boardSetup.getByRole('button', { name: '+ Add division', exact: true }).click();
-  await boardSetup.getByRole('textbox', { name: 'Division name', exact: true }).fill('Senior');
+  const boardSetup = page.locator('.new-score-game');
+  await expect(boardSetup.getByRole('heading', { name: 'New game', exact: true })).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(boardSetup.getByRole('group', { name: 'Use History?' }).getByRole('button', { name: 'No' }))
+    .toHaveAttribute('aria-pressed', 'true');
+  await boardSetup.getByRole('textbox', { name: 'Game name' }).fill('Fixture Practice');
+  const divisionName = boardSetup.getByRole('textbox', { name: 'Division name' });
+  const openAddMenu = () => boardSetup.locator('summary').filter({ hasText: '+ Add' }).click();
+  const addDivision = boardSetup.getByRole('button', { name: 'Add division', exact: true });
+  await divisionName.fill('Middle School');
+  await openAddMenu();
+  await addDivision.click();
+  await divisionName.fill('Junior');
+  await openAddMenu();
+  await addDivision.click();
+  await divisionName.fill('Senior');
   await boardSetup.getByRole('button', { name: 'Middle School', exact: true }).click();
-  await expect(boardSetup.getByRole('textbox', { name: 'Division name' })).toHaveValue('Middle School');
-  await expect(boardSetup.getByRole('region', { name: 'Senior' })).toHaveCount(0);
-  await expect(page.getByRole('dialog')).toHaveCount(1);
-  await boardSetup.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(divisionName).toHaveValue('Middle School');
+  await expect(boardSetup.getByRole('button', { name: 'Junior', exact: true })).toBeVisible();
+  await expect(boardSetup.getByRole('button', { name: 'Senior', exact: true })).toBeVisible();
+  await boardSetup.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(events.getByRole('button', { name: 'Fixture Practice', exact: true })).toBeVisible();
 
 });
 
