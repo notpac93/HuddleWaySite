@@ -126,7 +126,7 @@
 }
 .score-event-dialog :is(p, ul) { margin-block: 8px; }
 .score-event-csv-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin-bottom: 12px; }
-.score-event-path { display: block; }
+.score-event-table-scroll .score-event-table { min-inline-size: 36rem; }
 .score-event-progress { margin-top: 12px; }
 .score-event-workspace :is(button, summary, a, input, select):focus-visible { outline: 3px solid var(--crm-brand-focus, #648cc1); outline-offset: 2px; }
 

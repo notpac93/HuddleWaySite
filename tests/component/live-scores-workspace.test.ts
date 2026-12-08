@@ -1,3 +1,6 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { URL as FileURL } from 'node:url';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { tick } from 'svelte';
@@ -21,6 +24,7 @@ import { eventsStore } from '../../src/lib/services/DataStore';
 import { tenantIdStore, activeTenantRole } from '../../src/lib/authStore';
 import type { Writable } from 'svelte/store';
 import type { LiveScoreBoard } from '../../src/lib/api/LiveScoresApi';
+import { parseScoreEventCsv, scoreEventCsvTemplate } from '../../src/lib/ui/scoreEventCsv';
 const tenant = tenantIdStore as Writable<string>;
 const role = activeTenantRole as Writable<string>;
 async function chooseAdd(dialog: ReturnType<typeof within>, name: string) {
@@ -58,7 +62,101 @@ function board(values = {}): LiveScoreBoard {
 beforeEach(() => { tenant.set('tenant-a'); role.set('owner'); api.list.mockReset().mockResolvedValue([]); api.save.mockReset(); });
 afterEach(() => vi.restoreAllMocks());
 describe('Live Scores workspace', () => {
-  beforeEach(() => scoreEventsRequest.mockReset().mockResolvedValue({ events: [], teams: [] }));
+  beforeEach(() => { scoreEventsRequest.mockReset().mockResolvedValue({ events: [], teams: [] }); });
+
+  // The end-to-end test requires the parent HuddleWay checkout alongside the website.
+  const scoreServerHarness = new FileURL('../../../backend/test/support/score_event_harness.js', import.meta.url);
+  it.skipIf(!existsSync(scoreServerHarness))('imports a detailed CSV through the owner UI and publishes only the listed challenge entries', async () => {
+    const require = createRequire(import.meta.url);
+    const { harness } = require('../../../backend/test/support/score_event_harness.js');
+    const server = harness();
+    const csv = readFileSync(new FileURL('../fixtures/live-scores-challenges.csv', import.meta.url), 'utf8');
+    const template = readFileSync(new FileURL('../../public/live-scores-template.csv', import.meta.url), 'utf8');
+    const backendTemplate = await server.request('GET /public/live-scores-template.csv', { actor: null });
+    expect(csv.split(/\r?\n/)[0]).toBe(template.trim());
+    expect(backendTemplate.data).toBe(scoreEventCsvTemplate);
+    expect(template.trim()).toBe(scoreEventCsvTemplate.trim());
+
+    const rows = parseScoreEventCsv(csv);
+    const rejected = await server.preview([...rows,
+      { ...rows[0], line: 23, challenge: 'robot run' },
+      { ...rows[0], line: 24, team: 'Invalid Score Team', score: '1000000' },
+    ]);
+    expect(rejected.data.id).toBeNull();
+    expect(rejected.data.errors).toEqual([
+      { line: 23, message: expect.stringContaining('Duplicate challenge') },
+      { line: 24, message: expect.stringContaining('0 to 999999') },
+    ]);
+    expect(server.state.createTeamCalls).toBe(0);
+
+    scoreEventsRequest.mockImplementation(async (path, options) => {
+      if (path === '/admin/score-events') return (await server.get()).data;
+      if (path === '/admin/score-events/imports/preview') return (await server.preview(options.body.rows)).data;
+      const id = path?.match(/^\/admin\/score-events\/imports\/([\w-]+)\/apply$/)?.[1];
+      if (!id) throw new Error('Unexpected route ' + path);
+      const result = await server.apply(id);
+      if (result.status !== 200) throw new Error(result.data.error);
+      return result.data;
+    });
+    HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+    HTMLDialogElement.prototype.close = function () { this.open = false; };
+
+    render(Workspace);
+    await fireEvent.click(await screen.findByRole('button', { name: 'Import CSV' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    const file = new File([csv], 'live-scores-challenges.csv', { type: 'text/csv' });
+    Object.defineProperty(file, 'text', { value: async () => csv });
+    await fireEvent.change(dialog.getByLabelText('CSV file'), { target: { files: [file] } });
+    const table = within(await dialog.findByRole('table'));
+    expect(table.getAllByRole('columnheader').map(cell => cell.textContent)).toEqual([
+      'Row', 'Event Name', 'Division Name', 'Team Name', 'Challenge Name', 'Score', 'Changes',
+    ]);
+    expect(table.getAllByRole('row')).toHaveLength(22);
+    const zero = within(table.getByRole('row', { name: /^3 CSV QA Robotics Invitational Elementary Circuit Cats Robot Run 0/ }));
+    expect(zero.getByText('Add team to challenge')).toBeVisible();
+    expect(await server.publicResults()).toEqual([]);
+    await fireEvent.click(dialog.getByRole('button', { name: 'Publish final scores' }));
+    expect(await dialog.findByText('Final scores published.')).toBeVisible();
+    await fireEvent.click(dialog.getByRole('button', { name: 'Done' }));
+
+    const game = await screen.findByRole('article', { name: 'CSV QA Robotics Invitational' });
+    const assertChallenge = (name: string, expected: [string, string][]) => {
+      const section = within(game).getByRole('region', { name, exact: true });
+      const teams = [...section.querySelectorAll('.score-result-team')].map(node => [
+        node.querySelector('.score-team-name')?.textContent, node.querySelector('strong')?.textContent,
+      ]);
+      expect(teams).toEqual(expected);
+    };
+    assertChallenge('Robot Run', [['Byte Builders, Jr.', '24'], ['Circuit Cats', '0'], ['Pixel Owls', '—']]);
+    assertChallenge('Design Review', [['Byte Builders, Jr.', '18'], ['Pixel Owls', '20']]);
+    assertChallenge('Skills Relay', [['Byte Builders, Jr.', '15'], ['Circuit Cats', '11']]);
+    expect(within(game).getByText('Scorekeepers')).toBeVisible();
+    await fireEvent.click(within(game).getByRole('button', { name: 'Middle School' }));
+    assertChallenge('Robot Run', [['Byte Builders, Jr.', '41'], ['Logic Lynx', '39']]);
+    assertChallenge('Precision Course', [['Logic Lynx', '22']]);
+    expect(within(game).queryByRole('region', { name: 'Skills Relay' })).toBeNull();
+    await fireEvent.click(within(game).getByRole('button', { name: 'High School' }));
+    assertChallenge('Design Review', [['Robo Ravens', '999999']]);
+    assertChallenge('Endurance Test', [['Robo Ravens', '0'], ['Cyber Sparrows', '—']]);
+    await fireEvent.click(screen.getByRole('button', { name: 'CSV QA Skills Showcase' }));
+    const showcase = within(screen.getByRole('article', { name: 'CSV QA Skills Showcase' }));
+    await fireEvent.click(showcase.getByRole('button', { name: 'Unassigned' }));
+    expect(within(showcase.getByRole('region', { name: 'Precision Course' })).getByText('Open Entry')).toBeVisible();
+
+    const published = await server.publicResults();
+    expect(published).toHaveLength(13);
+    expect(published).toContainEqual(expect.objectContaining({
+      scoringEventName: 'CSV QA Robotics Invitational', division: 'Elementary', title: 'Robot Run',
+      names: ['Byte Builders, Jr.', 'Circuit Cats'], scores: [24, 0], status: 'final',
+    }));
+    expect(published).toContainEqual(expect.objectContaining({
+      scoringEventName: 'CSV QA Skills Showcase', division: 'Unassigned', title: 'Precision Course',
+      names: ['Open Entry'], scores: [0],
+    }));
+    const replay = await server.preview(rows);
+    expect(replay.data.rows.every(({ effects }: { effects: string[] }) => effects.join() === 'No change')).toBe(true);
+    expect(replay.data.progress.totalTeams).toBe(0);
+  });
 
   it('scores the selected team in a named live challenge without changing the main game', async () => {
     api.list.mockResolvedValue([board({ status: 'live', started: true, scores: [6, 1], division: 'Middle School', scoringEventId: 'game-scores' })]);

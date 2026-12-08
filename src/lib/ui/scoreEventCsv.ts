@@ -1,6 +1,6 @@
 import { normalizeCsvHeader, parseCsvRecords } from './csvImport';
 
-const columns = [
+export const scoreEventCsvColumns = [
   { label: 'Event Name', key: 'event', required: true },
   { label: 'Division Name', key: 'division', required: false },
   { label: 'Team Name', key: 'team', required: true },
@@ -8,19 +8,19 @@ const columns = [
   { label: 'Score', key: 'score', required: true },
 ] as const;
 
-export type ScoreEventCsvRow = Record<(typeof columns)[number]['key'], string> & { line: number };
+export type ScoreEventCsvRow = Record<(typeof scoreEventCsvColumns)[number]['key'], string> & { line: number };
 
-export const scoreEventCsvTemplate = columns.map(({ label }) => label).join(',') + '\r\n';
+export const scoreEventCsvTemplate = scoreEventCsvColumns.map(({ label }) => label).join(',') + '\r\n';
 
 export function parseScoreEventCsv(text: string): ScoreEventCsvRow[] {
   const { records, unfinishedQuoteLine } = parseCsvRecords(text);
   if (unfinishedQuoteLine) throw new Error('Close the quoted value on row ' + unfinishedQuoteLine + '.');
   const [header, ...rows] = records;
   const names = header?.values.map(normalizeCsvHeader) ?? [];
-  const known = columns.map(({ label }) => normalizeCsvHeader(label));
+  const known = scoreEventCsvColumns.map(({ label }) => normalizeCsvHeader(label));
   const indices = known.map(name => names.indexOf(name));
   if (new Set(names).size !== names.length || names.some(name => !known.includes(name))
-      || columns.some(({ required }, index) => required && indices[index] === -1)) {
+      || scoreEventCsvColumns.some(({ required }, index) => required && indices[index] === -1)) {
     throw new Error('Use these CSV headers: Event Name, Team Name, and Score. Division Name and Challenge Name are optional.');
   }
   if (rows.length < 1 || rows.length > 500) {

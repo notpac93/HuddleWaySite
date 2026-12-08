@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import { BackendApiError } from '../../../lib/api/BackendApi';
   import { scoreEventsApi, type ScoreImportReview } from '../../../lib/api/ScoreEventsApi';
-  import { parseScoreEventCsv } from '../../../lib/ui/scoreEventCsv';
+  import { parseScoreEventCsv, scoreEventCsvColumns } from '../../../lib/ui/scoreEventCsv';
   import { publicEnvironment, resolveBackendUrl } from '../../../lib/config/publicEnvironment';
   import { isNativeWorkspace } from '../../../lib/crm/nativeWorkspaceContext';
   import ScoreEventDialog from './ScoreEventDialog.svelte';
@@ -118,7 +118,7 @@
     <div class="score-event-csv-controls">
       <label>CSV file<input type="file" accept=".csv,text/csv" disabled={working || applying} on:change={(event) => void selectFile(event.currentTarget)} /></label>
     </div>
-    {#if !review}<p>Use one row per team or challenge score. Leave Challenge Name blank for a team score. A blank Division Name goes to Unassigned.</p>{/if}
+    {#if !review}<p>Use one row per team and challenge. Repeat the team on each challenge it enters. Leave Score blank to enter a team without setting a score. Leave Challenge Name blank for an overall team score. A blank Division Name goes to Unassigned.</p>{/if}
   {/if}
 
   {#if working}<p role="status">Loading CSV review…</p>{/if}
@@ -133,14 +133,18 @@
     <!-- svelte-ignore a11y_no_noninteractive_tabindex (Keyboard users can scroll the CSV preview.) -->
     <div class="score-event-table-scroll" role="region" aria-label="CSV rows and proposed changes" tabindex="0">
       <table class="score-event-table">
-        <thead><tr><th scope="col">Row</th><th scope="col">Event / Division / Team</th><th scope="col">Challenge</th><th scope="col">Score</th><th scope="col">Changes</th></tr></thead>
+        <thead><tr>
+          <th scope="col">Row</th>
+          {#each scoreEventCsvColumns as {label} (label)}<th scope="col">{label}</th>{/each}
+          <th scope="col">Changes</th>
+        </tr></thead>
         <tbody>
           {#each review.rows as row (row.line)}
             <tr>
               <td>{row.line}</td>
-              <td>{row.event}<span class="score-event-path">{row.division} / {row.team}</span></td>
-              <td>{row.challenge || 'Team score'}</td>
-              <td class="score-event-number">{row.score ?? '—'}</td>
+              {#each scoreEventCsvColumns as {key} (key)}
+                <td class:score-event-number={key === 'score'}>{key === 'challenge' ? row.challenge || 'Overall score' : row[key] ?? '—'}</td>
+              {/each}
               <td><ul>{#each row.effects as effect}<li>{effect}</li>{/each}</ul></td>
             </tr>
           {/each}
