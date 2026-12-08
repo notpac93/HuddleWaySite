@@ -214,7 +214,7 @@ describe("CrmApp authentication, role, module, and tenant boundaries", () => {
     accountCapability.mockReturnValue(true);
     render(TestedCrmApp);
 
-    await fireEvent.click(screen.getByRole("button", { name: "My profile" }));
+    await fireEvent.click(await screen.findByRole("button", { name: "My profile" }));
     expect(await screen.findByRole("button", { name: "Request account deletion" })).toBeVisible();
     expect(screen.queryByRole("button", { name: "Staff" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Teams" })).toBeNull();
