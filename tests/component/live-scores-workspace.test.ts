@@ -120,6 +120,7 @@ describe('Live Scores workspace', () => {
     expect(await dialog.findByText('Final scores published.')).toBeVisible();
     await fireEvent.click(dialog.getByRole('button', { name: 'Done' }));
 
+    await fireEvent.click(await screen.findByRole('button', { name: 'CSV QA Robotics Invitational' }));
     const game = await screen.findByRole('article', { name: 'CSV QA Robotics Invitational' });
     const assertChallenge = (name: string, expected: [string, string][]) => {
       const section = within(game).getByRole('region', { name });
