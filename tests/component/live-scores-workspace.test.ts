@@ -121,7 +121,7 @@ describe('Live Scores workspace', () => {
 
     const game = await screen.findByRole('article', { name: 'CSV QA Robotics Invitational' });
     const assertChallenge = (name: string, expected: [string, string][]) => {
-      const section = within(game).getByRole('region', { name, exact: true });
+      const section = within(game).getByRole('region', { name });
       const teams = [...section.querySelectorAll('.score-result-team')].map(node => [
         node.querySelector('.score-team-name')?.textContent, node.querySelector('strong')?.textContent,
       ]);
