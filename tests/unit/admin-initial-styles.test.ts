@@ -14,7 +14,9 @@ test('initial styles preserve cascade and relative assets without consuming lazy
     await writeFile(join(root, '_astro/a.css'), first);
     await writeFile(join(root, '_astro/b.css'), last);
     await writeFile(join(root, '_astro/lazy.css'), '.lazy{color:green}');
-    const html = '<link rel="stylesheet" href="/_astro/a.css"><link rel="stylesheet" href="/_astro/b.css"><main>Admin</main>';
+    await writeFile(join(root, '_astro/LiveScoresWorkspace.hash.css'), '.score{color:green}');
+    await writeFile(join(root, '_astro/CrmApp.hash.js'), 'preload(() => import("./LiveScoresWorkspace.hash.js"), ["_astro/LiveScoresWorkspace.hash.css"])');
+    const html = '<link rel="stylesheet" href="/_astro/a.css"><link rel="stylesheet" href="/_astro/b.css"><link rel="stylesheet" href="/_astro/LiveScoresWorkspace.hash.css"><main>Admin</main><astro-island component-url="/_astro/CrmApp.hash.js"></astro-island>';
     await writeFile(join(root, 'admin/index.html'), html);
     await consolidateAdminStyles(root);
     const output = await readFile(join(root, 'admin/index.html'), 'utf8');
@@ -23,6 +25,7 @@ test('initial styles preserve cascade and relative assets without consuming lazy
     expect(output).toContain('<main>Admin</main>');
     expect(await readFile(join(root, asset.slice(1)), 'utf8')).toBe(`${first}\n${last}`);
     expect(await readFile(join(root, '_astro/a.css'), 'utf8')).toBe(first);
+    expect(await readFile(join(root, '_astro/LiveScoresWorkspace.hash.css'), 'utf8')).toBe('.score{color:green}');
     await consolidateAdminStyles(root);
     expect(await readFile(join(root, 'admin/index.html'), 'utf8')).toBe(output);
   } finally {

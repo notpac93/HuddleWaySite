@@ -29,18 +29,10 @@ export default defineConfig({
     plugins: [tailwindcss()],
     css: { lightningcss: { targets: crmCssTargets } },
     build: {
-      minify: 'terser',
+      minify: 'oxc',
       cssMinify: 'lightningcss',
       // Preserve the native app's iOS 15.5 minimum, including media-query syntax.
       cssTarget: crmCssTarget,
-      terserOptions: {
-        compress: {
-          passes: 3,
-        },
-        format: {
-          comments: false,
-        },
-      },
       rolldownOptions: {
         output: {
           // Firebase has eager initializers across size-split chunks. Keep their

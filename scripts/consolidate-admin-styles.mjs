@@ -9,16 +9,28 @@ import { fileURLToPath } from 'node:url';
 export async function consolidateAdminStyles(directory) {
   const page = join(directory, 'admin/index.html');
   const html = await readFile(page, 'utf8');
-  const links = [...html.matchAll(/<link rel="stylesheet" href="(\/_astro\/[^"/]+\.css)">/g)];
-  if (links.length < 2) return;
-  const css = (await Promise.all(links.map((link) =>
+  const stylesheetLink = /<link rel="stylesheet" href="(\/_astro\/[^"/]+\.css)">/g;
+  const links = [...html.matchAll(stylesheetLink)];
+  const entryUrl = html.match(/component-url="(\/_astro\/CrmApp\.[^"/]+\.js)"/)?.[1];
+  const entry = entryUrl ? await readFile(join(directory, entryUrl.slice(1)), 'utf8') : '';
+  // Vite waits for the Live Scores stylesheet before mounting its lazy view.
+  // Leave it out of the startup cascade when the dynamic import names the asset.
+  const deferred = new Set(links
+    .map((link) => link[1])
+    .filter((url) => /\/LiveScoresWorkspace\.[^/]+\.css$/.test(url) && entry.includes(JSON.stringify(url.slice(1)))));
+  const startupLinks = links.filter((link) => !deferred.has(link[1]));
+  if (startupLinks.length < 2) {
+    if (deferred.size) await writeFile(page, html.replace(stylesheetLink, (link, url) => deferred.has(url) ? '' : link));
+    return;
+  }
+  const css = (await Promise.all(startupLinks.map((link) =>
     readFile(join(directory, link[1].slice(1)), 'utf8')))).join('\n');
   const hash = createHash('sha256').update(css).digest('hex').slice(0, 16);
   const href = `/_astro/admin-initial.${hash}.css`;
   await writeFile(join(directory, href.slice(1)), css);
   let first = true;
-  const updated = html.replace(/<link rel="stylesheet" href="(\/_astro\/[^"/]+\.css)">/g, () => {
-    if (!first) return '';
+  const updated = html.replace(stylesheetLink, (_, url) => {
+    if (deferred.has(url) || !first) return '';
     first = false;
     return `<link rel="stylesheet" href="${href}">`;
   });

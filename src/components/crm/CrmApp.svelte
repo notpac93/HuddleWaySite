@@ -28,7 +28,6 @@
   }
   import { isNativeWorkspace, nativeWorkspacePending } from '../../lib/crm/nativeWorkspace';
   import { canOpenNativeAccountManagement } from '../../lib/crm/nativeWorkspaceContext';
-  import CrmShell from './CrmShell.svelte';
 
   let activeTab = 'Dashboard';
   let scoreLaunch: { token: number; scope: string; event: { id: string; title: string } | null } | null = null;
@@ -457,57 +456,71 @@
     </div>
   </div>
 {:else}
-  <CrmShell
-    desktopMyApp={!usesAppEntry && !isNativeWorkspace}
-    bind:activeTab
-    bind:activeResultId
-    canReportIssue={$activeTenantRole === 'owner'}
-    tabs={currentTabs}
-    {activeTeam}
-    onExitTeam={handleExitTeam}
-    onSwitchTenant={handleTenantSwitch}
-  >
-    {#if stripeRefreshError}
-      <div
-        class="m-6 rounded-lg border border-amber-200 bg-amber-50 p-4 text-amber-950"
-        role="alert"
-      >
-        <h2 class="text-base font-semibold">Stripe setup needs attention</h2>
-        <p class="mt-1 text-sm">{stripeRefreshError}</p>
-        <p class="mt-1 text-sm">Reopen Connect Stripe to start a new secure setup link.</p>
-      </div>
-    {/if}
-    {#if myAppComponent && !isTenantSwitching && currentTabs.some(tab => tab.name === 'My App')}
-      {#key $tenantIdStore}
-        <div hidden={activeTab !== 'My App'} style:display={activeTab === 'My App' ? 'flex' : 'none'} class="min-h-0 flex-1 flex-col">
-          <svelte:component this={myAppComponent} active={activeTab === 'My App'} suspendInactivePreviews={isNativeWorkspace} allowNavigationEditing={!usesAppEntry && !isNativeWorkspace} />
-        </div>
-      {/key}
-    {/if}
-    {#if activeTab === 'My App' && myAppComponent}
-      <!-- Keep the consumer preview mounted while other Admin workspaces open. -->
-    {:else if activeComponent && loadedTab === activeTab}
-      <svelte:component this={activeComponent} {...activeComponentProps} />
-    {:else if moduleLoadError}
-      <div
-        class="m-6 rounded-lg border border-red-200 bg-white p-6 shadow-sm"
-        role="alert"
-      >
-        <h2 class="text-base font-semibold text-gray-900">Module unavailable</h2>
-        <p class="mt-2 text-sm text-red-700">{moduleLoadError}</p>
-        <button
-          type="button"
-          class="mt-4 rounded-md bg-[var(--crm-brand-control)] px-4 py-2 text-sm font-medium text-[var(--crm-on-primary)] hover:bg-[var(--crm-brand-primary-hover)] focus:outline-none focus:ring-2 focus:ring-[var(--crm-brand-focus)] focus:ring-offset-2"
-          on:click={retryActiveTab}
+  {#await import('./CrmShell.svelte')}
+    <div class="crm-theme-default-host min-h-screen flex items-center justify-center bg-gray-50" role="status">
+      <span class="sr-only">Loading workspace</span>
+      <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-[var(--crm-brand-primary)]"></div>
+    </div>
+  {:then { default: CrmShell }}
+    <CrmShell
+      desktopMyApp={!usesAppEntry && !isNativeWorkspace}
+      bind:activeTab
+      bind:activeResultId
+      canReportIssue={$activeTenantRole === 'owner'}
+      tabs={currentTabs}
+      {activeTeam}
+      onExitTeam={handleExitTeam}
+      onSwitchTenant={handleTenantSwitch}
+    >
+      {#if stripeRefreshError}
+        <div
+          class="m-6 rounded-lg border border-amber-200 bg-amber-50 p-4 text-amber-950"
+          role="alert"
         >
-          Try again
-        </button>
+          <h2 class="text-base font-semibold">Stripe setup needs attention</h2>
+          <p class="mt-1 text-sm">{stripeRefreshError}</p>
+          <p class="mt-1 text-sm">Reopen Connect Stripe to start a new secure setup link.</p>
+        </div>
+      {/if}
+      {#if myAppComponent && !isTenantSwitching && currentTabs.some(tab => tab.name === 'My App')}
+        {#key $tenantIdStore}
+          <div hidden={activeTab !== 'My App'} style:display={activeTab === 'My App' ? 'flex' : 'none'} class="min-h-0 flex-1 flex-col">
+            <svelte:component this={myAppComponent} active={activeTab === 'My App'} suspendInactivePreviews={isNativeWorkspace} allowNavigationEditing={!usesAppEntry && !isNativeWorkspace} />
+          </div>
+        {/key}
+      {/if}
+      {#if activeTab === 'My App' && myAppComponent}
+        <!-- Keep the consumer preview mounted while other Admin workspaces open. -->
+      {:else if activeComponent && loadedTab === activeTab}
+        <svelte:component this={activeComponent} {...activeComponentProps} />
+      {:else if moduleLoadError}
+        <div
+          class="m-6 rounded-lg border border-red-200 bg-white p-6 shadow-sm"
+          role="alert"
+        >
+          <h2 class="text-base font-semibold text-gray-900">Module unavailable</h2>
+          <p class="mt-2 text-sm text-red-700">{moduleLoadError}</p>
+          <button
+            type="button"
+            class="mt-4 rounded-md bg-[var(--crm-brand-control)] px-4 py-2 text-sm font-medium text-[var(--crm-on-primary)] hover:bg-[var(--crm-brand-primary-hover)] focus:outline-none focus:ring-2 focus:ring-[var(--crm-brand-focus)] focus:ring-offset-2"
+            on:click={retryActiveTab}
+          >
+            Try again
+          </button>
+        </div>
+      {:else}
+        <div class="flex min-h-64 items-center justify-center p-8" role="status">
+          <span class="sr-only">Loading {activeTab}</span>
+          <div class="h-10 w-10 animate-spin rounded-full border-2 border-gray-200 border-b-[var(--crm-brand-primary)]"></div>
+        </div>
+      {/if}
+    </CrmShell>
+  {:catch}
+    <div class="crm-theme-default-host min-h-screen flex items-center justify-center bg-gray-50 p-6">
+      <div role="alert">
+        <h1 class="text-xl font-semibold text-gray-900">Workspace unavailable</h1>
+        <button type="button" class="mt-4 rounded-md border border-gray-300 bg-white px-4 py-2" on:click={() => window.location.reload()}>Reload</button>
       </div>
-    {:else}
-      <div class="flex min-h-64 items-center justify-center p-8" role="status">
-        <span class="sr-only">Loading {activeTab}</span>
-        <div class="h-10 w-10 animate-spin rounded-full border-2 border-gray-200 border-b-[var(--crm-brand-primary)]"></div>
-      </div>
-    {/if}
-</CrmShell>
+    </div>
+  {/await}
 {/if}

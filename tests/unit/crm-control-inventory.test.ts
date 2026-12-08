@@ -13,7 +13,7 @@ const reviewedControlCounts: Record<string, number> = {
   "AdminQuickAccess.svelte": 2,
   "CommunicationsManager.svelte": 28,
   "ConsumerAdminInbox.svelte": 16,
-  "CrmApp.svelte": 3,
+  "CrmApp.svelte": 4,
   "CrmBreadcrumbs.svelte": 1,
   "CrmPortalScope.svelte": 2,
   "CrmShell.svelte": 24,
@@ -211,7 +211,7 @@ describe('exhaustive CRM control inventory', () => {
     );
 
     expect(actual).toEqual(reviewedControlCounts);
-    expect(Object.values(actual).reduce((sum, count) => sum + count, 0)).toBe(961);
+    expect(Object.values(actual).reduce((sum, count) => sum + count, 0)).toBe(962);
   });
 
   it('keeps every inventoried CRM component reachable from a production entry point', () => {
