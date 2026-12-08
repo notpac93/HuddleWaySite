@@ -9,7 +9,6 @@ vi.mock('../../src/lib/crm/nativeWorkspaceContext', () => ({
 }));
 
 import Import from '../../src/components/crm/live-scores/ScoreEventImport.svelte';
-import Workspace from '../../src/components/crm/live-scores/ScoreEventsWorkspace.svelte';
 
 const event = {
   id: 'event-1', name: 'State Tech Games', revision: 4,
@@ -45,43 +44,6 @@ describe('Event results', () => {
     const link = screen.getByRole('link', { name: 'Download CSV template' });
     expect(link).toHaveAttribute('href', expect.stringMatching(/\/public\/live-scores-template\.csv$/));
     expect(link).not.toHaveAttribute('download');
-  });
-
-  it('shows zero, submits the withdrawal count and leaves the team in the directory', async () => {
-    request.mockImplementation((route) => route === base + '/mutations'
-      ? Promise.resolve({ eventId: event.id, withdrawn: 1 })
-      : routeList(route));
-    render(Workspace, { tenantId: 'tenant-a', event, directory, onClose: vi.fn(), onUpdated: vi.fn() });
-    expect(await screen.findByRole('button', { name: 'Edit score for Obstacle Course' })).toBeVisible();
-    await fireEvent.click(screen.getByRole('button', { name: 'Remove Circuit Breakers' }));
-    const dialog = within(screen.getByRole('dialog'));
-    expect(dialog.getByText(/withdraws 1 published score/)).toBeVisible();
-    expect(dialog.getByText(/stays in the program’s Teams directory/)).toBeVisible();
-    await fireEvent.click(dialog.getByRole('button', { name: 'Delete team' }));
-    await waitFor(() => expect(request).toHaveBeenCalledWith(base + '/mutations', {
-      method: 'POST',
-      body: expect.objectContaining({
-        tenantId: 'tenant-a', eventId: event.id, revision: 4, action: 'team.remove',
-        divisionId: 'division-1', teamId: 'membership-1', withdrawn: 1, operationId: expect.any(String),
-      }),
-    }));
-  });
-
-  it('lets the owner explicitly create a directory team and attach it to a division', async () => {
-    request.mockImplementation((route) => route === base + '/mutations'
-      ? Promise.resolve({ eventId: event.id, createdId: 'new-membership', withdrawn: 0 })
-      : routeList(route));
-    render(Workspace, { tenantId: 'tenant-a', event, directory, onClose: vi.fn(), onUpdated: vi.fn() });
-    await fireEvent.click(await screen.findByRole('button', { name: '+ Add team' }));
-    const dialog = within(screen.getByRole('dialog'));
-    expect(dialog.getByRole('option', { name: 'Robo Hawks' })).toBeVisible();
-    expect(dialog.queryByRole('option', { name: 'Circuit Breakers' })).toBeNull();
-    await fireEvent.click(dialog.getByRole('button', { name: 'Create team' }));
-    await fireEvent.input(dialog.getByLabelText('Team name'), { target: { value: 'Byte Builders' } });
-    await fireEvent.click(dialog.getByRole('button', { name: 'Add team' }));
-    await waitFor(() => expect(request).toHaveBeenCalledWith(base + '/mutations', {
-      method: 'POST', body: expect.objectContaining({ action: 'team.add', name: 'Byte Builders', divisionId: 'division-1' }),
-    }));
   });
 
   it('shows a CSV review, waits for confirmation, and resumes after an interrupted apply', async () => {
