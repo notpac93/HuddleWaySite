@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime.BgaNhQyE.js";import{mn as t}from"./client.CfpIAW0O.js";import{t as n}from"./index-client.jXR3H8iV.js";function r(e){a.set(e)}function i(e){a.update(t=>t?.id===e?null:t)}var a,o=e((()=>{n(),a=t(null)}));export{r as i,o as n,a as r,i as t};
