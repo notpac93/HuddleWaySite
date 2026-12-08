@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime.BgaNhQyE.js";function t(e){let t=e.currentTarget;t.getAttribute(`src`)!==`/logo.webp`&&(t.removeAttribute(`crossorigin`),t.src=r)}var n,r,i=e((()=>{n=Symbol(`CRM workspace`),r=`/logo.webp`}));export{t as i,n,i as r,r as t};
