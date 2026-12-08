@@ -84,8 +84,9 @@
   export let onRemoveDivision: (() => void) | undefined = undefined;
 
   $: limit = resultOnly ? 500 : scoreBoardTeamLimit(group.board);
+  $: hasStandaloneScores = group.teams.some(team => team.score != null);
   $: showOverall = resultOnly
-    ? !group.challenges.length || group.teams.some(team => team.score != null)
+    ? !group.challenges.length || hasStandaloneScores
     : group.primaryName !== null && (Boolean(group.board) || !!group.teams.length);
   let expandedPlayers: string | null = null;
 
@@ -134,13 +135,13 @@
   {/if}
   {#if !showOverall && !group.challenges.length}<p class="score-unassigned-teams">No teams assigned</p>{/if}
   {#if showOverall}
-    <section class="score-challenge-section" transition:scoreRow aria-label={resultOnly ? 'Overall scores' : group.primaryName ?? 'Challenge 1'}>
+    <section class="score-challenge-section" transition:scoreRow aria-label={resultOnly ? (hasStandaloneScores ? 'Scores without a challenge' : 'Teams') : group.primaryName ?? 'Challenge 1'}>
       {#if !resultOnly && group.primaryName !== null}
         <div class="score-challenge-heading">
           {@render challengeName(group.primaryName, value => group.primaryName = value)}
           <button type="button" class="score-icon score-roster-remove" aria-label={`Remove challenge ${group.primaryName}`} disabled={busy} on:click={removePrimary}>×</button>
         </div>
-      {:else if group.challenges.length}<h3>Overall scores</h3>{/if}
+      {:else if hasStandaloneScores}<h3>Scores without a challenge</h3>{/if}
       {@render roster()}
     </section>
   {/if}

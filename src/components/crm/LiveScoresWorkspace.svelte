@@ -304,7 +304,10 @@
         </div>
         {#key activeEvent.key + ":" + (activeDivision?.key ?? "")}
           <div in:scoreFade>
-            {#if !activeDivision?.boards.length && !challengeNames.length}<h3>Teams</h3>{/if}
+            {#if !activeDivision?.boards.length && !challengeNames.length &&
+                !activeDivision?.results?.teams.some(team => team.score != null)}
+              <h3>Teams</h3>
+            {/if}
             {#each activeDivision?.boards ?? [] as board (board.id)}
               {#if board.primaryChallengeName !== null}<h3>{board.primaryChallengeName ?? legacyScoreLabel}</h3>{/if}
               <LiveScoreControl {board} {busy} {teamChallenges} canEdit={!blocked}

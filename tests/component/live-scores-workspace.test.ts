@@ -112,6 +112,7 @@ describe('Live Scores workspace', () => {
       'Row', 'Event Name', 'Division Name', 'Team Name', 'Challenge Name', 'Score', 'Changes',
     ]);
     expect(table.getAllByRole('row')).toHaveLength(22);
+    expect(table.getByRole('row', { name: /Elementary Byte Builders, Jr\. No challenge 57/ })).toBeVisible();
     const zero = within(table.getByRole('row', { name: /^3 CSV QA Robotics Invitational Elementary Circuit Cats Robot Run 0/ }));
     expect(zero.getByText('Add team to challenge')).toBeVisible();
     expect(await server.publicResults()).toEqual([]);
@@ -130,7 +131,7 @@ describe('Live Scores workspace', () => {
     assertChallenge('Robot Run', [['Byte Builders, Jr.', '24'], ['Circuit Cats', '0'], ['Pixel Owls', '—']]);
     assertChallenge('Design Review', [['Byte Builders, Jr.', '18'], ['Pixel Owls', '20']]);
     assertChallenge('Skills Relay', [['Byte Builders, Jr.', '15'], ['Circuit Cats', '11']]);
-    expect(within(game).getByText('Scorekeepers')).toBeVisible();
+    assertChallenge('Scores without a challenge', [['Byte Builders, Jr.', '57'], ['Scorekeepers', '8']]);
     await fireEvent.click(within(game).getByRole('button', { name: 'Middle School' }));
     assertChallenge('Robot Run', [['Byte Builders, Jr.', '41'], ['Logic Lynx', '39']]);
     assertChallenge('Precision Course', [['Logic Lynx', '22']]);
@@ -158,6 +159,22 @@ describe('Live Scores workspace', () => {
     expect(replay.data.progress.totalTeams).toBe(0);
   });
 
+  it('labels a score-only division without adding a Teams or challenge heading', async () => {
+    scoreEventsRequest.mockResolvedValue({ events: [{
+      id: 'scores', name: 'Skills results', revision: 1, divisions: [{
+        id: 'junior', name: 'Junior',
+        teams: [{ id: 'hawks', name: 'Hawks', directoryId: null, score: 0, challenges: [] }],
+      }],
+    }], teams: [] });
+    render(Workspace);
+    const game = within(await screen.findByRole('article', { name: 'Skills results' }));
+    const scores = within(game.getByRole('region', { name: 'Scores without a challenge' }));
+    expect(scores.getByText('Hawks')).toBeVisible();
+    expect(scores.getByText('0')).toBeVisible();
+    expect(game.queryByRole('heading', { name: 'Teams' })).toBeNull();
+    expect(game.queryByRole('heading', { name: 'Challenge 1' })).toBeNull();
+  });
+
   it('scores the selected team in a named live challenge without changing the main game', async () => {
     api.list.mockResolvedValue([board({ status: 'live', started: true, scores: [6, 1], division: 'Middle School', scoringEventId: 'game-scores' })]);
     const teams = [
@@ -177,7 +194,7 @@ describe('Live Scores workspace', () => {
     const challenge = within(await screen.findByRole('region', { name: 'Challenge 2' }));
     expect(screen.getByRole('heading', { name: 'Challenge 1' })).toBeVisible();
     expect(screen.queryByRole('heading', { name: 'Teams' })).toBeNull();
-    expect(screen.queryByRole('heading', { name: 'Overall scores' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Scores without a challenge' })).toBeNull();
     const footer = screen.getByRole('contentinfo', { name: 'Live game actions' });
     expect(challenge.queryByRole('button', { name: 'Finish' })).toBeNull();
     await fireEvent.click(within(footer).getByRole('button', { name: 'Finish' }));

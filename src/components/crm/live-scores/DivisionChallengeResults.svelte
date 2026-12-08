@@ -13,6 +13,7 @@
     ...(division.emptyChallenges ?? []),
     ...division.teams.flatMap(team => team.challenges.map(challenge => challenge.name)),
   ].map(name => [key(name), name])).entries()];
+  $: hasStandaloneScores = division.teams.some(team => team.score != null);
   const key = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase();
 
   function challengeRoster(teams: ScoringTeam[], nameKey: string) {
@@ -43,9 +44,10 @@
 {:else if division.teams.some(team => team.copiedScores?.length)}
   <CopiedDivisionResults {division} showRoster={showOverall} />
 {:else}
-{#if showOverall && (!challenges.length || division.teams.some(team => team.score != null))}
-  <div class="score-teams score-result-teams">
-    {#if challenges.length}<h4>Overall scores</h4>{/if}
+{#if showOverall && (!challenges.length || hasStandaloneScores)}
+  <section class="score-teams score-result-teams" class:score-result-section={hasStandaloneScores}
+    aria-label={hasStandaloneScores ? 'Scores without a challenge' : undefined}>
+    {#if hasStandaloneScores}<h4>Scores without a challenge</h4>{/if}
     {#each division.teams as team (team.id)}
       {#if !challenges.length || team.score != null}
         <div class="score-result-team">
@@ -53,7 +55,7 @@
         </div>
       {/if}
     {/each}
-  </div>
+  </section>
 {/if}
 {#each challenges as [nameKey, name] (nameKey)}
   <section class="score-teams score-result-teams score-result-section" aria-label={name}>
@@ -68,7 +70,8 @@
 {/if}
 
 <style>
-  .score-result-section + .score-result-section { border-top: 1px solid var(--crm-border, #d6e0eb); padding-top: 12px; }
+  .score-result-section { padding-top: 12px; }
+  .score-result-section + .score-result-section { border-top: 1px solid var(--crm-border, #d6e0eb); }
   .score-history-value { display: flex; justify-content: space-between; gap: 8px; margin: 8px 0; }
   h4 { margin: 0; }
 </style>

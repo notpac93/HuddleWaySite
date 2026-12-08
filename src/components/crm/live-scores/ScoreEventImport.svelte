@@ -118,7 +118,7 @@
     <div class="score-event-csv-controls">
       <label>CSV file<input type="file" accept=".csv,text/csv" disabled={working || applying} on:change={(event) => void selectFile(event.currentTarget)} /></label>
     </div>
-    {#if !review}<p>Use one row per team and challenge. Repeat the team on each challenge it enters. Leave Score blank to enter a team without setting a score. Leave Challenge Name blank for an overall team score. A blank Division Name goes to Unassigned.</p>{/if}
+    {#if !review}<p>Use one row per team and challenge. Repeat the team on each challenge it enters. Leave Score blank to enter a team without setting a score. Leave Challenge Name blank to record a team score without a challenge. A blank Division Name goes to Unassigned.</p>{/if}
   {/if}
 
   {#if working}<p role="status">Loading CSV review…</p>{/if}
@@ -143,7 +143,7 @@
             <tr>
               <td>{row.line}</td>
               {#each scoreEventCsvColumns as {key} (key)}
-                <td class:score-event-number={key === 'score'}>{key === 'challenge' ? row.challenge || 'Overall score' : row[key] ?? '—'}</td>
+                <td class:score-event-number={key === 'score'}>{key === 'challenge' ? row.challenge || 'No challenge' : row[key] ?? '—'}</td>
               {/each}
               <td><ul>{#each row.effects as effect}<li>{effect}</li>{/each}</ul></td>
             </tr>
