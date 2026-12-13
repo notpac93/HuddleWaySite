@@ -12,7 +12,7 @@ export function authorizedEntryProgram(authorized: string[], requested: string |
 export const usesAppEntry = import.meta.env.PUBLIC_ADMIN_APP_ENTRY === 'true';
 let signingOut = false;
 
-export function returnToAppSignIn(hasFirebaseSession: boolean) {
+export function returnToAppEntry(hasFirebaseSession: boolean) {
   // Native custom-token sign-in can finish before the portal's auth observer
   // publishes the new user. An empty portal store alone is not a sign-out.
   if (hasFirebaseSession) return;
@@ -21,7 +21,7 @@ export function returnToAppSignIn(hasFirebaseSession: boolean) {
     return;
   }
   if (typeof window !== 'undefined' && usesAppEntry) {
-    window.location.replace('/#/admin/login?quick=1&initialProgramSelection=1');
+    window.location.replace('/#/setup/program');
   }
 }
 
