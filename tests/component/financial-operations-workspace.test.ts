@@ -110,8 +110,8 @@ describe('dedicated CRM financial operations', () => {
       expect(dialog.getByLabelText('Report')).toHaveValue('deposits');
       expect(dialog.getByRole('searchbox')).toHaveValue('Bank');
       expect(dialog.getByText('1 record')).toBeVisible();
-      await fireEvent.click(dialog.getByRole('button', { name: 'View CSV' }));
-      expect(dialog.getByText('123.45')).toBeVisible();
+      const preview = within(dialog.getByRole('region', { name: 'CSV preview' }));
+      expect(preview.getByText('123.45 USD')).toBeVisible();
       expect(dialog.queryByText('Card settlement')).not.toBeInTheDocument();
       expect(dialog.getByRole('button', { name: 'Download CSV' })).toBeEnabled();
       expect(dialog.getByRole('button', { name: 'Share CSV' })).toBeEnabled();
