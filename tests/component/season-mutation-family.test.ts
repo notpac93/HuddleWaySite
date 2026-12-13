@@ -265,7 +265,7 @@ describe('season mutation family', () => {
       'Season created from CRM.',
       expect.stringContaining('season-create:'),
     );
-    expect(screen.getByRole('button', { name: 'Creating...' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Creating…' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
     expect(screen.getByLabelText('Season Name')).toBeDisabled();
 
@@ -325,7 +325,6 @@ describe('season mutation family', () => {
 
   it('keeps unsupported direct banner replacement unavailable', async () => {
     render(TestedEditSeasonModal, { season: fallLeague });
-    expect(screen.getByText(/Season banner selection is disabled here|Replace it from Media/)).toBeVisible();
     expect(screen.queryByLabelText('Season Banner Graphic')).toBeNull();
     expect(backendMocks.updateSeason).not.toHaveBeenCalled();
   });

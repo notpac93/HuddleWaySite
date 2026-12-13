@@ -86,4 +86,28 @@ describe('owner issue reporting', () => {
     expect(ui.queryByRole('button', { name: 'Report an issue' })).toBeNull();
     expect(ui.queryByRole('dialog')).toBeNull();
   });
+
+  it('previews a native screenshot and lets the owner remove it before sending', async () => {
+    mocks.native.mockReturnValue(true);
+    const ui = render(TestShell, { canReportIssue: true });
+    const screenshot = '/9j/4P/Z';
+    expect(window.huddlewayCanCaptureIssueReport?.('another-tenant')).toBe(false);
+    expect(window.huddlewayCanCaptureIssueReport?.('tenant-a')).toBe(true);
+    await act(() => {
+      window.dispatchEvent(new CustomEvent('huddleway:open-issue-report', {
+        detail: { tenantId: 'tenant-a', screenshot },
+      }));
+    });
+    const dialog = within(await ui.findByRole('dialog', { name: 'Report an issue' }));
+    expect(dialog.getByRole('img')).toHaveAttribute('src', `data:image/jpeg;base64,${screenshot}`);
+    expect(window.huddlewayCanCaptureIssueReport?.('tenant-a')).toBe(false);
+    await fireEvent.click(dialog.getByRole('button', { name: 'Remove screenshot' }));
+    expect(dialog.queryByRole('img')).toBeNull();
+    await fireEvent.input(dialog.getByLabelText('Issue or suggestion (required)'), { target: { value: 'Schedule issue' } });
+    await fireEvent.click(dialog.getByRole('button', { name: 'Send report' }));
+    expect(mocks.request).toHaveBeenCalledWith('/admin/issue-reports', {
+      method: 'POST',
+      body: { tenantId: 'tenant-a', details: 'Schedule issue' },
+    });
+  });
 });

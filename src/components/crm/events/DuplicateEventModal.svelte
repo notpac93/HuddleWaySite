@@ -170,11 +170,6 @@
       saveError = 'Select an organization before adding event dates.';
       return;
     }
-    if (!event.teamId || event.teamId === 'general') {
-      saveError = 'Assign the original event to a team before adding dates.';
-      return;
-    }
-
     if (selectedDateKeys.length === 0) {
       saveError = 'Please select at least one date.';
       return;

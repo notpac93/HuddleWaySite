@@ -48,7 +48,7 @@ describe('CRM accessibility and responsive contract', () => {
       'document.activeElement === first',
       'document.activeElement === last',
       'previousFocus?.isConnected',
-      'previousFocus.focus()',
+      'previousFocus.focus({ preventScroll: true })',
     ]) {
       expect(action).toContain(contract);
     }

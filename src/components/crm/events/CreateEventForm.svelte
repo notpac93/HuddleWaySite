@@ -14,13 +14,12 @@
   import ScheduleDatePicker from './ScheduleDatePicker.svelte';
   import ScheduleOccurrenceEditor from './ScheduleOccurrenceEditor.svelte';
   import Icon from '../ui/Icon.svelte';
-  import { fullscreenMessage } from '../messages/fullscreenMessage';
   import RecurrenceSelector from './EventRecurrenceEditor.svelte';
   import CreateRegistrationForm from '../registration/CreateRegistrationForm.svelte';
   import StatusButton from '../ui/StatusButton.svelte';
   import ImageFilePicker from '../ui/ImageFilePicker.svelte';
   import { validateImageFile } from '../../../lib/media/imageUpload';
-  import { modalFocus } from '../../../lib/ui/modalFocus';
+  import AdminFormDialog from '../ui/AdminFormDialog.svelte';
   import { buildTeamReferenceIndex, teamReferenceMatches } from '../../../lib/ui/teamReferences';
   import EventCreationPreview from './EventCreationPreview.svelte';
   import RegistrationMethodPicker from './RegistrationMethodPicker.svelte';
@@ -33,6 +32,7 @@
 
   // Schedule, when/where, details, registration, then published-event preview.
   let currentStep = 1;
+  const stepTitles = ['How often?', 'When?', 'Name', 'Details', 'Review schedule'];
 
   // Form State
   let title = '';
@@ -48,7 +48,11 @@
   $: if (selectedTeamId && !teams.some((team) => team.id === selectedTeamId)) {
     selectedTeamId = '';
   }
-  $: if (teamId && teamReferences.get(teamId)?.documentId) selectedTeamId = teamReferences.get(teamId)!.documentId;
+  let preselectedTeam: string | null = null;
+  $: if (teamId && teamId !== preselectedTeam && teamReferences.get(teamId)?.documentId) {
+    selectedTeamId = teamReferences.get(teamId)!.documentId;
+    preselectedTeam = teamId;
+  }
 
   let registrationForms: any[] = [];
   let selectedFormId = '';
@@ -242,7 +246,7 @@
     errorMessage = '';
     if (currentStep === 1 && !scheduleKind) { errorMessage = 'Choose how often to add to your schedule.'; return; }
     if (currentStep === 2 && (!selectedDateKeys.length || !hasValidTimeSlots() || !hasUniqueTimeSlots() || hasOverlappingTimeSlots() || selectedDateKeys.length * timeSlots.length > 200)) { errorMessage = 'Choose dates and valid, non-overlapping times for up to 200 sessions.'; return; }
-    if (currentStep === 3 && (!title.trim() || !selectedTeamId)) { errorMessage = 'Add a name and choose a group.'; return; }
+    if (currentStep === 3 && !title.trim()) { errorMessage = 'Enter an activity name.'; return; }
     if (currentStep === 4) {
       if (registrationMethod === 'form' && selectedFormId && (!seasonId || extraForm) && !registrationForms.some(form => form.id === selectedFormId && activeForm(form))) { errorMessage = 'Choose an open registration form.'; return; }
       imageValidationMessage = validateImageFile(imageFile);
@@ -308,11 +312,6 @@
     const tenantId = $tenantIdStore;
     if (!tenantId) {
       errorMessage = 'No active organization found.';
-      return;
-    }
-    if (!selectedTeamId) {
-      errorMessage = 'Assign the event to a team before saving.';
-      currentStep = 3;
       return;
     }
     if (selectedDateKeys.length === 0) {
@@ -386,7 +385,7 @@
       const createdEvent = await backendClient.createEventSeries(
         tenantId,
         {
-          teamId: selectedTeamId,
+          teamId: selectedTeamId || null,
           title: title.trim(),
           type: eventType.trim() || 'Other',
           occurrences: flatOccurrences,
@@ -445,13 +444,10 @@
   }
 </script>
 
-<div class="schedule-create-anchor">
-<div class="schedule-create-screen crm-theme-default-host" aria-labelledby="event-create-title" role="dialog" aria-modal="true" tabindex="-1" use:fullscreenMessage use:modalFocus={{ onEscape: handleCancel }}>
-  <header class="schedule-create-header"><button type="button" class="schedule-icon" aria-label={currentStep > 1 ? 'Back' : 'Back to Schedule'} disabled={submitState === 'loading'} on:click={currentStep > 1 ? handleBack : handleCancel}><Icon name="chevronRight" size={24} className="schedule-back-icon" /></button><strong>Add to Schedule</strong><button type="button" class="schedule-icon" aria-label="Close schedule creation" disabled={submitState === 'loading'} on:click={handleCancel}><Icon name="close" size={20} /></button></header>
-  <div class="schedule-create-scroll">
+<AdminFormDialog title="Add to Schedule" titleId="event-create-dialog-title" onClose={handleCancel} onBack={currentStep > 1 ? handleBack : undefined} busy={submitState === 'loading'} step={currentStep}>
     <fieldset disabled={submitState === 'loading'} class="schedule-create-content">
       <nav class="schedule-steps" aria-label="Creation progress">{#each ['Pattern', 'When', 'Name', 'Details', 'Review'] as label, index}<span aria-current={currentStep === index + 1 ? 'step' : undefined}>{label}</span>{/each}</nav>
-      <h2 id="event-create-title">{['How often?', 'When?', 'What will you call it?', 'Make it yours', 'Review your schedule'][currentStep - 1]}</h2>
+      <h2 id="event-create-title">{stepTitles[currentStep - 1]}</h2>
       <div class="schedule-step-content">
       {#if currentStep === 1}
         <div class="schedule-pattern-options">{#each [{ kind: 'one_time', name: 'Once', marks: [9] }, { kind: 'recurring', name: 'Repeats', marks: [2, 9, 16] }, { kind: 'dates', name: 'Choose dates', marks: [1, 10, 19] }] as option}
@@ -462,33 +458,39 @@
         {:else if scheduleKind === 'dates'}<ScheduleDatePicker bind:selectedDateKeys />
         {:else}<RecurrenceSelector bind:selectedDateKeys bind:startDate={recurrenceStartDate} bind:endDate={recurrenceEndDate} bind:pattern={recurrencePattern} bind:days={recurrenceDays} bind:skipped={recurrenceSkipped} />{/if}
         {#each timeSlots as slot, index}<div class="schedule-field-pair"><label class="schedule-field">Starts<input type="time" aria-label={index === 0 ? 'Start time' : `Start time ${index + 1}`} bind:value={slot.startTime} /></label><label class="schedule-field">Ends<input type="time" aria-label={index === 0 ? 'End time' : `End time ${index + 1}`} bind:value={slot.endTime} /></label></div>{#if index > 0}<button type="button" class="schedule-text-button" on:click={() => timeSlots = timeSlots.filter((_, i) => i !== index)}>Remove time slot</button>{/if}{/each}
-        <details class="schedule-extra"><summary>More times</summary><button type="button" class="schedule-text-button" on:click={() => timeSlots = [...timeSlots, { startTime: '', endTime: '' }]}>Add time slot</button></details>
+        <button type="button" class="schedule-text-button" on:click={() => timeSlots = [...timeSlots, { startTime: '', endTime: '' }]}>Add time slot</button>
       {:else if currentStep === 3}
         <div class="schedule-chosen-summary"><Icon name="events" size={20} /><span>{scheduleSummary()}</span><button type="button" class="schedule-icon" aria-label="Edit schedule" on:click={() => currentStep = 2}><Icon name="pencil" size={16} /></button></div>
-        <label class="schedule-field schedule-name-field">Activity name<input type="text" bind:value={title} maxlength="200" placeholder="Your activity name" /></label><div class="schedule-name-later"><Icon name="pencil" size={16} />Your wording · Change anytime</div>
-        <details class="schedule-extra"><summary>Label <span>Optional</span></summary><label class="schedule-field">Activity label<input type="text" list="schedule-label-suggestions" bind:value={eventType} maxlength="80" placeholder="Your own label" /><datalist id="schedule-label-suggestions">{#each $programTermsStore.types as type}<option value={type}></option>{/each}</datalist></label></details>
-        <label class="schedule-field">{$programTermsStore.group}<select aria-label={$programTermsStore.group} bind:value={selectedTeamId} disabled={Boolean(teamId)}><option value="" disabled>Choose a {$programTermsStore.group.toLowerCase()}</option>{#each teams as team}<option value={team.id}>{team.name}</option>{/each}</select></label>
+        <label class="schedule-field">Activity name<input type="text" bind:value={title} maxlength="200" /></label>
+        <label class="schedule-field">Activity label<input type="text" list="schedule-label-suggestions" bind:value={eventType} maxlength="80" /><datalist id="schedule-label-suggestions">{#each $programTermsStore.types as type}<option value={type}></option>{/each}</datalist></label>
+        <label class="schedule-field">{$programTermsStore.group}<select aria-label={$programTermsStore.group} bind:value={selectedTeamId}><option value="">Entire program</option>{#each teams as team}<option value={team.id}>{team.name}</option>{/each}</select></label>
         {#if $teamsProjectionScope.error}<p class="schedule-error" role="alert">{$teamsProjectionScope.error}</p>{/if}
-        <label class="schedule-field">Location <span>Optional</span><input type="text" aria-label="Location" bind:value={location} maxlength="500" placeholder="Add a location" /></label>
+        <label class="schedule-field">Location<input type="text" aria-label="Location" bind:value={location} maxlength="500" /></label>
         {:else if currentStep === 4}
-          <label class="crm-ui-label block">Attach to a season <span class="font-normal text-gray-500">Optional</span><select bind:value={seasonId} class="crm-ui-input mt-2"><option value={null}>No season</option>{#each eligibleSeasons as season}<option value={String(season.id)}>{season.name || season.title || 'Season name unavailable'}</option>{/each}</select></label>
-          {#if seasonId}<div class="rounded-xl bg-[var(--crm-brand-surface)] p-4 text-sm text-[var(--crm-on-brand-surface)]"><strong>Included with the season</strong><p class="mt-2">Only covered season participants can register. No additional event charge.</p></div><label class="flex items-center gap-2 text-sm"><input type="checkbox" bind:checked={extraForm} />Collect an additional form</label>
+          <label class="crm-ui-label block">Season<select bind:value={seasonId} class="crm-ui-input mt-2"><option value={null}>No season</option>{#each eligibleSeasons as season}<option value={String(season.id)}>{season.name || season.title || 'Season name unavailable'}</option>{/each}</select></label>
+          {#if seasonId}<p class="schedule-chosen-summary">Season participants only · Included in season price</p><label class="flex items-center gap-2 text-sm"><input type="checkbox" bind:checked={extraForm} />Collect an additional form</label>
           {:else}<EventPaymentTermsEditor currency="USD" bind:price bind:choice={paymentChoice} bind:installmentCount bind:cadence={installmentCadence} />{/if}
           {#if !seasonId || extraForm}<RegistrationMethodPicker bind:value={registrationMethod} />{/if}
           {#if registrationMethod === 'form' && (!seasonId || extraForm)}<label class="crm-ui-label block">Registration form<select bind:value={selectedFormId} on:change={handleFormSelectionChange} class="crm-ui-input mt-2"><option value="" disabled={!seasonId && Number(price) > 0}>{!seasonId && Number(price) > 0 ? 'Choose a registration form' : 'No new form needed'}</option>{#each registrationForms as form}<option value={form.id}>{form.title}</option>{/each}<option value="CREATE_NEW">+ Create a new form</option></select></label>{/if}
           {#if registrationFormsError}<p class="text-sm text-red-700" role="alert">{registrationFormsError}</p>{/if}
-          <ImageFilePicker inputId="event-create-image" label="Cover image (Optional)" currentUrl={coverPreviewUrl} photo bind:selectedFile={imageFile} bind:validationMessage={imageValidationMessage} disabled={submitState === 'loading'} />
-          <label class="crm-ui-label block">Notes <span class="font-normal text-gray-500">Optional</span><textarea bind:value={notes} maxlength="5000" rows="2" class="crm-ui-input mt-2"></textarea></label>
+          <ImageFilePicker inputId="event-create-image" label="Cover image" currentUrl={coverPreviewUrl} photo bind:selectedFile={imageFile} bind:validationMessage={imageValidationMessage} disabled={submitState === 'loading'} />
+          <label class="crm-ui-label block">Notes<textarea bind:value={notes} maxlength="5000" rows="2" class="crm-ui-input mt-2"></textarea></label>
         {:else}
           <ScheduleOccurrenceEditor dates={selectedDateKeys} slots={timeSlots} {title} {location} bind:overrides={occurrenceOverrides} />
-          <details class="schedule-extra"><summary>App preview</summary><EventCreationPreview {title} type={eventType} team={teams.find((team) => team.id === selectedTeamId)?.name || ''} dates={selectedDateKeys} slots={timeSlots} {location} {notes} imageUrl={coverPreviewUrl} seasonName={eligibleSeasons.find((season) => String(season.id) === seasonId)?.name || eligibleSeasons.find((season) => String(season.id) === seasonId)?.title || ''} price={Number(price)} installments={paymentChoice === 'installments' ? installmentCount : 1} cadence={installmentCadence} {registrationMethod} registration={registrationMethod === 'easy' || Boolean(selectedFormId && (!seasonId || extraForm))} /></details>
+          <details class="schedule-extra"><summary>App preview</summary><EventCreationPreview {title} type={eventType} team={teams.find((team) => team.id === selectedTeamId)?.name || 'Entire program'} dates={selectedDateKeys} slots={timeSlots} {location} {notes} imageUrl={coverPreviewUrl} seasonName={eligibleSeasons.find((season) => String(season.id) === seasonId)?.name || eligibleSeasons.find((season) => String(season.id) === seasonId)?.title || ''} price={Number(price)} installments={paymentChoice === 'installments' ? installmentCount : 1} cadence={installmentCadence} {registrationMethod} registration={registrationMethod === 'easy' || Boolean(selectedFormId && (!seasonId || extraForm))} /></details>
         {/if}
 
       </div>
       {#if errorMessage}<p class="schedule-error" role="alert">{errorMessage}</p>{/if}
     </fieldset>
-  </div>
-  {#if currentStep > 1}<footer class="schedule-create-footer"><div>{#if currentStep < 5}<button type="button" class="crm-auth-button-primary" disabled={submitState === 'loading'} on:click={handleNext}>{['', 'Next: Name', 'Next: Details', 'Review schedule'][currentStep - 1]}</button>{:else}<StatusButton state={submitState} on:click={handleSave} idleText="Save draft" loadingText="Saving…" successText="Saved" errorText="Retry save" class="crm-auth-button-primary" />{/if}</div></footer>{/if}
-</div>
-</div>
+  <svelte:fragment slot="footer">
+    {#if currentStep === 1}
+      <button type="button" class="crm-auth-button-secondary" on:click={handleCancel}>Cancel</button>
+    {:else if currentStep < 5}
+      <button type="button" class="crm-auth-button-primary" disabled={submitState === 'loading'} on:click={handleNext}>{['', 'Next: Name', 'Next: Details', 'Review schedule'][currentStep - 1]}</button>
+    {:else}
+      <StatusButton state={submitState} on:click={handleSave} idleText="Save draft" loadingText="Saving…" successText="Saved" errorText="Retry save" class="crm-auth-button-primary" />
+    {/if}
+  </svelte:fragment>
+</AdminFormDialog>
 {#if showCreateForm}<CreateRegistrationForm previewEvent={{ title, date: selectedDateKeys[0] ? new Date(`${selectedDateKeys[0]}T${timeSlots[0]?.startTime || '00:00'}:00`).toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '', price: seasonId ? 'Included with season' : Number(price) > 0 ? `$${Number(price).toFixed(2)}` : 'Free', imageUrl: coverPreviewUrl }} on:success={handleRegistrationCreated} on:cancel={() => showCreateForm = false} />{/if}

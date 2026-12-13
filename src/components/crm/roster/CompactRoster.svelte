@@ -57,9 +57,40 @@
   {#if loading}<p role="status">Loading roster…</p>{:else if error}<p role="alert">{error}</p>{:else}
     <div class="player-list">
       {#each filtered as p (p.id)}
-        <article class="player-entry"><div class="player-row"><button type="button" class="player-toggle" aria-expanded={openId === p.id} aria-controls={`roster-payment-${p.id}`} on:click={() => expand(p.id)}><span class="avatar">{p.name.split(/\s+/).map((n: string) => n[0]).slice(0,2).join('')}</span><span class="identity"><strong>{p.name}</strong><span class="metadata">{[p.profile?.ageGroup,p.profile?.grade ? `${p.profile.grade} grade` : '',p.team !== 'Unassigned' ? p.team : ''].filter(Boolean).join(' · ') || p.role}</span></span><span class:expanded={openId === p.id}><Icon name="chevronDown" size={16} /></span></button>{#if openId === p.id}<button type="button" class="edit" aria-label={`Edit ${p.name}`} disabled={!cache[p.id] || loadingId === p.id} on:click={() => editingId = p.id}>Edit</button>{/if}</div>
-          <section class="payment" id={`roster-payment-${p.id}`} aria-label={`Registration totals for ${p.name}`} hidden={openId !== p.id}>
-            {#if loadingId === p.id}<p role="status">Loading…</p>{:else if detailsError && openId === p.id}<p role="alert">{detailsError} <button type="button" on:click={() => expand(p.id,true)}>Retry</button></p>{:else if cache[p.id]}<dl>{#each [['Total','totalCents'],['Paid','paidCents'],['Remaining','remainingCents']] as [label,key]}<div><dt>{label}</dt><dd class:remaining={key === 'remainingCents'}>{money(cache[p.id].billing[key as 'totalCents' | 'paidCents' | 'remainingCents'],cache[p.id].billing.currency)}</dd></div>{/each}</dl>{/if}
+        <article class="player-entry">
+          <div class="player-row">
+            <button type="button" class="player-toggle" aria-expanded={openId === p.id} aria-controls={`roster-details-${p.id}`} on:click={() => expand(p.id)}>
+              <span class="avatar" aria-hidden="true">{p.name.split(/\s+/).map((n: string) => n[0]).slice(0, 2).join('')}</span>
+              <span class="identity">
+                <strong>{p.name}</strong>
+                <span class="metadata">{[p.team !== 'Unassigned' ? p.team : '', p.profile?.ageGroup, p.profile?.grade ? `Grade ${p.profile.grade}` : ''].filter(Boolean).join(' · ') || p.role}</span>
+                {#if p.profile?.guardianName}<span class="metadata">Guardian · {p.profile.guardianName}</span>{/if}
+              </span>
+              <span class:expanded={openId === p.id}><Icon name="chevronDown" size={16} /></span>
+            </button>
+            {#if openId === p.id}<button type="button" class="edit" aria-label={`Edit ${p.name}`} disabled={!cache[p.id] || loadingId === p.id} on:click={() => editingId = p.id}>Edit</button>{/if}
+          </div>
+          <section class="payment" id={`roster-details-${p.id}`} aria-label={`Player details for ${p.name}`} hidden={openId !== p.id}>
+            {#if loadingId === p.id}
+              <p role="status">Loading…</p>
+            {:else if detailsError && openId === p.id}
+              <p role="alert">{detailsError} <button type="button" on:click={() => expand(p.id, true)}>Retry</button></p>
+            {:else if cache[p.id]}
+              {@const details = cache[p.id]}
+              {@const profile = details.profile}
+              {@const seasonNames = details.seasonMemberships?.map(({ seasonId }) => seasons.find((season) => season.id === seasonId)?.name || seasons.find((season) => season.id === seasonId)?.title).filter(Boolean).join(', ')}
+              {@const fields = [['Email', profile.email], ['Phone', profile.phone], ['Shirt size', profile.shirtSize], ['Shorts size', profile.shortsSize], ['Seasons', seasonNames]].filter(([, value]) => value)}
+              {#if fields.length}
+                <dl class="profile-details">
+                  {#each fields as [label, value]}<div><dt>{label}</dt><dd>{value}</dd></div>{/each}
+                </dl>
+              {/if}
+              <dl aria-label="Registration totals">
+                {#each [['Total', 'totalCents'], ['Paid', 'paidCents'], ['Remaining', 'remainingCents']] as [label, key]}
+                  <div><dt>{label}</dt><dd class:remaining={key === 'remainingCents'}>{money(details.billing[key as 'totalCents' | 'paidCents' | 'remainingCents'], details.billing.currency)}</dd></div>
+                {/each}
+              </dl>
+            {/if}
           </section>
         </article>
       {:else}<p class="empty">{query || teamFilter ? 'No matching players.' : 'No players yet.'}</p>{/each}
@@ -78,5 +109,7 @@
   .compact-roster{color:var(--crm-text,#172033)}.roster-controls{display:flex;gap:8px;margin-bottom:14px}.search{display:flex;align-items:center;gap:8px;min-width:0;flex:1;border:1px solid var(--roster-line);border-radius:10px;padding:0 12px;background:var(--crm-surface,#fff);color:var(--crm-muted,#596170)}.search input{border:0;background:transparent;min-width:0;width:100%;min-height:46px;outline:0;font-size:16px;color:var(--crm-text,#172033)}.search:focus-within{outline:2px solid var(--crm-brand-focus)}.icon-button{min-width:44px;min-height:44px;border:1px solid var(--roster-line);border-radius:10px;display:grid;place-items:center;background:var(--crm-surface,#fff);color:var(--crm-brand-link)}.tools{min-width:30px;border:0;background:transparent}.active-filter{display:flex;justify-content:space-between;font-size:12px;margin-bottom:10px}.active-filter button{color:var(--crm-brand-link);min-height:36px}
   .player-list{background:var(--crm-surface,#fff);border:1px solid var(--roster-line);border-radius:16px;overflow:hidden}.player-entry+.player-entry{border-top:1px solid var(--roster-line)}.player-row{display:flex;align-items:center;padding-right:10px}.player-toggle{display:flex;align-items:center;gap:10px;min-width:0;flex:1;min-height:74px;padding:13px 10px 13px 13px;text-align:left;background:transparent;border:0;color:inherit}.avatar{width:32px;min-width:32px;height:32px;border-radius:10px;background:var(--roster-tint);color:var(--crm-brand-link);display:grid;place-items:center;font-size:11px;font-weight:700}.identity{flex:1;min-width:0}.identity strong{display:block;font-size:14px;overflow-wrap:anywhere}.metadata{display:block;margin-top:3px;font-size:12px;color:var(--crm-muted,#596170);overflow-wrap:anywhere}.expanded{transform:rotate(180deg)}.edit{min-height:44px;padding:8px;color:var(--crm-brand-link);font-size:12px;font-weight:600;background:transparent;border:0}.edit:disabled{opacity:.4}
   .payment{border-top:1px solid var(--roster-line);padding:13px 15px 15px;background:var(--roster-tint)}.payment[hidden]{display:none}.payment dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0}.payment dt{font-size:11px;color:var(--crm-muted,#596170);margin-bottom:4px}.payment dd{font-size:clamp(14px,4.7vw,20px);font-weight:700;font-variant-numeric:tabular-nums;margin:0;overflow-wrap:anywhere}.remaining{color:var(--crm-brand-link)}.payment p{font-size:12px}.payment button{color:var(--crm-brand-link);min-height:44px}.empty{padding:24px 14px;text-align:center;font-size:13px}.scope-note{font-size:12px;margin-top:12px}
+  .payment .profile-details{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:14px;padding-bottom:14px;border-bottom:1px solid var(--roster-line)}
+  .payment .profile-details dd{font-size:14px;font-weight:500}
   .options-backdrop{position:fixed;inset:0;z-index:60;background:var(--crm-modal-scrim,rgb(8 25 46 / .4));display:flex;align-items:flex-end;justify-content:center}.options{width:100%;max-width:440px;padding:14px 18px max(20px,env(safe-area-inset-bottom));background:var(--crm-modal-surface,#fff);border-radius:22px 22px 0 0;max-height:90dvh;overflow:auto}.options header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}.options h3{font-size:18px;font-weight:700}.options label{display:grid;gap:6px;margin:12px 0;font-size:12px;font-weight:600}.options select{width:100%;min-height:44px;border:1px solid var(--roster-line);border-radius:10px;padding:10px;background:var(--crm-surface,#fff)}.options>.crm-ui-button-primary{width:100%;margin-top:12px;min-height:44px}.tool{display:block;width:100%;text-align:left;min-height:50px;border-bottom:1px solid var(--roster-line);font-size:14px}
 </style>

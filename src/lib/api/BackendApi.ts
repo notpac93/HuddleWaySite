@@ -1991,7 +1991,7 @@ export class BackendApi {
   async createEventSeries(
     tenantId: string,
     data: {
-      teamId: string;
+      teamId: string | null;
       title: string;
       type: string;
       occurrences: CrmEventOccurrenceInput[];
@@ -2069,7 +2069,7 @@ export class BackendApi {
       registrationFormId?: string | null;
       title?: string;
       location?: string;
-      teamId?: string;
+      teamId?: string | null;
       lifecycleStatus?: string;
       imageReservationId?: string | null;
       dateKey?: string;

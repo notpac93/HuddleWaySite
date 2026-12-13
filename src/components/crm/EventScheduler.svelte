@@ -146,7 +146,7 @@
             lifecycleStatus,
             isDeleted: data.isDeleted === true,
             imageUrl: data.imageUrl || '',
-            teamId: data.teamId || 'general',
+            teamId: data.teamId || null,
             eventSeriesId: data.eventSeriesId || null,
             occurrenceCount: data.occurrenceCount || 1,
             seasonCoverage: data.seasonCoverage === true,
@@ -339,7 +339,7 @@
   }
 
   function eventTeamLabel(event: any) {
-    return teamNameForReference(teamReferenceIndex, event?.teamId);
+    return event?.teamId ? teamNameForReference(teamReferenceIndex, event.teamId) : 'Entire program';
   }
 
   function eventRegistrationIsLive(event: any) {
@@ -654,7 +654,6 @@
             <div class="crm-ui-between">
               <div>
                 <h4 class="text-sm font-bold text-gray-900 uppercase tracking-wider">{$programTermsStore.singular} details</h4>
-                <p class="mt-1 text-sm text-gray-600">Review this event without changing it. Use Edit to make updates.</p>
               </div>
               <button
                 type="button"
@@ -790,7 +789,6 @@
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
         </svg>
         <h3 class="mt-2 text-sm font-medium text-gray-900">{activeTab === 'Drafts' ? 'No drafts' : activeTab === 'Upcoming' ? 'Nothing scheduled yet' : `No ${activeTab.toLowerCase()} activities`}</h3>
-        {#if events.length === 0}<p class="mt-3 text-xs text-gray-500">Once · Repeating · Your dates</p>{/if}
       </div>
     {/each}
   </div>

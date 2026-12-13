@@ -1,25 +1,41 @@
-.crm-issue-report { display: grid; place-items: center; padding: 16px; }
-.crm-issue-report .report-panel {
-  position: relative;
-  width: min(100%, 32rem);
-  padding: 24px;
-  background: white;
-  color: #172536;
-  border-radius: 16px;
-  box-shadow: var(--portal-shadow-raised, 0 16px 40px #14274833);
+.crm-issue-report .report-composer.with-screenshot {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
 }
-.crm-issue-report h2 { margin: 0 0 16px; font-size: 1.25rem; font-weight: 700; line-height: 1.25; }
-.crm-issue-report label { font-size: .875rem; font-weight: 600; }
-.crm-issue-report label span { color: #536179; font-weight: 400; }
-.crm-issue-report fieldset { min-width: 0; }
-.crm-issue-report textarea { resize: vertical; }
-.crm-issue-report :is(textarea, input) { font-size: 1rem; }
-.crm-issue-report .report-optionals { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
-.crm-issue-report .report-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 18px; }
-.crm-issue-report .report-error { margin-top: 8px; color: #a12a26; font-size: .875rem; }
-@media (max-width: 640px) {
-  .crm-issue-report { align-items: end; padding: 0; }
-  .crm-issue-report .report-panel { width: 100%; border-radius: 16px 16px 0 0; padding: 20px 16px max(20px, env(safe-area-inset-bottom)); }
+.crm-issue-report textarea {
+  min-height: 172px;
+  resize: vertical;
+}
+.crm-issue-report .report-screenshot {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  padding: 8px;
+  border: 1px solid color-mix(in srgb, var(--crm-brand-primary) 18%, white);
+  border-radius: var(--crm-button-radius, 10px);
+  background: var(--crm-brand-surface);
+}
+.crm-issue-report .report-screenshot img {
+  display: block;
+  max-width: 100%;
+  max-height: min(45vh, 340px);
+  object-fit: contain;
+  border-radius: 4px;
+}
+.crm-issue-report .report-screenshot button {
+  min-height: 44px;
+  color: var(--crm-brand-link);
+  font-size: .8125rem;
+  font-weight: 600;
+  text-decoration: underline;
+}
+.crm-issue-report .report-error { color: #a12a26; font-size: .875rem; }
+@media (max-width: 480px) {
+  .crm-issue-report .report-composer.with-screenshot { gap: 10px; }
   .crm-issue-report .report-optionals { grid-template-columns: minmax(0, 1fr); }
-  .crm-issue-report .report-actions .crm-ui-button-primary { flex: 1; }
+  .crm-issue-report .report-screenshot img { max-height: 195px; }
 }

@@ -14,7 +14,7 @@
   function update(key: string, field: string, value: string) { overrides = { ...overrides, [key]: { ...overrides[key], [field]: value } }; }
 </script>
 <section class="schedule-occurrences" aria-label="Scheduled dates">
-  <header><strong>{entries.length} scheduled {entries.length === 1 ? 'session' : 'sessions'}</strong><span>Each date is editable</span></header>
+  <header><strong>{entries.length} scheduled {entries.length === 1 ? 'session' : 'sessions'}</strong></header>
   {#each entries.slice(page * 3, page * 3 + 3) as entry (entry.key)}
     {@const edit = overrides[entry.key] || {}}
     <div class="schedule-occurrence">

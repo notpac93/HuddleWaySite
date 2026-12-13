@@ -16,6 +16,7 @@ declare global {
     ) => Promise<void>;
     huddlewayNativeAppCheckContext?: (requestId: string) => Record<string, unknown> | null;
     huddlewayNativeAppCheckResponse?: (value: unknown) => boolean;
+    huddlewayCanCaptureIssueReport?: (tenantId: string) => boolean;
     huddlewayNativeReady?: (nonce: string) => void;
     huddlewayNativeBootStatus?: () => {
       contextModuleReady: boolean;

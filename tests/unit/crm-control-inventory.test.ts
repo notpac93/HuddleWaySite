@@ -57,7 +57,7 @@ const reviewedControlCounts: Record<string, number> = {
   "billing/FinancialInstallmentActions.svelte": 7,
   "billing/FinancialRecordActions.svelte": 20,
   "documents/DocumentEditor.svelte": 11,
-  "events/CreateEventForm.svelte": 18,
+  "events/CreateEventForm.svelte": 17,
   "events/DuplicateEventModal.svelte": 9,
   "events/EditEventModal.svelte": 14,
   "events/EventBatchPublishReview.svelte": 3,
@@ -102,17 +102,18 @@ const reviewedControlCounts: Record<string, number> = {
   "roster/ParticipantDetailPanel.svelte": 14,
   "roster/PlayerTable.svelte": 13,
   "roster/RosterManager.svelte": 3,
-  "roster/RosterParticipantEntry.svelte": 9,
+  "roster/RosterParticipantEntry.svelte": 8,
   "roster/RosterPlayerEditor.svelte": 17,
   "roster/TeamTable.svelte": 5,
-  "seasons/CreateSeasonModal.svelte": 7,
-  "seasons/EditSeasonModal.svelte": 8,
+  "seasons/CreateSeasonModal.svelte": 6,
+  "seasons/EditSeasonModal.svelte": 6,
   "seasons/LinkEventModal.svelte": 7,
   "seasons/ParticipantNamesStatus.svelte": 1,
   "seasons/SeasonDetail.svelte": 16,
   "seasons/SeasonsManager.svelte": 10,
   "teams/CreateTeamForm.svelte": 8,
   "teams/TeamCsvImport.svelte": 14,
+  "ui/AdminFormDialog.svelte": 3,
   "ui/BrandedWorkspace.svelte": 0,
   "ui/ChangeReceipt.svelte": 2,
   "ui/CrmLogo.svelte": 0,
@@ -211,7 +212,7 @@ describe('exhaustive CRM control inventory', () => {
     );
 
     expect(actual).toEqual(reviewedControlCounts);
-    expect(Object.values(actual).reduce((sum, count) => sum + count, 0)).toBe(962);
+    expect(Object.values(actual).reduce((sum, count) => sum + count, 0)).toBe(960);
   });
 
   it('keeps every inventoried CRM component reachable from a production entry point', () => {

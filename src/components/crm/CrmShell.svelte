@@ -45,7 +45,9 @@
 
   let showLogoutModal = false;
   let issueReportTenant: string | null = null;
-  $: if (issueReportTenant && (!canReportIssue || issueReportTenant !== $tenantIdStore)) issueReportTenant = null;
+  let issueReportScreenshot: string | null = null;
+  let issueReportFromShake = false;
+  $: if (issueReportTenant && (!canReportIssue || issueReportTenant !== $tenantIdStore)) closeIssueReport();
   let showOrgSwitcher = false;
   let showGlobalSearch = false;
   let showMobileMenu = false;
@@ -380,14 +382,31 @@
     showMobileMenu = true;
   }
 
+  function canCaptureIssueReport(tenantId: string) {
+    return isTrustedNativeWorkspaceContext() && canReportIssue &&
+      Boolean(tenantId && tenantId === $tenantIdStore && !issueReportTenant);
+  }
+
+  function closeIssueReport() {
+    issueReportTenant = null;
+    issueReportScreenshot = null;
+    issueReportFromShake = false;
+  }
+
   function openIssueReport() {
     if (!canReportIssue || !$tenantIdStore || issueReportTenant) return;
     if (showMobileMenu) closeMobileMenu();
     issueReportTenant = $tenantIdStore;
   }
 
-  function handleNativeIssueReport() {
-    if (!isTrustedNativeWorkspaceContext() || document.querySelector('[aria-modal="true"]')) return;
+  function handleNativeIssueReport(event: Event) {
+    const detail = event instanceof CustomEvent ? event.detail : null;
+    const tenantId = detail?.tenantId ?? $tenantIdStore;
+    if (!canCaptureIssueReport(tenantId)) return;
+    const image = detail?.screenshot;
+    issueReportScreenshot = typeof image === 'string' &&
+      image.length <= 699052 && /^\/9j\/[A-Za-z0-9+/]*={0,2}$/.test(image) ? image : null;
+    issueReportFromShake = Boolean(detail);
     openIssueReport();
   }
 
@@ -408,8 +427,12 @@
 
   onMount(startLiveRefresh);
   onMount(() => {
+    window.huddlewayCanCaptureIssueReport = canCaptureIssueReport;
     window.addEventListener('huddleway:open-issue-report', handleNativeIssueReport);
-    return () => window.removeEventListener('huddleway:open-issue-report', handleNativeIssueReport);
+    return () => {
+      window.removeEventListener('huddleway:open-issue-report', handleNativeIssueReport);
+      if (window.huddlewayCanCaptureIssueReport === canCaptureIssueReport) delete window.huddlewayCanCaptureIssueReport;
+    };
   });
 </script>
 
@@ -707,15 +730,15 @@
 
   {#if issueReportTenant}
     {#await import('./AdminIssueReport.svelte') then { default: IssueReport }}
-      <svelte:component this={IssueReport} tenantId={issueReportTenant} onClose={() => issueReportTenant = null} />
+      <svelte:component this={IssueReport} tenantId={issueReportTenant} screenshot={issueReportScreenshot} fromShake={issueReportFromShake} onClose={closeIssueReport} />
     {:catch}
       <div class="crm-ui-modal-root" role="dialog" aria-modal="true" aria-label="Report an issue">
         <div class="crm-ui-modal-shell">
-          <button type="button" class="crm-ui-backdrop" tabindex="-1" aria-label="Close report" on:click={() => issueReportTenant = null}></button>
+          <button type="button" class="crm-ui-backdrop" tabindex="-1" aria-label="Close report" on:click={closeIssueReport}></button>
           <span class="crm-ui-modal-spacer" aria-hidden="true">&#8203;</span>
-          <div class="crm-ui-event-edit-panel" tabindex="-1" use:modalFocus={{ onEscape: () => issueReportTenant = null }}>
+          <div class="crm-ui-event-edit-panel" tabindex="-1" use:modalFocus={{ onEscape: closeIssueReport }}>
             <p role="alert">Could not open the report. Try again.</p>
-            <button type="button" class="crm-ui-button-secondary mt-4" on:click={() => issueReportTenant = null}>Close</button>
+            <button type="button" class="crm-ui-button-secondary mt-4" on:click={closeIssueReport}>Close</button>
           </div>
         </div>
       </div>

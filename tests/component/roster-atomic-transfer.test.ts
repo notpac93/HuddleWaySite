@@ -135,7 +135,7 @@ describe('PlayerTable atomic roster transfer', () => {
     await fireEvent.click(review);
 
     expect(backendMocks.commitRosterTransfer).not.toHaveBeenCalled();
-    expect(await screen.findByText('Nothing has changed yet. Confirm only after checking this impact.')).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Review roster change' })).toBeVisible();
     const confirm = screen.getByRole('button', { name: 'Confirm roster change' });
     await fireEvent.click(confirm);
     await fireEvent.click(confirm);
