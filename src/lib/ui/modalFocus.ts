@@ -9,9 +9,15 @@ const focusableSelector = [
   'input:not([disabled])',
   'select:not([disabled])',
   'textarea:not([disabled])',
-  'summary',
   '[tabindex]:not([tabindex="-1"])',
 ].join(',');
+
+export function liftToCrmShell(node: HTMLElement) {
+  const shell = node.closest('.crm-ui-shell-root');
+  if (!shell || node.parentElement === shell) return;
+  shell.append(node);
+  return { destroy: () => node.remove() };
+}
 
 function focusableElements(node: HTMLElement) {
   return Array.from(node.querySelectorAll<HTMLElement>(focusableSelector))
@@ -86,7 +92,7 @@ export function modalFocus(node: HTMLElement, options: ModalFocusOptions) {
 
     const first = controls[0];
     const last = controls[controls.length - 1];
-    if (event.shiftKey && (document.activeElement === first || !controls.some((control) => control === document.activeElement))) {
+    if (event.shiftKey && document.activeElement === first) {
       event.preventDefault();
       last.focus();
     } else if (!event.shiftKey && document.activeElement === last) {
@@ -106,7 +112,7 @@ export function modalFocus(node: HTMLElement, options: ModalFocusOptions) {
       node.removeEventListener('keydown', handleKeydown);
       liftedDialog?.remove();
       if (previousFocus?.isConnected) {
-        requestAnimationFrame(() => previousFocus.focus({ preventScroll: true }));
+        requestAnimationFrame(() => previousFocus.focus());
       }
     },
   };

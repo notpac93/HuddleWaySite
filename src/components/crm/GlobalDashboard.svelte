@@ -12,7 +12,7 @@
 
   let showCreateEventModal = false;
   let showAddStaffModal = false;
-  let CreateEventFormComponent: Component<any> | null = null;
+  let ScheduleDraftFormComponent: Component<any> | null = null;
   let InviteStaffModalComponent: Component<any> | null = null;
   let quickActionLoadError = '';
   let actionReceipt = '';
@@ -30,8 +30,8 @@
     quickActionLoadError = '';
     showCreateEventModal = true;
     try {
-      CreateEventFormComponent ??=
-        (await import('./events/CreateEventForm.svelte')).default;
+      ScheduleDraftFormComponent ??=
+        (await import('./events/ScheduleDraftForm.svelte')).default;
     } catch {
       console.error('Could not load event creation.');
       showCreateEventModal = false;
@@ -340,7 +340,7 @@
 
           <button type="button" on:click={() => onNavigateTab('Live Scores')} class="crm-auth-button-secondary dashboard-action">
             <svg class="h-6 w-6 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-width="1.7" d="M4 5h16v14H4V5zm8 0v14M7 10h2m6 0h2m-10 4h2m6 0h2" /></svg>
-            <span class="text-sm font-semibold">Start scoring</span>
+            <span class="text-sm font-semibold">Live Scores</span>
           </button>
           <button type="button" on:click={openStaffInvite} disabled={!isOwner} title={!isOwner ? 'Only organization owners can invite staff.' : undefined} class="crm-auth-button-secondary dashboard-action">
             <svg class="h-6 w-6 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -412,9 +412,9 @@
 
 </BrandedWorkspace>
 
-  {#if showCreateEventModal && CreateEventFormComponent}
+  {#if showCreateEventModal && ScheduleDraftFormComponent}
     <svelte:component
-      this={CreateEventFormComponent}
+      this={ScheduleDraftFormComponent}
       on:cancel={() => showCreateEventModal = false}
       on:success={() => { showCreateEventModal = false; actionReceipt = 'Event added to schedule'; if (loadedDashboardTenant) void loadDashboardSummary(loadedDashboardTenant, true); }}
     />

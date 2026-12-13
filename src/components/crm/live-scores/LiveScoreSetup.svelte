@@ -4,7 +4,8 @@
   import { scoreModalScroll } from '../../../lib/ui/scoreModalScroll';
   import { scoreModalViewport } from '../../../lib/ui/scoreModalViewport';
   import { modalFocus } from '../../../lib/ui/modalFocus';
-  import { scoreBoardTeamLimit, type LiveScoreBoard, type ScoreEvent } from '../../../lib/api/LiveScoresApi';
+  import { scoreBoardTeamLimit, type LiveScoreBoard, type LiveScorePlayer, type ScoreEvent } from '../../../lib/api/LiveScoresApi';
+  import ScoreTeamPlayers from './ScoreTeamPlayers.svelte';
   import type { DivisionScores, ScoringEvent } from '../../../lib/api/ScoreEventsApi';
   import GameDivisionRoster, { makeGameDivision, newDivisionTeam } from './GameDivisionRoster.svelte';
   import divisionEditorStyles from './game-division-editor.css?url';
@@ -38,8 +39,7 @@
   let division = board?.division || '';
   let names = board?.names.slice() || ['', ''];
   let scores = board?.scores.slice() || [0, 0];
-  let players = board?.players?.map(team => team.map(p => ({ ...p }))) || names.map(() => [] as { id: string; name: string; points: number }[]);
-  function addPlayer(i: number) { players[i] = [...players[i], { id: crypto.randomUUID(), name: '', points: 0 }]; players = players; }
+  let players: LiveScorePlayer[][] = board?.players?.map(team => team.map(p => ({ ...p }))) || names.map(() => []);
   let display = board?.display || 'duel';
   let eventId = board?.eventId || event?.id || '';
   const originalEventId = eventId;
@@ -304,7 +304,8 @@
           {/if}
         </div>
       {/each}
-      {#if !teamChallenges}<div class="score-roster-setup">{#each names as name, i}<section><h3>{name || `Team ${i + 1}`}</h3>{#each players[i] || [] as player, j (player.id)}<label>Public player name<input required maxlength="40" bind:value={players[i][j].name} /></label>{/each}<button type="button" class="score-text-button" disabled={busy || (players[i]?.length || 0) >= 50} on:click={() => addPlayer(i)}>+ Player</button></section>{/each}</div>{/if}
+      {#if !teamChallenges}<div class="score-roster-setup">{#each names as name, i}<section><h3>{name || `Team ${i + 1}`}</h3><ScoreTeamPlayers players={players[i] || []} team={name} gamePlayers={players.flat()}
+        disabled={busy} onChange={value => { players[i] = value; }} /></section>{/each}</div>{/if}
       {/if}
       {#if !locked}<fieldset><legend>Display</legend><div class="score-display-options"><button type="button" aria-pressed={display === 'duel'} disabled={teamCount !== 2} on:click={() => display = 'duel'}><span aria-hidden="true">▯ ▯</span>1v1</button><button type="button" aria-pressed={display === 'bars'} on:click={() => display = 'bars'}><span aria-hidden="true">▂ ▆ ▃</span>Bars</button></div></fieldset>{/if}
       {#if validationError || error}<p role="alert" class="score-error">{validationError || error}</p>{/if}

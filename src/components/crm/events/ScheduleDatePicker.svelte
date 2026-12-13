@@ -1,8 +1,8 @@
 <script lang="ts">
   import Icon from '../ui/Icon.svelte';
   export let selectedDateKeys: string[] = [];
-  const today = new Date();
-  let month = new Date(today.getFullYear(), today.getMonth(), 1);
+  const initialDate = selectedDateKeys.length ? new Date(`${selectedDateKeys[0]}T12:00:00`) : new Date();
+  let month = new Date(initialDate.getFullYear(), initialDate.getMonth(), 1);
   const key = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
   $: label = month.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
   $: first = new Date(month.getFullYear(), month.getMonth(), 1 - month.getDay());
@@ -16,5 +16,4 @@
     {#each ['S','M','T','W','T','F','S'] as name}<span aria-hidden="true">{name}</span>{/each}
     {#each days as day}<button type="button" class:outside={!day.current} aria-label={day.date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })} aria-pressed={selectedDateKeys.includes(day.key)} disabled={!selectedDateKeys.includes(day.key) && selectedDateKeys.length >= 200} on:click={() => toggle(day.key)}>{day.date.getDate()}</button>{/each}
   </div>
-  <div class="schedule-date-count" aria-live="polite">{selectedDateKeys.length} selected</div>
 </div>

@@ -1,12 +1,16 @@
 import { backendClient } from './backendClient';
 import { createIdempotencyKey } from './BackendApi';
+import type { RosterPlayerLink } from './LiveScoreRosterApi';
+
+export type LiveScorePlayer = { id: string; name: string; points: number; rosterLink?: RosterPlayerLink | null };
 
 export interface LiveScoreBoard {
   id: string;
   tenantId: string;
   title: string;
   names: string[];
-  players?: { id: string; name: string; points: number }[][];
+  players?: LiveScorePlayer[][];
+  hasRosterLinks?: boolean;
   scores: number[];
   status: 'draft' | 'live' | 'final';
   display: 'duel' | 'bars';

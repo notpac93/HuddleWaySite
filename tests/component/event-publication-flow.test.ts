@@ -14,6 +14,7 @@ vi.mock('../../src/lib/authStore', async () => {
   const { writable } = await import('svelte/store');
   return {
     tenantIdStore: writable('fixture-tenant'),
+    userStore: writable({ uid: 'fixture-owner' }),
   };
 });
 
@@ -51,6 +52,7 @@ vi.mock('../../src/lib/services/DataStore', async () => {
     seasonsStore: writable([]),
     teamsStore: writable([{ id: 'team-1', name: 'Tigers' }]),
     eventsProjectionScope: writable(healthyScope),
+    seasonsProjectionScope: writable(healthyScope),
     registrationsProjectionScope: writable(healthyScope),
     teamsProjectionScope: writable(healthyScope),
   };
@@ -67,14 +69,22 @@ const eventRecords = eventsStore as Writable<any[]>;
 const baseline = get(eventRecords);
 describe('event publication flow', () => {
   beforeEach(() => { eventRecords.set(baseline); programProfileStore.set({ tenantId: '', profile: null }); });
-  it('opens scoring from Schedule and carries the selected event', async () => {
-    const onStartScoring = vi.fn();
-    render(TestedEventScheduler, { onStartScoring });
-    await fireEvent.click(screen.getByRole('button', { name: '● Start scoring' }));
-    expect(onStartScoring).toHaveBeenLastCalledWith(null);
+  it('keeps scoring controls off Schedule and opens the event details before showing actions', async () => {
+    render(TestedEventScheduler);
+    expect(screen.queryByRole('button', { name: /start scoring/i })).toBeNull();
     await fireEvent.click(screen.getByRole('button', { name: /^Drafts/ }));
-    await fireEvent.click(screen.getByRole('button', { name: 'Score Opening practice' }));
-    expect(onStartScoring).toHaveBeenLastCalledWith({ id: 'event-1', title: 'Opening practice' });
+    expect(screen.queryByRole('button', { name: 'Score Opening practice' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: 'Open Opening practice' }));
+    const details = within(screen.getByRole('region', { name: 'Opening practice details' }));
+    expect(details.getByText('Registration form')).toBeVisible();
+    expect(details.queryByText('Registered')).toBeNull();
+    const actions = within(screen.getByRole('group', { name: 'Event actions' }));
+    expect(actions.getByRole('button', { name: 'Edit' })).toBeVisible();
+    expect(actions.queryByRole('button', { name: 'Add dates' })).toBeNull();
+    expect(actions.getByRole('button', { name: 'Review & publish' })).toBeVisible();
+    await fireEvent.click(screen.getByRole('button', { name: 'Back to Schedule' }));
+    expect(screen.queryByRole('region', { name: 'Opening practice details' })).toBeNull();
   });
   it('shows a yoga empty state without filters and uses class creation wording', async () => {
     eventRecords.set([]);
@@ -92,12 +102,35 @@ describe('event publication flow', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Search and filters' }));
     expect(screen.getByLabelText('Status')).toBeVisible();
   });
+  it('shows only the selected day and opens the matching occurrence of a series', async () => {
+    eventRecords.set([
+      baseline[0],
+      { ...baseline[0], id: 'later-occurrence', title: 'Second practice', date: '2030-08-11T16:00:00.000Z', dateKey: '2030-08-11' },
+    ]);
+    render(TestedEventScheduler);
+    await fireEvent.click(screen.getByRole('button', { name: /^Drafts/ }));
+    const dates = within(screen.getByRole('group', { name: 'Scheduled dates' }));
+    const firstDate = dates.getByRole('button', { name: 'Sat, Aug 10' });
+    const secondDate = dates.getByRole('button', { name: 'Sun, Aug 11' });
+    expect(firstDate).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByRole('button', { name: 'Open Second practice' })).toBeNull();
+
+    await fireEvent.click(secondDate);
+    expect(screen.queryByRole('button', { name: 'Open Opening practice' })).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: 'Open Second practice' }));
+    expect(screen.getByRole('heading', { name: 'Second practice' })).toHaveFocus();
+    expect(screen.getByText('View scheduled dates')).toBeVisible();
+    await fireEvent.click(screen.getByRole('button', { name: 'Back to Schedule' }));
+    expect(screen.getByRole('button', { name: 'Sun, Aug 11' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Open Second practice' })).toHaveFocus();
+  });
   it('publishes one repeating event while preserving all nine session transitions', async () => {
     backendMocks.updateEvent.mockReset().mockResolvedValue({ updatedCount: 1 });
     eventRecords.set(Array.from({ length: 9 }, (_, index) => ({ ...baseline[0], id: `date-${index}`, occurrenceCount: 9, isMultiDateSeries: true, date: `2030-08-${String(index + 10).padStart(2, '0')}T16:00:00.000Z` })));
     render(TestedEventScheduler);
     await fireEvent.click(screen.getByRole('button', { name: /^Drafts/ }));
     expect(screen.getAllByRole('article')).toHaveLength(1);
+    await fireEvent.click(screen.getByRole('button', { name: 'Open Opening practice' }));
     await fireEvent.click(screen.getByRole('button', { name: 'Review & publish' }));
     expect(screen.getByRole('heading', { name: 'Review 1 event before publication' })).toBeVisible();
     await fireEvent.click(screen.getByRole('button', { name: 'Publish 1 event' }));
@@ -118,19 +151,20 @@ describe('event publication flow', () => {
     render(TestedEventScheduler);
 
     await fireEvent.click(screen.getByRole('button', { name: /^Drafts/ }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Open Opening practice' }));
     await fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
-    const editor = screen.getByRole('dialog', { name: 'Edit Event' });
+    const editor = screen.getByRole('dialog', { name: 'Edit schedule' });
     await fireEvent.change(within(editor).getByLabelText('Status'), {
       target: { value: 'published' },
     });
 
     expect(
       screen.getByText(
-        'Publishing makes the event visible to its configured audience.',
+        'Publishing makes this schedule visible to its configured audience.',
       ),
     ).toBeInTheDocument();
     const save = screen.getByRole('button', {
-      name: 'Save Event Changes',
+      name: 'Save changes',
     });
     expect(save).toBeDisabled();
 

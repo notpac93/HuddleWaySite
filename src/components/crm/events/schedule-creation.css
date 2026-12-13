@@ -56,3 +56,12 @@
  .schedule-pattern-picture i { width:7px; }
  .schedule-steps { gap:18px; }
 }
+
+.schedule-team-association { display:flex; align-items:center; flex-wrap:wrap; gap:4px 12px; min-height:44px; font-size:14px; }
+.schedule-team-action { min-height:44px; color:var(--crm-brand-link,#003366); font-weight:700; text-decoration:underline; text-underline-offset:3px; }
+.schedule-registration { display:grid; gap:12px; }
+.schedule-registration :is(select,input[inputmode=decimal]) { min-height:44px; }
+.schedule-registration-pair { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,.7fr); align-items:end; gap:10px; }
+.schedule-season-included { align-content:center; min-height:44px; margin:0; color:var(--crm-text-muted,#536179); font-size:13px; }
+.schedule-extra-form { display:flex; align-items:center; gap:8px; min-height:44px; font-size:14px; }
+.schedule-form-choice { display:grid; grid-template-columns:minmax(0,auto) minmax(0,1fr); align-items:center; gap:10px; }

@@ -7,6 +7,7 @@
   import {
     BackendApiError,
     createIdempotencyKey,
+    type RosterPlayerRecord,
     type RosterTransferPreview,
   } from '../../../lib/api/BackendApi';
   import StatusButton from '../ui/StatusButton.svelte';
@@ -41,7 +42,15 @@
   let bulkOperationKey = '';
   let operationGeneration = 0;
   let operationRequestId = '';
-  let detailPlayer: any = null;
+  let detailPlayer: RosterPlayerRecord | null = null;
+  let detailTenant = $tenantIdStore;
+  $: if (detailTenant !== $tenantIdStore) {
+    detailTenant = $tenantIdStore;
+    detailPlayer = null;
+  }
+  function openPlayer(player: RosterPlayerRecord) {
+    detailPlayer = player;
+  }
   type BulkReview =
     | {
         kind: 'team';
@@ -266,9 +275,9 @@
       teamId: String(player.teamId || '').trim(),
       status: String(player.status || '').trim() || 'Not provided',
     }));
-  $: if (activeResultId) {
+  $: if (viewportWidth >= 768 && activeResultId) {
     const linkedPlayer = playerRows.find((player) => player.id === activeResultId);
-    if (linkedPlayer && detailPlayer?.id !== linkedPlayer.id) detailPlayer = linkedPlayer;
+    if (linkedPlayer) openPlayer(linkedPlayer);
   }
   $: omittedPlayerCount =
     (Array.isArray(players) ? players.length : 0) - playerRows.length;
@@ -304,7 +313,7 @@
 
 <svelte:window bind:innerWidth={viewportWidth} />
 {#if viewportWidth < 768}
-<CompactRoster players={playerRows} teams={allTeams} seasons={allSeasons} {loading} {error} {truncated} {activeResultId} {onTargetConsumed} {onAddPlayer} {onImportPlayers} on:changed={() => dispatch('changed')} />
+<CompactRoster players={playerRows} teams={allTeams} openId={detailPlayer?.id || ''} onOpenPlayer={openPlayer} {loading} {error} {truncated} {activeResultId} {onTargetConsumed} {onAddPlayer} {onImportPlayers} />
 {:else}
 {#if omittedPlayerCount > 0}
   <p class="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" role="status">
@@ -455,7 +464,7 @@
   </svelte:fragment>
 
   <svelte:fragment slot="mobile-record" let:row>
-    <button type="button" class="block w-full pr-12 [overflow-wrap:anywhere] text-left text-base font-semibold text-gray-900" aria-label={`Open ${row.name} details`} on:click={() => detailPlayer = row}>{row.name}</button>
+    <button type="button" class="block w-full pr-12 [overflow-wrap:anywhere] text-left text-base font-semibold text-gray-900" aria-label={`Open ${row.name} details`} aria-haspopup="dialog" on:click={() => openPlayer(row)}>{row.name}</button>
     <div class="mt-2 text-sm text-gray-600">
       {#if row.teamId}<button type="button" class="text-left" on:click={() => setActiveTeam({ name: row.team, id: row.teamId })}>{row.team}</button>{:else}{row.role}{/if}
     </div>
@@ -486,7 +495,7 @@
             type="button"
             class="text-left text-sm font-medium text-[var(--crm-brand-link)] hover:text-[var(--crm-brand-primary-hover)] hover:underline"
             aria-label={`Open ${row.name} details`}
-            on:click={() => detailPlayer = row}
+            on:click={() => openPlayer(row)}
           >
             {row.name}
           </button>
@@ -507,15 +516,17 @@
     {:else if column.key === 'status'}
       <span class="bg-green-100 text-green-800 text-xs px-2 py-1 rounded-full">{row.status}</span>
     {:else if column.key === 'details'}
-      <button type="button" class="text-sm font-semibold text-[var(--crm-brand-link)] hover:text-[var(--crm-brand-primary-hover)]" on:click={() => detailPlayer = row}>Details</button>
+      <button type="button" class="text-sm font-semibold text-[var(--crm-brand-link)] hover:text-[var(--crm-brand-primary-hover)]" aria-haspopup="dialog" on:click={() => openPlayer(row)}>Details</button>
     {:else}
       {row[column.key]}
     {/if}
   </svelte:fragment>
 </DataTable>
-
-{#if detailPlayer}
-  <ParticipantDetailPanel player={detailPlayer} onClose={() => detailPlayer = null} onChanged={() => dispatch('changed')} />
 {/if}
 
+{#if detailPlayer}
+  {#key detailPlayer.id}
+    <ParticipantDetailPanel player={detailPlayer} teams={allTeams} seasons={allSeasons}
+      onClose={() => detailPlayer = null} onChanged={() => dispatch('changed')} />
+  {/key}
 {/if}

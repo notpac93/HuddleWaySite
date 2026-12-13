@@ -3,7 +3,7 @@
   import RegistrationMethodPicker from './RegistrationMethodPicker.svelte';
   import { eventCurrency, eventPriceCents } from '../../../lib/ui/eventMoney';
   import { programTermsStore } from '../../../lib/crm/programVocabulary';
-  import { createEventDispatcher, onDestroy } from 'svelte';
+  import { createEventDispatcher, onDestroy, tick } from 'svelte';
   import { seasonsStore } from '../../../lib/services/DataStore';
   import { tenantIdStore } from '../../../lib/authStore';
   import { backendClient } from '../../../lib/api/backendClient';
@@ -14,6 +14,8 @@
   import { modalFocus } from '../../../lib/ui/modalFocus';
   import { teamReferenceMatches, type TeamReferenceIndex } from '../../../lib/ui/teamReferences';
   import EventEditDetail from './EventEditDetail.svelte';
+  import DuplicateEventModal from './DuplicateEventModal.svelte';
+  import Icon from '../ui/Icon.svelte';
   import EventPaymentTermsEditor from '../billing/EventPaymentTermsEditor.svelte';
 
   export let event: any = null;
@@ -24,6 +26,14 @@
   export let defaultApplyToSeries = false;
 
   const dispatch = createEventDispatcher();
+  let addingDates = false;
+  let addDatesButton: HTMLButtonElement;
+
+  async function closeDates() {
+    addingDates = false;
+    await tick();
+    addDatesButton?.focus({ preventScroll: true });
+  }
 
   function displayTime(value: string) {
     return new Date(`2000-01-01T${value}:00`).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
@@ -160,7 +170,7 @@
       operationGeneration += 1;
       submitState = 'error';
       errorMessage =
-        'The organization or event details changed while saving. Review the form and try again.';
+        'The organization or schedule changed while saving. Review the form and try again.';
     }
   }
 
@@ -180,19 +190,19 @@
     if (registrationMethod === 'form' && event?.registrationMethod === 'easy' && !selectedFormId && !event?.registrationFormConfig?.sections?.length) { errorMessage = 'Choose a registration form.'; return; }
     const tenantId = $tenantIdStore;
     if (!tenantId) {
-      errorMessage = 'Select an organization and sign in before editing events.';
+      errorMessage = 'Select an organization before editing the schedule.';
       return;
     }
     if (!title.trim() || !rawDate || !rawTime || !rawEndTime) {
-      errorMessage = 'Enter the event title, date, and times.';
+      errorMessage = 'Enter a name, date, and times.';
       return;
     }
     if (rawEndTime <= rawTime) {
-      errorMessage = 'Event end time must be later than its start time.';
+      errorMessage = 'End time must be after start time.';
       return;
     }
     if (!validLifecycleStatuses.has(lifecycleStatus)) {
-      errorMessage = 'Choose a valid event lifecycle status before saving.';
+      errorMessage = 'Choose a valid status.';
       return;
     }
     imageValidationMessage = validateImageFile(imageFile);
@@ -203,7 +213,7 @@
       applyToSeries
       && (!projectionComplete || seriesSize > 400)
     ) {
-      errorMessage = 'Series updates require a complete series of at most 400 events.';
+      errorMessage = 'Series updates require all sessions to be loaded, up to 400.';
       return;
     }
     if (
@@ -211,11 +221,11 @@
       && publishConfirmation !== publishConfirmationText
     ) {
       errorMessage =
-        `Type ${publishConfirmationText} before publishing this event.`;
+        `Type ${publishConfirmationText} before publishing.`;
       return;
     }
     if (paymentChanged && !currency && !seasonCoverage) {
-      errorMessage = 'The event currency is unavailable or conflicting. Payment settings cannot be changed.';
+      errorMessage = 'The currency is unavailable or conflicting. Payment settings cannot be changed.';
       return;
     }
     if (paymentChanged && !seasonCoverage && !/^\d+(\.\d{1,2})?$/.test(price.trim())) {
@@ -345,32 +355,32 @@
       console.error('Event update failed.', {
         requestId: supportId || 'unavailable',
       });
-      errorMessage = 'The event could not be updated.';
+      errorMessage = 'The schedule could not be updated.';
       submitState = 'error';
     }
   }
 </script>
 
-<div class="crm-ui-modal-root" aria-labelledby="modal-title" role="dialog" aria-modal="true">
+<div class="crm-ui-modal-root" aria-labelledby="modal-title" role="dialog" aria-modal="true" inert={addingDates}>
   <div class="event-edit-stage">
-    <button type="button" disabled={submitState === 'loading'} class="crm-ui-backdrop" aria-label="Cancel event editing" tabindex="-1" on:click={handleClose}></button>
+    <button type="button" disabled={submitState === 'loading'} class="crm-ui-backdrop" aria-label="Cancel schedule editing" tabindex="-1" on:click={handleClose}></button>
     <div class="event-edit-panel" tabindex="-1" use:modalFocus={{ onEscape: handleClose }}>
       <fieldset disabled={submitState === 'loading'} class="m-0 min-w-0 border-0 p-0">
         <header class="event-edit-header">
           <div class="event-edit-title-row">
             <button type="button" on:click={handleClose} aria-label="Back to Schedule" class="event-edit-back"><span aria-hidden="true">←</span> Schedule</button>
-            <h3 id="modal-title">Edit {$programTermsStore.singular}</h3>
+            <h3 id="modal-title">Edit schedule</h3>
           </div>
-          <p>{title || 'Untitled event'}</p>
+          <p>{title || 'Untitled schedule'}</p>
         </header>
         <div class="event-edit-body">
-          <ImageFilePicker inputId="event-edit-image" label="Cover image" photo compact currentUrl={imageUrl} previewAlt="Event image" bind:selectedFile={imageFile} bind:validationMessage={imageValidationMessage} disabled={submitState === 'loading'} />
-          <section class="event-edit-section" aria-label="Event details">
-            <h4>Event details</h4>
-            <EventEditDetail id="event-edit-title-fields" label="Event title" value={title}>
+          <ImageFilePicker inputId="event-edit-image" label="Cover image" photo compact currentUrl={imageUrl} previewAlt="Cover image" bind:selectedFile={imageFile} bind:validationMessage={imageValidationMessage} disabled={submitState === 'loading'} />
+          <section class="event-edit-section" aria-label="Schedule details">
+            <h4>Schedule details</h4>
+            <EventEditDetail id="event-edit-title-fields" label="Name" value={title}>
         <!-- Title -->
         <div>
-          <label for="title" class="crm-ui-label-caps">Event Title *</label>
+          <label for="title" class="crm-ui-label-caps">Name *</label>
           <input
             type="text"
             id="title"
@@ -383,6 +393,9 @@
 
             </EventEditDetail>
             <EventEditDetail id="event-edit-schedule-fields" label="Date & time" kind="calendar" value={scheduleSummary}>
+              <svelte:fragment slot="actions">
+                <button bind:this={addDatesButton} type="button" class="schedule-add-dates" on:click={() => addingDates = true}><Icon name="plus" size={16} /> Add dates</button>
+              </svelte:fragment>
         <!-- Date & Time -->
         <div class="event-schedule-fields">
           <div>
@@ -396,7 +409,7 @@
             />
           </div>
           <div>
-            <label for="event-time" class="crm-ui-label-caps">Time *</label>
+            <label for="event-time" class="crm-ui-label-caps">Start time *</label>
             <input
               type="time"
               id="event-time"
@@ -466,7 +479,7 @@
           <section class="event-edit-section" aria-label="Registration">
             <h4>Registration</h4>
             <EventEditDetail id="event-edit-price-fields" label="Registration cost" kind="ticket" value={priceSummary}>
-        {#if seasonCoverage}<div class="rounded-lg bg-[var(--crm-brand-surface)] p-4 text-sm text-[var(--crm-on-brand-surface)]">Only covered season participants can register. No additional event charge.</div>{:else}<EventPaymentTermsEditor {currency} bind:price bind:choice={paymentChoice} bind:installmentCount bind:cadence={installmentCadence} />{/if}
+        {#if seasonCoverage}<div class="rounded-lg bg-[var(--crm-brand-surface)] p-4 text-sm text-[var(--crm-on-brand-surface)]">Included with the season.</div>{:else}<EventPaymentTermsEditor {currency} bind:price bind:choice={paymentChoice} bind:installmentCount bind:cadence={installmentCadence} />{/if}
 
             </EventEditDetail>
             <EventEditDetail id="event-edit-season-fields" label="Season" kind="layers" value={seasonName}>
@@ -483,12 +496,12 @@
         {#if publishConfirmationRequired}
           <div class="rounded-md border border-amber-300 bg-amber-50 p-3">
             <p class="text-sm font-semibold text-amber-950">
-              Publishing makes the event visible to its configured audience.
+              Publishing makes this schedule visible to its configured audience.
             </p>
             <p class="mt-1 text-xs text-amber-900">
               {applyToSeries
                 ? `This will publish every loaded occurrence in the series (${seriesSize} shown).`
-                : 'This publishes only this event occurrence.'}
+                : 'This publishes only this date.'}
               Organization visibility and membership settings still apply.
             </p>
             <label for="edit-event-publish-confirmation" class="mt-3 block text-xs font-medium text-amber-950">
@@ -514,8 +527,7 @@
                 <div class="crm-ui-event-toggle-dot {applyToSeries ? 'translate-x-4' : ''}"></div>
               </div>
               <div>
-                <span class="text-sm font-semibold text-gray-900">Apply to the entire repeating event</span>
-                <p class="crm-ui-hint-xs">Update the event settings across every scheduled date.</p>
+                <span class="text-sm font-semibold text-gray-900">Apply to all dates</span>
               </div>
             </label>
           </div>
@@ -542,10 +554,10 @@
               && publishConfirmation !== publishConfirmationText
             )
           }
-          idleText="Save Event Changes"
+          idleText="Save changes"
           loadingText="Saving..."
           successText="Saved!"
-          errorText="Retry Event Update"
+          errorText="Retry save"
           class="crm-ui-event-action-primary"
         />
       </div>
@@ -554,10 +566,15 @@
   </div>
 </div>
 
+{#if addingDates}
+  <DuplicateEventModal {event} isOpen on:close={closeDates} on:duplicated={() => dispatch('datesAdded')} />
+{/if}
+
 <style>
   .event-edit-stage{min-height:100dvh;display:flex;align-items:flex-start;justify-content:center;padding:24px 16px 90px}
   .event-edit-panel{position:relative;z-index:1;width:100%;max-width:520px;overflow:hidden;border:1px solid var(--crm-brand-border);border-radius:20px;background:var(--crm-modal-surface,#f3f6fa);color:#17263b;box-shadow:0 24px 64px #07172b40;text-align:left}
-  .event-edit-header{padding:8px 18px 13px;background:linear-gradient(130deg,var(--crm-workspace-shade,#173c62),var(--crm-workspace-background,#08244b));color:#fff;border-bottom:1px solid var(--crm-brand-border)}
+  .schedule-add-dates{display:inline-flex;align-items:center;gap:4px;min-height:44px;padding-inline:6px;color:var(--crm-brand-link);font-size:13px;font-weight:600}
+  .event-edit-header{padding:8px 18px 13px;background:linear-gradient(#fff1 1px,transparent 1px) 0 0 / 24px 24px,linear-gradient(90deg,#fff1 1px,transparent 1px) 0 0 / 24px 24px,linear-gradient(130deg,var(--crm-workspace-shade,#173c62),var(--crm-workspace-background,#08244b));color:#fff;border-bottom:1px solid var(--crm-brand-border)}
   .event-edit-title-row{display:flex;align-items:center;justify-content:space-between;gap:14px}.event-edit-title-row h3{font-size:20px;font-weight:700;text-align:right}.event-edit-back{display:flex;align-items:center;gap:8px;min-height:44px;font-size:14px}.event-edit-header p{font-size:13px;opacity:.85;overflow-wrap:anywhere}
   .event-edit-body{display:grid;gap:16px;padding:18px 16px}.event-edit-section{background:#fff;border:1px solid #dce3ec;border-radius:16px;overflow:hidden}.event-edit-section h4{padding:13px 15px;background:#edf3f9;font-size:16px;font-weight:600;color:var(--crm-brand-link)}
   .event-schedule-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}.event-schedule-fields>div:first-child{grid-column:1/-1}.event-schedule-fields :global(input){min-width:0;width:100%;box-sizing:border-box}

@@ -56,6 +56,15 @@ async function nameAddedItem(dialog: ReturnType<typeof within>, kind: 'Division'
   await fireEvent.click(form.getByRole('button', { name: 'Done' }));
   expect(dialog.getByRole('button', { name: '+ Add' })).toBeEnabled();
 }
+async function addGuest(team: ReturnType<typeof within>, name: string) {
+  await fireEvent.click(team.getByRole('button', { name: 'Add player' }));
+  const picker = within(await screen.findByRole('dialog', { name: 'Link player' }));
+  expect(picker.getByRole('searchbox', { name: 'Search roster' })).toHaveFocus();
+  await fireEvent.click(picker.getByRole('button', { name: 'Guest player' }));
+  const guest = within(screen.getByRole('dialog', { name: 'Guest player' }));
+  await fireEvent.input(guest.getByLabelText('Public player name'), { target: { value: name } });
+  await fireEvent.click(guest.getByRole('button', { name: 'Add guest' }));
+}
 function board(values = {}): LiveScoreBoard {
   return { id: 'game-1', tenantId: 'tenant-a', title: 'U14 basketball', names: ['HuddleWay', 'Westside'], scores: [0, 0], display: 'duel', status: 'draft', revision: 0, started: false, ...values };
 }
@@ -354,9 +363,8 @@ describe('Live Scores workspace', () => {
     expect(middle.getAllByLabelText('Team name')[0]).toHaveValue('HuddleWay');
     await fireEvent.input(middle.getByLabelText('Division name'), { target: { value: 'Junior High' } });
     const huddleway = within(dialog.getByRole('region', { name: 'HuddleWay' }));
-    await fireEvent.click(huddleway.getByRole('button', { name: 'Add player' }));
-    await fireEvent.change(huddleway.getByLabelText('Add player name (optional)'), { target: { value: 'Jordan R.' } });
-    expect(huddleway.getByLabelText('Player 1 name')).toHaveValue('Jordan R.');
+    await addGuest(huddleway, 'Jordan R.');
+    expect(huddleway.getByLabelText('HuddleWay player 1 public name')).toHaveValue('Jordan R.');
     await fireEvent.click(dialog.getByRole('button', { name: 'Remove Westside' }));
     expect(api.save).not.toHaveBeenCalled();
     await fireEvent.input(dialog.getByLabelText('Event name'), { target: { value: 'State Tech Games' } });
@@ -505,6 +513,32 @@ describe('Live Scores workspace', () => {
     resolveNew([]);
     await screen.findByRole('heading', { name: 'Start your first game' });
   });
+  it('creates a game with the exact linked roster identity and a separate public name', async () => {
+    scoreEventsRequest.mockImplementation(async path => path === '/admin/live-score-roster/players'
+      ? {tenantId:'tenant-a', next:null, players:[
+        {registrationId:'roster-maya', participantId:'maya-1', name:'Maya Brooks', displayName:'Maya B.', teamNames:['Eagles Blue']},
+      ]} : {events:[], teams:[]});
+    api.save.mockResolvedValue(board({ names:['Eagles Blue', 'Away'], hasRosterLinks:true }));
+    render(Workspace);
+    await fireEvent.click(await screen.findByRole('button', { name:'+ New game' }));
+    const form = within(await screen.findByRole('region', { name:'New game' }));
+    await fireEvent.input(form.getByLabelText('Game name'), { target:{ value:'Season game' } });
+    await fireEvent.input(form.getByLabelText('Team 1'), { target:{ value:'Eagles Blue' } });
+    await fireEvent.input(form.getByLabelText('Team 2'), { target:{ value:'Away' } });
+    await fireEvent.click(form.getAllByRole('button', { name:'Add player' })[0]);
+    const picker = within(screen.getByRole('dialog', { name:'Link player' }));
+    await fireEvent.click(await picker.findByRole('button', { name:/Maya Brooks/ }));
+    expect(form.getByRole('button', { name:/Linked to roster/ })).toBeVisible();
+    await fireEvent.click(form.getByRole('button', { name:'Create game' }));
+    await waitFor(() => expect(api.save).toHaveBeenCalledWith('tenant-a', expect.objectContaining({
+      scoringEvent: expect.objectContaining({ inlineDivisions: [expect.objectContaining({
+        teams: [{name:'Eagles Blue', players:[expect.objectContaining({
+          name:'Maya B.', rosterLink:{registrationId:'roster-maya', participantId:'maya-1'},
+        })]}, {name:'Away'}],
+      })] }),
+    }), undefined));
+  });
+
   it('opens new game inside the main pane and returns to the score list', async () => {
     const shell = document.createElement('div');
     shell.className = 'crm-ui-shell-root';
@@ -630,11 +664,9 @@ describe('Live Scores workspace', () => {
     await fireEvent.click(challenge('Qualifying').getByRole('button', { name: 'Remove Westside' }));
     expect(challenge('Finals').getByRole('region', { name: 'Westside' })).toBeVisible();
     const primaryTeam = within(challenge('Qualifying').getByRole('region', { name: 'HuddleWay' }));
-    await fireEvent.click(primaryTeam.getByRole('button', { name: 'Add player' }));
     await fireEvent.click(primaryTeam.getByRole('button', { name: 'Remove player Alex' }));
     const finalsTeam = within(challenge('Finals').getByRole('region', { name: 'HuddleWay' }));
-    await fireEvent.click(finalsTeam.getByRole('button', { name: 'Add player' }));
-    await fireEvent.change(finalsTeam.getByLabelText('Add player name (optional)'), { target: { value: 'Jordan' } });
+    await addGuest(finalsTeam, 'Jordan');
     await fireEvent.input(finalsTeam.getByRole('spinbutton'), { target: { value: '7' } });
     await fireEvent.click(challenge('Practice').getByRole('button', { name: 'Remove challenge Practice' }));
     expect(dialog.queryByRole('region', { name: 'Practice' })).toBeNull();

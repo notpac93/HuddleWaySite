@@ -37,9 +37,9 @@
   .toolbar-view { flex:1; min-width:0; }
   .toolbar-view :global(select) { max-width:100%; min-height:44px; border:0; padding:.5rem 1.75rem .5rem 0; background-color:transparent; color:inherit; font-size:1rem; font-weight:600; text-overflow:ellipsis; }
   .toolbar-actions { display:flex; align-items:center; gap:.5rem; flex-shrink:0; }
-  .search-toggle { position:relative; display:grid; place-items:center; width:44px; height:44px; border:0; border-radius:50%; color:var(--crm-brand-link); background:transparent; cursor:pointer; }
+  .search-toggle { position:relative; display:grid; place-items:center; width:44px; height:44px; border:0; border-radius:50%; color:var(--record-toolbar-search-color,var(--crm-brand-link)); background:transparent; cursor:pointer; }
   .search-toggle[aria-expanded=true] { background:var(--crm-brand-surface); color:var(--crm-on-brand-surface); }
-  .search-toggle:focus-visible { outline:2px solid var(--crm-brand-focus); outline-offset:2px; }
+  .search-toggle:focus-visible { outline:2px solid var(--record-toolbar-search-color,var(--crm-brand-focus)); outline-offset:2px; }
   .active-count { position:absolute; top:0; right:0; min-width:18px; border-radius:9px; font-size:.75rem; background:var(--crm-brand-surface); color:var(--crm-on-brand-surface); }
   .filter-panel { margin-top:.75rem; padding:1rem; border-radius:12px; background:var(--crm-brand-surface); color:var(--crm-on-brand-surface); }
   .filter-panel[hidden] { display:none; }

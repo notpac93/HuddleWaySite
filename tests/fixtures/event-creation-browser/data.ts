@@ -10,7 +10,7 @@ export const eventsStore = writable<any[]>([
 ]);
 export const registrationsStore = writable([]);
 const scope = { loading: false, error: '', truncated: false, limit: 500 };
-export const eventsProjectionScope = writable(scope), teamsProjectionScope = writable(scope), registrationsProjectionScope = writable(scope);
+export const eventsProjectionScope = writable(scope), teamsProjectionScope = writable(scope), registrationsProjectionScope = writable(scope), seasonsProjectionScope = writable(scope);
 export const refreshOperationalCollections = () => {};
 export const transactionsStore = writable([]), invoicesStore = writable([]), refundsStore = writable([]);
 export const DataStore = { getEventRegistrationCount: () => 0,

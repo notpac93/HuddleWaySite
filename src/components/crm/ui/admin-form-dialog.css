@@ -55,6 +55,20 @@ body:has(.admin-form-dialog),
   line-height: 1.25;
 }
 .admin-form-title:focus { outline: none; }
+.admin-form-panel.branded > .admin-form-header {
+  background:
+    linear-gradient(#fff1 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(90deg, #fff1 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(135deg, var(--crm-brand-sidebar, #082554), var(--crm-brand-primary-hover, #003366));
+  border-color: var(--crm-brand-border, #806d3b);
+  color: var(--crm-on-sidebar, #fff);
+}
+.admin-form-panel.branded .admin-form-title { color: inherit; }
+.admin-form-panel.branded .admin-form-icon {
+  border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
+  background: transparent;
+  color: inherit;
+}
 .admin-form-icon {
   display: grid;
   place-items: center;

@@ -796,6 +796,9 @@ export interface ParticipantRelationshipRecord {
 
 export interface ParticipantRelationships {
   relationships: ParticipantRelationshipRecord[];
+  seasonAssignments?: Array<{
+    teamId: string; teamName: string; division: string; seasonName: string; seasonStatus: string;
+  }> | null;
   options: Array<{ teamId: string; name: string; division: string }>;
   canAssign: boolean;
   assignmentBlockedReason: string | null;
@@ -905,8 +908,12 @@ export interface RosterPlayerProfile {
   name: string; ageGroup: string; grade: string; shirtSize: string; shortsSize: string;
   guardianName: string; email: string; phone: string;
 }
+export interface RosterPlayerContact {
+  role: 'guardian' | 'emergency'; name: string; email: string; phone: string; relationship: string;
+}
 export interface RosterPlayerDetails {
   tenantId: string; registrationId: string; version: string; profile: RosterPlayerProfile;
+  additionalContacts?: RosterPlayerContact[];
   teamIds: string[]; seasonMemberships: Array<{ id: string; seasonId: string; teamId: string | null }>;
   billing: { totalCents: number | null; paidCents: number | null; remainingCents: number | null; currency: string };
   requestId: string;

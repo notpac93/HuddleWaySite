@@ -10,6 +10,7 @@
   export let busy = false;
   export let wide = false;
   export let aboveWorkspace = false;
+  export let branded = false;
   export let step: number | undefined = undefined;
 
   function scrollToTopOnStep(node: HTMLElement, _step: number | undefined) {
@@ -38,7 +39,7 @@
 
 <div class="crm-ui-modal-root admin-form-dialog crm-theme-default-host" class:above-workspace={aboveWorkspace} role="dialog" aria-modal="true" aria-labelledby={titleId} use:fitViewport>
   <button type="button" class="crm-ui-backdrop" aria-label={`Dismiss ${title}`} tabindex="-1" disabled={busy} on:click={onClose}></button>
-  <section class="admin-form-panel" class:wide tabindex="-1" use:modalFocus={{ onEscape: onClose, initialFocusSelector: '.admin-form-title' }}>
+  <section class="admin-form-panel" class:wide class:branded tabindex="-1" use:modalFocus={{ onEscape: onClose, initialFocusSelector: '.admin-form-title' }}>
     <header class="admin-form-header">
       {#if onBack}
         <button type="button" class="admin-form-icon admin-form-back" aria-label="Back" disabled={busy} on:click={onBack}><Icon name="chevronRight" size={20} /></button>
