@@ -13,11 +13,12 @@ export async function consolidateAdminStyles(directory) {
   const links = [...html.matchAll(stylesheetLink)];
   const entryUrl = html.match(/component-url="(\/_astro\/CrmApp\.[^"/]+\.js)"/)?.[1];
   const entry = entryUrl ? await readFile(join(directory, entryUrl.slice(1)), 'utf8') : '';
-  // Vite waits for the Live Scores stylesheet before mounting its lazy view.
-  // Leave it out of the startup cascade when the dynamic import names the asset.
+  // Vite waits for these feature stylesheets before mounting their lazy views.
+  // Leave them out of the startup cascade when the dynamic import names the asset.
   const deferred = new Set(links
     .map((link) => link[1])
-    .filter((url) => /\/LiveScoresWorkspace\.[^/]+\.css$/.test(url) && entry.includes(JSON.stringify(url.slice(1)))));
+    .filter((url) => /\/(?:LiveScoresWorkspace|CommunicationsManager)\.[^/]+\.css$/.test(url)
+      && entry.includes(JSON.stringify(url.slice(1)))));
   const startupLinks = links.filter((link) => !deferred.has(link[1]));
   if (startupLinks.length < 2) {
     if (deferred.size) await writeFile(page, html.replace(stylesheetLink, (link, url) => deferred.has(url) ? '' : link));

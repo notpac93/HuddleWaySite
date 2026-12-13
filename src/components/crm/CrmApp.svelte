@@ -22,9 +22,9 @@
   } from '../../lib/crm/crmContextPersistence';
   import type { PortalIconName } from '../../lib/ui/portalIcons';
   import Login from './Login.svelte';
-  import { endAdminSession, usesAppEntry, returnToAppSignIn } from '../../lib/crm/adminEntryContext';
+  import { endAdminSession, usesAppEntry, returnToAppEntry } from '../../lib/crm/adminEntryContext';
   $: if (usesAppEntry && !$nativeWorkspacePending && !$isAuthLoading && !$userStore) {
-    returnToAppSignIn(Boolean(auth.currentUser));
+    returnToAppEntry(Boolean(auth.currentUser));
   }
   import { isNativeWorkspace, nativeWorkspacePending } from '../../lib/crm/nativeWorkspace';
   import { canOpenNativeAccountManagement } from '../../lib/crm/nativeWorkspaceContext';

@@ -11,7 +11,7 @@ const reviewedControlCounts: Record<string, number> = {
   "AdminIssueReport.svelte": 7,
   "AdminMoreScreen.svelte": 4,
   "AdminQuickAccess.svelte": 2,
-  "CommunicationsManager.svelte": 28,
+  "CommunicationsManager.svelte": 25,
   "ConsumerAdminInbox.svelte": 16,
   "CrmApp.svelte": 4,
   "CrmBreadcrumbs.svelte": 1,
@@ -54,7 +54,9 @@ const reviewedControlCounts: Record<string, number> = {
   "billing/BillingPackagesWorkspace.svelte": 21,
   "billing/EventPaymentTermsEditor.svelte": 5,
   "billing/FinancialAdministration.svelte": 30,
+  "billing/FinancialExportDialog.svelte": 9,
   "billing/FinancialInstallmentActions.svelte": 7,
+  "billing/FinancialQuickActions.svelte": 1,
   "billing/FinancialRecordActions.svelte": 20,
   "documents/DocumentEditor.svelte": 11,
   "events/CreateEventForm.svelte": 17,
@@ -85,7 +87,8 @@ const reviewedControlCounts: Record<string, number> = {
   "messages/CompactMessageComposer.svelte": 15,
   "messages/DirectMessageComposer.svelte": 7,
   "messages/EmailSendReview.svelte": 6,
-  "messages/MessageAudienceTools.svelte": 15,
+  "messages/MessageAudienceTools.svelte": 13,
+  "messages/MessageLaunchTile.svelte": 1,
   "messages/SentMessageList.svelte": 7,
   "registration/ConsumerRegistrationPreview.svelte": 4,
   "registration/CreateRegistrationForm.svelte": 1,
@@ -212,7 +215,7 @@ describe('exhaustive CRM control inventory', () => {
     );
 
     expect(actual).toEqual(reviewedControlCounts);
-    expect(Object.values(actual).reduce((sum, count) => sum + count, 0)).toBe(960);
+    expect(Object.values(actual).reduce((sum, count) => sum + count, 0)).toBe(966);
   });
 
   it('keeps every inventoried CRM component reachable from a production entry point', () => {

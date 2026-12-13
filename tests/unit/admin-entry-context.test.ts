@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { authorizedEntryProgram, requestedAdminProgram } from '../../src/lib/crm/adminEntryContext';
 describe('Admin app entry program context', () => {
   it('honors a requested program only after live membership resolution', () => {
@@ -11,4 +11,28 @@ describe('Admin app entry program context', () => {
     expect(requestedAdminProgram({search: '?program=https://other.invalid'})).toBeNull();
     expect(requestedAdminProgram(undefined)).toBeNull();
   });
+});
+
+it('starts signed-out web visitors at program selection', async () => {
+  const replace = vi.fn();
+  vi.stubEnv('PUBLIC_ADMIN_APP_ENTRY', 'true');
+  vi.stubGlobal('window', {
+    location: {
+      origin: 'https://huddleway-crm-observe.web.app',
+      pathname: '/admin/',
+      search: '',
+      replace,
+    },
+  });
+  vi.resetModules();
+  try {
+    const { returnToAppEntry } = await import('../../src/lib/crm/adminEntryContext');
+    returnToAppEntry(true);
+    expect(replace).not.toHaveBeenCalled();
+    returnToAppEntry(false);
+    expect(replace).toHaveBeenCalledExactlyOnceWith('/#/setup/program');
+  } finally {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  }
 });
