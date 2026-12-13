@@ -1,0 +1,105 @@
+html:has(.admin-form-dialog),
+body:has(.admin-form-dialog),
+.crm-ui-shell-root:has(.admin-form-dialog) :is(.crm-ui-shell-main, .crm-branded-workspace) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+.crm-ui-modal-root.admin-form-dialog {
+  top: var(--form-viewport-top, 0px);
+  bottom: auto;
+  height: var(--form-viewport-height, 100dvh);
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  place-items: center;
+  padding: 24px;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+.admin-form-dialog > .crm-ui-backdrop { position: absolute; touch-action: none; }
+.admin-form-dialog.above-workspace { z-index: 400; }
+
+.admin-form-panel {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 34rem);
+  min-width: 0;
+  max-height: 100%;
+  overflow: hidden;
+  background: var(--crm-surface, #fff);
+  color: var(--crm-text, #172536);
+  border: 1px solid color-mix(in srgb, var(--crm-brand-primary) 15%, var(--crm-surface, #fff));
+  border-radius: 18px;
+  box-shadow: var(--portal-shadow-raised, 0 20px 56px rgb(8 25 46 / 22%));
+}
+
+.admin-form-panel.wide { width: min(100%, 43rem); }
+.admin-form-header, .admin-form-footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+  padding: 14px 24px;
+  border-color: color-mix(in srgb, var(--crm-brand-primary) 13%, var(--crm-surface, #fff));
+}
+.admin-form-header { border-bottom-width: 1px; }
+.admin-form-title {
+  flex: 1;
+  margin: 0;
+  color: var(--crm-brand-link);
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.admin-form-title:focus { outline: none; }
+.admin-form-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  height: 44px;
+  border: 0;
+  border-radius: var(--crm-button-radius, 10px);
+  color: var(--crm-brand-link);
+  background: var(--crm-brand-surface);
+}
+.admin-form-icon:disabled { opacity: .5; }
+.admin-form-back svg { transform: rotate(180deg); }
+.admin-form-body {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: none;
+  padding: 24px;
+  scroll-padding-block: 18px;
+}
+.admin-form-fields { display: grid; gap: 18px; min-width: 0; }
+.admin-form-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.admin-form-field { display: grid; align-content: start; gap: 7px; min-width: 0; font-size: .875rem; font-weight: 600; }
+.admin-form-field :is(input, select, textarea):not([type=checkbox], [type=radio]) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--crm-brand-primary) 22%, var(--crm-surface, #fff));
+  border-radius: var(--crm-button-radius, 10px);
+  background: var(--crm-surface, #fff);
+  color: var(--crm-text, #172536);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 400;
+}
+.admin-form-field input::-webkit-date-and-time-value { text-align: left; }
+.admin-form-footer { justify-content: flex-end; border-top-width: 1px; }
+.admin-form-footer > button { width: auto; min-width: 112px; }
+
+@media (max-width: 600px) {
+  .crm-ui-modal-root.admin-form-dialog { padding: 12px; }
+  .admin-form-header, .admin-form-footer { padding: 12px 16px; }
+  .admin-form-body { padding: 20px 16px; }
+  .admin-form-footer > button { flex: 1; min-width: 0; }
+  .admin-form-footer { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+}

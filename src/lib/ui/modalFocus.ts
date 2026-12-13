@@ -9,6 +9,7 @@ const focusableSelector = [
   'input:not([disabled])',
   'select:not([disabled])',
   'textarea:not([disabled])',
+  'summary',
   '[tabindex]:not([tabindex="-1"])',
 ].join(',');
 
@@ -85,7 +86,7 @@ export function modalFocus(node: HTMLElement, options: ModalFocusOptions) {
 
     const first = controls[0];
     const last = controls[controls.length - 1];
-    if (event.shiftKey && document.activeElement === first) {
+    if (event.shiftKey && (document.activeElement === first || !controls.some((control) => control === document.activeElement))) {
       event.preventDefault();
       last.focus();
     } else if (!event.shiftKey && document.activeElement === last) {
@@ -105,7 +106,7 @@ export function modalFocus(node: HTMLElement, options: ModalFocusOptions) {
       node.removeEventListener('keydown', handleKeydown);
       liftedDialog?.remove();
       if (previousFocus?.isConnected) {
-        requestAnimationFrame(() => previousFocus.focus());
+        requestAnimationFrame(() => previousFocus.focus({ preventScroll: true }));
       }
     },
   };

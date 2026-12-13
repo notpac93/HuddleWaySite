@@ -209,7 +209,7 @@
   });
 </script>
 
-<BrandedWorkspace title="Seasons & Leagues" eyebrow="Program seasons">
+<BrandedWorkspace title="Seasons & Leagues">
   <svelte:fragment slot="actions">
     {#if !selectedSeason}
       <button type="button" disabled={$seasonsProjectionScope.loading || Boolean($seasonsProjectionScope.error)} on:click={() => showCreateModal = true} class="crm-auth-button-secondary">Create Season</button>

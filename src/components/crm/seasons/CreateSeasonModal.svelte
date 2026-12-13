@@ -6,7 +6,7 @@
   import { RegistrationService } from '../../../lib/services/RegistrationService';
   import CreateRegistrationForm from '../registration/CreateRegistrationForm.svelte';
   import StatusButton from '../ui/StatusButton.svelte';
-  import { modalFocus } from '../../../lib/ui/modalFocus';
+  import AdminFormDialog from '../ui/AdminFormDialog.svelte';
   import { refreshOperationalCollections } from '../../../lib/services/DataStore';
 
   export let activeTeam: any = null;
@@ -200,109 +200,65 @@
     unsubscribeRegistrationForms();
   });
 
-  $: durationDays = startDate && endDate && endDate >= startDate
-    ? Math.floor((Date.parse(`${endDate}T00:00:00Z`) - Date.parse(`${startDate}T00:00:00Z`)) / 86400000) + 1
-    : 0;
 </script>
 
-<!-- Modal Overlay -->
-<div class="crm-ui-modal-root" aria-labelledby="modal-title" role="dialog" aria-modal="true">
-  <div class="crm-ui-modal-shell">
-
-    <button type="button" disabled={submitState === 'loading'} class="crm-ui-backdrop" aria-label="Cancel season creation" tabindex="-1" on:click={handleClose}></button>
-    <span class="crm-ui-modal-spacer" aria-hidden="true">&#8203;</span>
-
-    <div class="relative z-10 inline-block align-bottom crm-modal-surface rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-2xl sm:w-full" tabindex="-1" use:modalFocus={{ onEscape: handleClose }}>
-
-      <div class="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4 max-h-[80vh] overflow-y-auto">
-        <div class="sm:flex sm:items-start">
-          <div class="mt-3 text-center sm:mt-0 sm:text-left w-full">
-            <h3 class="text-xl leading-6 font-semibold text-gray-900" id="modal-title">
-              Create New Season
-            </h3>
-
-            <fieldset disabled={submitState === 'loading'} class="m-0 mt-6 min-w-0 space-y-4 border-0 p-0">
-              <!-- Basic Info -->
-              <div>
-                <label for="season-create-name" class="crm-ui-label">Season Name <span aria-hidden="true">*</span></label>
-                <input id="season-create-name" aria-label="Season Name" type="text" bind:value={name} maxlength="160" class="crm-ui-input-indigo" placeholder="e.g. Fall 2026 Season">
-              </div>
-
-              <div class="rounded-md border border-gray-200 bg-gray-50 p-3 text-sm text-gray-600">
-                Season banners are managed from Media after the season is created. Direct banner selection is disabled here until the private publication contract is available.
-              </div>
-
-              <div class="crm-ui-grid-two">
-                <div>
-                  <label for="season-create-start" class="crm-ui-label">Start Date <span aria-hidden="true">*</span></label>
-                  <input id="season-create-start" aria-label="Start Date" type="date" bind:value={startDate} class="crm-ui-input-indigo">
-                </div>
-                <div>
-                  <label for="season-create-end" class="crm-ui-label">End Date <span aria-hidden="true">*</span></label>
-                  <input id="season-create-end" aria-label="End Date" type="date" bind:value={endDate} class="crm-ui-input-indigo">
-                </div>
-              </div>
-              {#if durationDays > 0}<p class="text-sm text-gray-600">Duration: {durationDays} day{durationDays === 1 ? '' : 's'}, including both dates.</p>{/if}
-
-              <div>
-                <label for="season-create-status" class="crm-ui-label">Initial Status *</label>
-                <select id="season-create-status" bind:value={status} class="crm-ui-input-indigo"><option value="upcoming">Upcoming</option><option value="active">Active</option><option value="completed">Completed</option><option value="archived">Archived</option></select>
-              </div>
-              <p class="rounded-md border border-blue-100 bg-blue-50 p-3 text-sm text-blue-900">
-                Scope: {activeTeam?.id ? `This season belongs to ${activeTeam.name || activeTeam.title || 'the active team'}.` : 'This is an organization-wide season and can group multiple teams.'}
-              </p>
-
-              <!-- Registration Form Select -->
-              <div class="mt-6 border-t border-gray-200 pt-4">
-                <label for="season-create-registration-form" class="block text-sm font-medium text-gray-700 mb-1">Registration Form</label>
-                <p class="text-xs text-gray-500 mb-2">Select a registration form to attach to this season, or create a new one.</p>
-                <select id="season-create-registration-form" bind:value={selectedFormId} on:change={handleFormSelectionChange} class="crm-ui-input-indigo">
-                  <option value="">-- No Registration Needed --</option>
-                  {#each registrationForms as form (form.id)}
-                    <option value={form.id}>{form.title} · {form.status || 'status unavailable'} · {(form.eventIds || form.linkedEventIds || []).length} connected events</option>
-                  {/each}
-                  <option value="CREATE_NEW" class="font-bold text-[var(--crm-brand-link)]">+ Create a form now (optional)</option>
-                </select>
-                {#if registrationFormsLoading}
-                  <p class="mt-2 text-xs text-gray-600" role="status">Loading registration forms…</p>
-                {:else if registrationFormsError}
-                  <p class="mt-2 text-xs text-red-700" role="alert">{registrationFormsError}</p>
-                {/if}
-                <p class="mt-2 text-xs text-gray-500">You may leave this blank and create or attach a form after the season is saved.</p>
-              </div>
-
-            </fieldset>
-
-            {#if errorMessage}
-              <p class="mt-4 rounded-md bg-red-50 p-3 text-sm text-red-700" role="alert">{errorMessage}</p>
-            {/if}
-
-          </div>
-        </div>
-      </div>
-      <div class="bg-gray-50 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse border-t border-gray-200">
-        <StatusButton
-          type="button"
-          state={submitState}
-          on:click={handleCreate}
-          disabled={!name.trim() || !startDate || !endDate || endDate < startDate || submitState === 'loading'}
-          idleText="Create Season"
-          loadingText="Creating..."
-          successText="Created!"
-          class="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-[var(--crm-brand-control)] text-base font-medium text-[var(--crm-on-primary)] hover:bg-[var(--crm-brand-primary-hover)] focus:outline-none sm:ml-3 sm:w-auto sm:text-sm disabled:opacity-50 disabled:cursor-not-allowed"
-        />
-        <button
-          type="button"
-          class="mt-3 w-full inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 focus:outline-none sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm"
-          disabled={submitState === 'loading'}
-          on:click={handleClose}
-        >
-          Cancel
-        </button>
-      </div>
+<AdminFormDialog title="Create Season" titleId="modal-title" onClose={handleClose} busy={submitState === 'loading'}>
+  <fieldset disabled={submitState === 'loading'} class="admin-form-fields">
+    <label class="admin-form-field" for="season-create-name">Season Name
+      <input id="season-create-name" type="text" bind:value={name} maxlength="160" required />
+    </label>
+    <div class="admin-form-pair">
+      <label class="admin-form-field" for="season-create-start">Start Date
+        <input id="season-create-start" type="date" bind:value={startDate} required />
+      </label>
+      <label class="admin-form-field" for="season-create-end">End Date
+        <input id="season-create-end" type="date" bind:value={endDate} min={startDate || undefined} required />
+      </label>
     </div>
-  </div>
-</div>
+    <label class="admin-form-field" for="season-create-status">Initial Status
+      <select id="season-create-status" bind:value={status}>
+        <option value="upcoming">Upcoming</option>
+        <option value="active">Active</option>
+        <option value="completed">Completed</option>
+        <option value="archived">Archived</option>
+      </select>
+    </label>
+    {#if activeTeam?.id && (activeTeam.name || activeTeam.title)}
+      <div class="admin-form-field">Team <span class="font-normal">{activeTeam.name || activeTeam.title}</span></div>
+    {/if}
+    <label class="admin-form-field" for="season-create-registration-form">Registration Form
+      <select id="season-create-registration-form" bind:value={selectedFormId} on:change={handleFormSelectionChange}>
+        <option value="">No registration form</option>
+        {#each registrationForms as form (form.id)}
+          <option value={form.id}>{form.title} · {form.status || 'status unavailable'}</option>
+        {/each}
+        <option value="CREATE_NEW">Create registration form</option>
+      </select>
+    </label>
+    {#if registrationFormsLoading}
+      <p class="text-sm" role="status">Loading registration forms…</p>
+    {:else if registrationFormsError}
+      <p class="text-sm text-red-700" role="alert">{registrationFormsError}</p>
+    {/if}
+    {#if startDate && endDate && endDate < startDate}
+      <p class="text-sm text-red-700" role="alert">End date must be on or after the start date.</p>
+    {/if}
+    {#if errorMessage}<p class="text-sm text-red-700" role="alert">{errorMessage}</p>{/if}
+  </fieldset>
+  <svelte:fragment slot="footer">
+    <button type="button" class="crm-auth-button-secondary" disabled={submitState === 'loading'} on:click={handleClose}>Cancel</button>
+    <StatusButton
+      type="button"
+      state={submitState}
+      on:click={handleCreate}
+      disabled={!name.trim() || !startDate || !endDate || endDate < startDate || submitState === 'loading'}
+      idleText="Create Season"
+      loadingText="Creating…"
+      successText="Created"
+      class="crm-auth-button-primary"
+    />
+  </svelte:fragment>
+</AdminFormDialog>
 
 {#if showCreateForm}
   <CreateRegistrationForm

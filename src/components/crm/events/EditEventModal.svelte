@@ -42,7 +42,7 @@
 
   let title = event ? event.title || '' : '';
   let location = event ? event.location || '' : '';
-  const originalTeamId = String(event?.teamId || '');
+  const originalTeamId = ['general', 'program', 'all'].includes(event?.teamId) ? '' : String(event?.teamId || '');
   // Resolve the displayed option only; unchanged writes retain the stored alias.
   let teamId = teamReferences.get(originalTeamId)?.documentId || originalTeamId;
   const originalSelectedTeamId = teamId;
@@ -183,8 +183,8 @@
       errorMessage = 'Select an organization and sign in before editing events.';
       return;
     }
-    if (!title.trim() || !teamId || !rawDate || !rawTime || !rawEndTime) {
-      errorMessage = 'Event title, team, date, start time, and end time are required.';
+    if (!title.trim() || !rawDate || !rawTime || !rawEndTime) {
+      errorMessage = 'Enter the event title, date, and times.';
       return;
     }
     if (rawEndTime <= rawTime) {
@@ -257,7 +257,7 @@
       if (registrationMethod === 'form' && selectedFormId !== String(event.registrationFormId || '')) update.registrationFormId = selectedFormId || null;
       if (seasonChanged) { update.seasonId = seasonId || null; update.seasonCoverage = seasonCoverage; }
       if (location !== originalLocation) update.location = location.trim();
-      if (teamId !== originalSelectedTeamId) update.teamId = teamId;
+      if (teamId !== originalSelectedTeamId) update.teamId = teamId || null;
       // The API requires this atomic block, but ordinary edits must preserve
       // versioned terms and policies without rewriting them.
       if (paymentChanged) Object.assign(update, {
@@ -427,7 +427,7 @@
         </div>
 
             </EventEditDetail>
-            <EventEditDetail id="event-edit-settings-fields" label="Team & status" kind="layers" value={`${teams[teamId] || 'Team unavailable'} · ${lifecycleStatus}`}>
+            <EventEditDetail id="event-edit-settings-fields" label="Team & status" kind="layers" value={`${teams[teamId] || (teamId ? 'Team unavailable' : 'Entire program')} · ${lifecycleStatus}`}>
         <!-- Team Assignment & Status -->
         <div class="grid grid-cols-2 gap-3">
           <div>
@@ -437,7 +437,7 @@
               bind:value={teamId}
               class="crm-ui-input-teal"
             >
-              <option value="" disabled>Select a {$programTermsStore.group.toLowerCase()}</option>
+              <option value="">Entire program</option>
               {#if originalSelectedTeamId && !Object.hasOwn(teams, originalSelectedTeamId)}
                 <option value={originalSelectedTeamId} disabled>Team unavailable</option>
               {/if}

@@ -194,7 +194,7 @@ describe('RosterManager projection and navigation controls', () => {
     );
 
     expect(
-      screen.getByRole('heading', { name: 'Add players to the program' }),
+      screen.getByRole('heading', { name: 'Add player' }),
     ).toBeVisible();
     expect(screen.getByLabelText(/Person name/)).toBeVisible();
   });

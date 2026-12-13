@@ -391,7 +391,7 @@ describe("CRM modal stacking and navigation", () => {
       screen.getByRole("status", { name: "event modal state" }),
     ).toHaveTextContent("open");
 
-    await fireEvent.click(screen.getByRole('button', { name: 'Close schedule creation' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     await waitFor(() => {
       expect(
         screen.getByRole("status", { name: "event modal state" }),

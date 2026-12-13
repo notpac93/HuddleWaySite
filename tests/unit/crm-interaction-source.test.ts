@@ -42,25 +42,16 @@ describe('CRM interaction hardening source evidence', () => {
       'CrmShell.svelte',
       'GlobalSearch.svelte',
       'InviteStaffModal.svelte',
-      'events/CreateEventForm.svelte',
       'events/DuplicateEventModal.svelte',
       'events/EditEventModal.svelte',
       'events/EventRegistrantsModal.svelte',
       'registration/CreateRegistrationForm.svelte',
-      'seasons/CreateSeasonModal.svelte',
-      'seasons/EditSeasonModal.svelte',
       'seasons/LinkEventModal.svelte',
       'teams/CreateTeamForm.svelte',
     ];
 
     const failures = modalComponents.filter((component) => {
       const componentSource = source(component);
-      if (component === 'events/CreateEventForm.svelte') {
-        expect(componentSource).toContain('use:fullscreenMessage');
-        expect(componentSource).toContain('schedule-create-screen');
-        expect(source('events/schedule-creation.css')).toMatch(/\.schedule-create-screen[^}]*position:fixed[^}]*z-index:200/);
-        return false;
-      }
       if (component === 'events/EditEventModal.svelte') {
         expect(componentSource).toContain('class="crm-ui-backdrop"');
         expect(componentSource).toMatch(/\.event-edit-panel\{[^}]*position:relative[^}]*z-index:1/);
@@ -86,6 +77,17 @@ describe('CRM interaction hardening source evidence', () => {
     });
 
     expect(failures).toEqual([]);
+    for (const component of [
+      'AdminIssueReport.svelte',
+      'events/CreateEventForm.svelte',
+      'roster/RosterParticipantEntry.svelte',
+      'seasons/CreateSeasonModal.svelte',
+      'seasons/EditSeasonModal.svelte',
+    ]) {
+      expect(source(component)).toContain('<AdminFormDialog');
+    }
+    expect(source('ui/AdminFormDialog.svelte')).toContain('use:modalFocus');
+    expect(source('ui/admin-form-dialog.css')).toMatch(/\.admin-form-panel\s*\{[^}]*position: relative;[^}]*z-index: 1;/);
     expect(crmStyles).toMatch(
       /\.crm-ui-backdrop\s*\{\s*@apply fixed inset-0 z-0 [^}]*background-color: var\(--crm-modal-scrim/,
     );

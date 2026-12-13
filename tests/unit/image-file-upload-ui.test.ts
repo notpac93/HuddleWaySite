@@ -34,10 +34,10 @@ describe('CRM image selection controls', () => {
   it.each([
     'src/components/crm/seasons/CreateSeasonModal.svelte',
     'src/components/crm/seasons/EditSeasonModal.svelte',
-  ])('%s explains the unsupported banner capability before file selection', (file) => {
+  ])('%s exposes no direct banner selection', (file) => {
     const source = readFileSync(file, 'utf8');
     expect(source).not.toMatch(/type=["']file["']/i);
-    expect(source).toMatch(/banner[\s\S]{0,220}(?:disabled|managed from Media)/i);
+    expect(source).not.toContain('ImageFilePicker');
   });
 
   it('keeps image URL entry out of every CRM component and workflow', () => {

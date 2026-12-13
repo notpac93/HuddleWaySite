@@ -4,6 +4,7 @@
   import { createIdempotencyKey } from '../../../lib/api/BackendApi';
   import { normalizeCsvHeader, parseCsv } from '../../../lib/ui/csvImport';
   import ChangeReceipt from '../ui/ChangeReceipt.svelte';
+  import AdminFormDialog from '../ui/AdminFormDialog.svelte';
 
   export let tenantId = '';
   export let teams: Array<Record<string, any>> = [];
@@ -41,6 +42,11 @@
   let committedRegistrationIds: string[] = [];
   let committedSavedCount = 0;
   let assignmentRecoveryRequired = false;
+  $: locked = isSaving || assignmentRecoveryRequired;
+  $: validRows = reviewedRows.filter((row) => row.status === 'valid').length;
+  function close() {
+    if (!isSaving && !assignmentRecoveryRequired) dispatch('cancel');
+  }
 
   const manualFields = [
     { id: 'player_name', label: 'Person name', type: 'text', required: true },
@@ -343,38 +349,26 @@
   }
 </script>
 
-<div class="fixed inset-0 z-50 flex items-center justify-center crm-modal-scrim p-4" role="presentation">
-  <div class="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-lg crm-modal-surface p-6 shadow-xl" role="dialog" aria-modal="true" aria-labelledby="roster-entry-title">
-    <div class="flex items-start justify-between gap-4">
-      <div>
-        <h2 id="roster-entry-title" class="text-xl font-semibold text-[var(--crm-brand-link)]">Add players to the program</h2>
-        <p class="mt-1 text-sm text-gray-600">Create program members, then optionally place them on teams and in seasons.</p>
+<AdminFormDialog title={mode === 'manual' ? 'Add player' : 'Import players'} titleId="roster-entry-title" onClose={close} busy={locked} wide>
+  <nav class="mb-5 flex gap-5 border-b border-gray-200" aria-label="Add players method">
+    <button type="button" aria-pressed={mode === 'manual'} disabled={locked} class="min-h-11 border-b-2 px-1 text-sm font-semibold {mode === 'manual' ? 'border-[var(--crm-brand-border)] text-[var(--crm-brand-link)]' : 'border-transparent text-gray-500'}" on:click={() => { mode = 'manual'; resetOperation(); }}>Add one player</button>
+    <button type="button" aria-pressed={mode === 'csv'} disabled={locked} class="min-h-11 border-b-2 px-1 text-sm font-semibold {mode === 'csv' ? 'border-[var(--crm-brand-border)] text-[var(--crm-brand-link)]' : 'border-transparent text-gray-500'}" on:click={() => { mode = 'csv'; resetOperation(); }}>Upload players CSV</button>
+  </nav>
+
+  <fieldset disabled={locked} class="min-w-0 space-y-5">
+    {#if mode === 'manual'}
+      <div class="player-fields">
+        {#each manualFields as field}
+          <label class="admin-form-field" class:wide-field={field.id === 'notes'} class:phone-wide-field={!['player_dob', 'player_grade'].includes(field.id)}>
+            {field.label}
+            <input type={field.type} required={field.required} value={formData[field.id] || ''} on:input={(event) => setField(field.id, event.currentTarget.value)} />
+          </label>
+        {/each}
       </div>
-      <button type="button" aria-label="Close" class="text-2xl leading-none text-gray-400 hover:text-gray-700 disabled:cursor-not-allowed disabled:opacity-40" disabled={isSaving || assignmentRecoveryRequired} on:click={() => dispatch('cancel')}>×</button>
-    </div>
-
-    <div class="mt-5 border-b border-gray-200">
-      <nav class="flex gap-6" aria-label="Add players method">
-        <button type="button" class="border-b-2 px-1 pb-3 text-sm font-semibold {mode === 'manual' ? 'border-[var(--crm-brand-border)] text-[var(--crm-brand-link)]' : 'border-transparent text-gray-500'}" on:click={() => { mode = 'manual'; resetOperation(); }}>Add one player</button>
-        <button type="button" class="border-b-2 px-1 pb-3 text-sm font-semibold {mode === 'csv' ? 'border-[var(--crm-brand-border)] text-[var(--crm-brand-link)]' : 'border-transparent text-gray-500'}" on:click={() => { mode = 'csv'; resetOperation(); }}>Upload players CSV</button>
-      </nav>
-    </div>
-
-    <div class="mt-5 grid gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
-      <div>
-        {#if mode === 'manual'}
-          <div class="grid gap-4 sm:grid-cols-2">
-            {#each manualFields as field}
-              <label class="block text-sm font-medium text-gray-700 {field.id === 'notes' ? 'sm:col-span-2' : ''}">
-                {field.label}{#if field.required} <span class="text-red-600">*</span>{/if}
-                <input class="mt-1 block w-full rounded border border-gray-300 px-3 py-2" type={field.type} value={formData[field.id] || ''} on:input={(event) => setField(field.id, (event.currentTarget as HTMLInputElement).value)} />
-              </label>
-            {/each}
-          </div>
         {:else}
           <div class="space-y-4">
-            <p class="text-sm text-gray-600">Required CSV columns: <code>player_name</code> and <code>parent_email</code>. Optional assignment columns: <code>team_ids</code> and <code>season_ids</code>. Separate multiple IDs or names with a semicolon.</p>
-            <input class="block w-full rounded border border-gray-300 px-3 py-2 text-sm" type="file" accept=".csv,text/csv" disabled={isSaving} on:change={handleFile} />
+            <details class="text-sm"><summary class="cursor-pointer font-semibold">CSV format</summary><p class="mt-2 text-gray-600">Required CSV columns: <code>player_name</code> and <code>parent_email</code>. Optional assignment columns: <code>team_ids</code> and <code>season_ids</code>. Separate multiple IDs or names with a semicolon.</p></details>
+            <input class="block w-full rounded border border-gray-300 px-3 py-2 text-sm" aria-label="Players CSV" type="file" accept=".csv,text/csv" disabled={isSaving} on:change={handleFile} />
             {#if csvFileName}<p class="text-sm text-gray-700">{csvFileName}{csvSummary ? ` · ${csvSummary}` : ''}</p>{/if}
             {#if reviewState === 'loading'}<p class="text-sm text-gray-600" role="status">Checking identities and duplicates against the program…</p>{/if}
             {#if reviewedRows.length}
@@ -391,41 +385,66 @@
             {/if}
           </div>
         {/if}
-      </div>
 
-      <aside class="space-y-5 rounded-lg border border-gray-200 bg-gray-50 p-4">
-        <div>
-          <h3 class="text-sm font-semibold text-gray-900">Teams</h3>
-          <p class="mb-2 text-xs text-gray-500">Optional. Choose one or more.</p>
-          <div class="max-h-40 space-y-2 overflow-y-auto">
-            {#each availableTeams as team}
-              <label class="flex items-center gap-2 text-sm text-gray-700"><input type="checkbox" checked={selectedTeamIds.has(team.id)} on:change={() => toggleSelection('team', team.id)} /> {team.name}</label>
-            {:else}
-              <p class="text-xs text-gray-500">No teams available.</p>
-            {/each}
-          </div>
-        </div>
-        <div>
-          <h3 class="text-sm font-semibold text-gray-900">Seasons</h3>
-          <p class="mb-2 text-xs text-gray-500">Active or upcoming seasons only.</p>
-          <div class="max-h-40 space-y-2 overflow-y-auto">
-            {#each availableSeasons as season}
-              <label class="flex items-center gap-2 text-sm text-gray-700"><input type="checkbox" checked={selectedSeasonIds.has(season.id)} on:change={() => toggleSelection('season', season.id)} /> {season.name}</label>
-            {:else}
-              <p class="text-xs text-gray-500">No assignable seasons available.</p>
-            {/each}
-          </div>
-        </div>
-      </aside>
+    <div class="admin-form-pair">
+      <details class="assignment-group">
+        <summary>Teams{selectedTeamIds.size ? ` (${selectedTeamIds.size})` : ''}</summary>
+        {#each availableTeams as team}
+          <label><input type="checkbox" checked={selectedTeamIds.has(team.id)} on:change={() => toggleSelection('team', team.id)} /> {team.name}</label>
+        {:else}
+          <p>No teams available.</p>
+        {/each}
+      </details>
+      <details class="assignment-group">
+        <summary>Seasons{selectedSeasonIds.size ? ` (${selectedSeasonIds.size})` : ''}</summary>
+        {#each availableSeasons as season}
+          <label><input type="checkbox" checked={selectedSeasonIds.has(season.id)} on:change={() => toggleSelection('season', season.id)} /> {season.name}</label>
+        {:else}
+          <p>No active seasons.</p>
+        {/each}
+      </details>
     </div>
+  </fieldset>
 
-    {#if assignmentRecoveryRequired}
-      <div class="mt-5"><ChangeReceipt status="partial" title="People saved; assignments incomplete" message={error} reference={batchKey} retryLabel="Retry assignments only" dismissLabel="" onRetry={() => { void submit(); }} /></div>
-    {:else if error}<p class="mt-5 rounded border border-red-200 bg-red-50 p-3 text-sm text-red-800" role="alert">{error}</p>{/if}
+  {#if assignmentRecoveryRequired}
+    <div class="mt-5"><ChangeReceipt status="partial" title="People saved; assignments incomplete" message={error} reference={batchKey} retryLabel="Retry assignments only" dismissLabel="" onRetry={() => { void submit(); }} /></div>
+  {:else if error}
+    <p class="mt-5 rounded border border-red-200 bg-red-50 p-3 text-sm text-red-800" role="alert">{error}</p>
+  {/if}
 
-    <div class="mt-6 flex justify-end gap-3 border-t border-gray-200 pt-5">
-      <button type="button" class="rounded border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700" disabled={isSaving || assignmentRecoveryRequired} on:click={() => dispatch('cancel')}>{assignmentRecoveryRequired ? 'Finish assignments to close' : 'Cancel'}</button>
-      {#if !assignmentRecoveryRequired}<button type="button" class="rounded bg-[var(--crm-brand-control)] px-4 py-2 text-sm font-semibold text-[var(--crm-on-primary)] disabled:cursor-not-allowed disabled:opacity-50" disabled={isSaving || (mode === 'csv' && (!csvRows.length || reviewState === 'loading'))} on:click={submit}>{isSaving ? 'Saving…' : reviewState !== 'ready' ? (mode === 'manual' ? 'Review player' : 'Review CSV') : mode === 'manual' ? 'Add player' : `Add ${reviewedRows.filter((row) => row.status === 'valid').length} valid ${reviewedRows.filter((row) => row.status === 'valid').length === 1 ? 'player' : 'players'}`}</button>{/if}
-    </div>
-  </div>
-</div>
+  <svelte:fragment slot="footer">
+    <button type="button" class="crm-auth-button-secondary" disabled={locked} on:click={close}>Cancel</button>
+    {#if !assignmentRecoveryRequired}
+      <button type="button" class="crm-auth-button-primary" disabled={isSaving || (mode === 'csv' && (!csvRows.length || reviewState === 'loading'))} on:click={submit}>
+        {isSaving ? 'Saving…' : reviewState !== 'ready' ? (mode === 'manual' ? 'Review player' : 'Review CSV') : mode === 'manual' ? 'Add player' : `Add ${validRows} valid ${validRows === 1 ? 'player' : 'players'}`}
+      </button>
+    {/if}
+  </svelte:fragment>
+</AdminFormDialog>
+
+<style>
+  .player-fields { display: grid; gap: 16px; }
+  @media (min-width: 350px) {
+    .player-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .wide-field { grid-column: 1 / -1; }
+  }
+  @media (350px <= width < 440px) {
+    .phone-wide-field { grid-column: 1 / -1; }
+  }
+  .assignment-group {
+    align-self: start;
+    padding: 0 12px;
+    border: 1px solid color-mix(in srgb, var(--crm-brand-primary) 20%, white);
+    border-radius: var(--crm-button-radius, 10px);
+    font-size: .875rem;
+  }
+  .assignment-group summary {
+    min-height: 44px;
+    padding: 12px 0;
+    color: var(--crm-brand-link);
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .assignment-group label { display: flex; align-items: center; gap: 8px; min-height: 38px; }
+  .assignment-group p { margin-bottom: 12px; }
+</style>

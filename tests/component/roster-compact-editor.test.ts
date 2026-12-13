@@ -65,7 +65,7 @@ beforeEach(() => {
     });
 });
 describe("Compact roster", () => {
-  it("shows no selection controls and expands to only the three amounts", async () => {
+  it("shows player information and expands to contact details and registration totals", async () => {
     render(CompactRoster as unknown as Component, {
       players: [
         {
@@ -84,14 +84,15 @@ describe("Compact roster", () => {
       screen.queryByText(/players ·|registrations need|Select players/),
     ).not.toBeInTheDocument();
     await fireEvent.click(
-      screen.getByRole("button", { name: /BC Bryson Carter/ }),
+      screen.getByRole("button", { name: /Bryson Carter/ }),
     );
     await waitFor(() =>
       expect(screen.getByText("$100.00")).toBeInTheDocument(),
     );
     const totals = screen.getByRole("region", {
-      name: "Registration totals for Bryson Carter",
+      name: "Player details for Bryson Carter",
     });
+    expect(within(totals).getByText(profile.email)).toBeVisible();
     expect(within(totals).getByText("Total")).toBeInTheDocument();
     expect(within(totals).getByText("Paid")).toBeInTheDocument();
     expect(within(totals).getByText("Remaining")).toBeInTheDocument();
@@ -111,7 +112,7 @@ describe("Compact roster", () => {
       players: [{ id: "reg-1", name: profile.name, profile }],
     });
     await fireEvent.click(
-      screen.getByRole("button", { name: /BC Bryson Carter/ }),
+      screen.getByRole("button", { name: /Bryson Carter/ }),
     );
     await act(async () => {
       tenantIdStore.set("tenant-b");

@@ -171,7 +171,6 @@ async function completeRequiredEventSchedule() {
 async function completeEventDetails() {
   await fireEvent.click(screen.getByRole('button', { name: 'Next: Name' }));
   await fireEvent.input(screen.getByLabelText('Activity name'), { target: { value: 'Summer practice' } });
-  await fireEvent.click(screen.getByText('Label', { selector: 'summary' }));
   await fireEvent.input(screen.getByLabelText('Activity label'), { target: { value: 'Practice' } });
   await fireEvent.change(screen.getByLabelText('Team'), { target: { value: 'team-1' } });
   await fireEvent.click(screen.getByRole('button', { name: 'Next: Details' }));
@@ -442,7 +441,7 @@ describe('event mutation family', () => {
     await completeRequiredEventSchedule();
     await completeEventDetails();
     await fireEvent.input(screen.getByLabelText('Event registration price'), { target: { value: '125' } });
-    await fireEvent.change(screen.getByLabelText(/Attach to a season/), { target: { value: 'fall' } });
+    await fireEvent.change(screen.getByLabelText('Season'), { target: { value: 'fall' } });
     expect(screen.queryByLabelText('Event registration price')).toBeNull();
     await fireEvent.click(screen.getByRole('button', { name: 'Review schedule' }));
     expect(screen.getByRole('article', { name: 'Published event preview' })).toHaveTextContent('Included with Fall season');
@@ -470,6 +469,21 @@ describe('event mutation family', () => {
     expect(screen.getByRole('radio', { name: 'Easy registration' })).toBeChecked();
   });
 
+  it('can save a program-wide draft when opened from a team', async () => {
+    backendMocks.createEventSeries.mockResolvedValue({ id: 'program-series', eventIds: ['program-event'] });
+    render(TestedCreateEventForm, { teamId: 'team-1' });
+    await completeRequiredEventSchedule();
+    await fireEvent.click(screen.getByRole('button', { name: 'Next: Name' }));
+    const teams = screen.getByRole('combobox', { name: 'Team' });
+    expect(teams).toHaveValue('team-1');
+    await fireEvent.change(teams, { target: { value: '' } });
+    await fireEvent.input(screen.getByLabelText('Activity name'), { target: { value: 'Open gym' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Next: Details' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Review schedule' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    expect(backendMocks.createEventSeries.mock.calls[0][1].teamId).toBeNull();
+  });
+
   it('creates drafts with the exact backend contract and no rejected publishAt field', async () => {
     backendMocks.uploadImageAsset.mockResolvedValue({
       reservationId: `image_upload_${'a'.repeat(40)}`,
@@ -487,7 +501,7 @@ describe('event mutation family', () => {
     const coverFile = new File(['image-bytes'], 'summer-practice.png', {
       type: 'image/png',
     });
-    await fireEvent.change(screen.getByLabelText('Cover image (Optional)'), {
+    await fireEvent.change(screen.getByLabelText('Cover image'), {
       target: { files: [coverFile] },
     });
     await fireEvent.click(screen.getByRole('button', { name: 'Review schedule' }));
@@ -639,7 +653,7 @@ describe('event mutation family', () => {
     expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled();
     expect(screen.queryByText('Reason for change')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Back' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Close schedule creation' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Close' })).toBeDisabled();
 
     await act(async () => {
       tenants.set('tenant-b');
@@ -825,7 +839,7 @@ describe('event mutation family', () => {
       screen.getByRole('button', { name: 'Save Event Changes' }),
     );
     expect(await screen.findByText(
-      'Event title, team, date, start time, and end time are required.',
+      'Enter the event title, date, and times.',
     )).toBeVisible();
     expect(backendMocks.updateEvent).not.toHaveBeenCalled();
   });
@@ -837,8 +851,6 @@ describe('event mutation family', () => {
     if (screen.queryByRole('button', { name: /^Drafts [1-9]/ })) await fireEvent.click(screen.getByRole('button', { name: /^Drafts/ }));
     await openEventDetails();
 
-    expect(screen.getByText('Review this event without changing it. Use Edit to make updates.'))
-      .toBeVisible();
     expect(screen.queryByLabelText('Event Title *')).toBeNull();
     expect(screen.getAllByText('Tigers').length).toBeGreaterThanOrEqual(2);
     await fireEvent.click(screen.getByRole('button', { name: 'Edit event' }));
