@@ -199,26 +199,26 @@ test('account review opens only for the current main frame and supported app', a
 });
 
 test("keeps native identity when the web auth observer catches up or loses its session", async () => {
-  const { returnToAppSignIn } = await import("../../src/lib/crm/adminEntryContext");
+  const { returnToAppEntry } = await import("../../src/lib/crm/adminEntryContext");
   const { setNativeWorkspaceNonce } = await import("../../src/lib/crm/nativeWorkspaceContext");
   setNativeWorkspaceNonce(nonce);
 
-  returnToAppSignIn(true);
+  returnToAppEntry(true);
   expect(messages).toEqual([]);
 
-  returnToAppSignIn(false);
+  returnToAppEntry(false);
   expect(messages).toEqual([{ type: "failed", nonce }]);
 });
 
 test("only an intentional web sign-out requests native sign-out", async () => {
-  const { endAdminSession, returnToAppSignIn } = await import("../../src/lib/crm/adminEntryContext");
+  const { endAdminSession, returnToAppEntry } = await import("../../src/lib/crm/adminEntryContext");
   const { setNativeWorkspaceNonce } = await import("../../src/lib/crm/nativeWorkspaceContext");
   const { auth } = await import("../../src/lib/firebase");
   setNativeWorkspaceNonce(nonce);
-  mocks.signOut.mockImplementationOnce(async () => returnToAppSignIn(false));
+  mocks.signOut.mockImplementationOnce(async () => returnToAppEntry(false));
 
   await endAdminSession(auth);
-  returnToAppSignIn(false);
+  returnToAppEntry(false);
 
   expect(mocks.signOut).toHaveBeenCalledWith(auth);
   expect(messages).toEqual([{ type: "signedOut", nonce }]);
