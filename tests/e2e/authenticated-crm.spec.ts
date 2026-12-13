@@ -827,6 +827,7 @@ test('event tap-to-edit stays compact and saves automatic season enrollment', as
   });
   await signIn(page, email);
   await openCrmTab(page, 'Events', Boolean(testInfo.project.use.isMobile));
+  await page.getByRole('button', { name: 'Open Winter Basketball Kickoff', exact: true }).click();
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   const editor = page.getByRole('dialog', { name: 'Edit Event' });
   await expect(editor).toBeVisible();

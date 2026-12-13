@@ -159,9 +159,9 @@ function calendarLabel(date: Date) {
 }
 
 async function openEventDetails() {
-  if (!screen.queryByRole('button', { name: 'Expand Opening practice' })) await fireEvent.click(screen.getByRole('button', { name: /^Drafts/ }));
+  if (!screen.queryByRole('button', { name: 'Open Opening practice' })) await fireEvent.click(screen.getByRole('button', { name: /^Drafts/ }));
   await fireEvent.click(
-    screen.getByRole('button', { name: 'Expand Opening practice' }),
+    screen.getByRole('button', { name: 'Open Opening practice' }),
   );
 }
 
@@ -330,6 +330,7 @@ describe('event mutation family', () => {
     expect(screen.getByRole('heading', { name: 'Opening practice' })).toBeVisible();
     expect(screen.queryByRole('heading', { name: 'Live practice' })).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Select to publish')).not.toBeInTheDocument();
+    await openEventDetails();
     await fireEvent.click(screen.getByRole('button', { name: 'Review & publish' }));
     expect(screen.getByRole('heading', { name: 'Review 1 event before publication' })).toBeVisible();
     expect(backendMocks.updateEvent).not.toHaveBeenCalled();
@@ -345,7 +346,7 @@ describe('event mutation family', () => {
     expect(screen.getByRole('heading', { name: 'Opening practice' })).toBeVisible();
     await fireEvent.click(screen.getByRole('button', { name: 'Search and filters' }));
     expect(screen.getByLabelText('Team')).toHaveValue('tenant-a_esports');
-    expect(screen.getAllByText('Esports').length).toBeGreaterThan(1);
+    expect(screen.getByRole('heading', { name: 'Opening practice' }).closest('article')).toHaveTextContent('Esports');
     for (const mock of Object.values(backendMocks)) expect(mock).not.toHaveBeenCalled();
   });
 
@@ -409,7 +410,7 @@ describe('event mutation family', () => {
     }]);
     backendMocks.updateEvent.mockResolvedValue({ eventIds: ['event-1'], updatedCount: 1 });
     render(TestedEventScheduler);
-    if (screen.queryByRole('button', { name: /^Drafts [1-9]/ })) await fireEvent.click(screen.getByRole('button', { name: /^Drafts/ }));
+    await openEventDetails();
     await fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
 
     await fireEvent.click(screen.getByRole('button', { name: 'Edit team & status' }));
@@ -464,6 +465,7 @@ describe('event mutation family', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Search and filters' }));
     await fireEvent.change(screen.getByLabelText('Team'), { target: { value: 'tenant-a_esports' } });
     expect(screen.getByRole('heading', { name: 'Opening practice' })).toBeVisible();
+    await openEventDetails();
     await fireEvent.click(screen.getByRole('button', { name: 'View 0 registrants for Opening practice' }));
     const modal = screen.getByRole('dialog', { name: 'Event Registrants' });
     const participantRow = within(modal).getByRole('row', { name: /Owned Participant/ });
@@ -918,7 +920,7 @@ describe('event mutation family', () => {
     expect(screen.getByRole('region', { name: 'Opening practice details' })).toBeVisible();
     expect(screen.queryByLabelText('Name *')).toBeNull();
     const eventCard = screen.getByRole('heading', { name: 'Opening practice' }).closest('article')!;
-    expect(within(eventCard).getByText('Tigers')).toBeVisible();
+    expect(eventCard).toHaveTextContent('Tigers');
     await fireEvent.click(within(eventCard).getByRole('button', { name: 'Edit' }));
     expect(screen.getByRole('dialog', { name: 'Edit schedule' })).toBeVisible();
     await fireEvent.click(
@@ -960,7 +962,7 @@ describe('event mutation family', () => {
     ]);
     eventScope.set({ ...healthyScope, truncated: true });
     render(TestedEventScheduler);
-    if (screen.queryByRole('button', { name: /^Drafts [1-9]/ })) await fireEvent.click(screen.getByRole('button', { name: /^Drafts/ }));
+    await openEventDetails();
     await fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     await fireEvent.click(
       screen.getByRole('checkbox', {
@@ -980,6 +982,7 @@ describe('event mutation family', () => {
     registrationScope.set({ ...healthyScope, truncated: true });
     render(TestedEventScheduler);
     if (screen.queryByRole('button', { name: /^Drafts [1-9]/ })) await fireEvent.click(screen.getByRole('button', { name: /^Drafts/ }));
+    await openEventDetails();
     await fireEvent.click(
       screen.getByRole('button', {
         name: 'View loaded registrants for Opening practice; participant list is limited',
