@@ -1,10 +1,8 @@
 import {
-  act,
   fireEvent,
   render,
   screen,
   waitFor,
-  within,
 } from "@testing-library/svelte";
 import type { Component } from "svelte";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -65,7 +63,8 @@ beforeEach(() => {
     });
 });
 describe("Compact roster", () => {
-  it("shows player information and expands to contact details and registration totals", async () => {
+  it("keeps the compact player disclosure row and opens the selected player", async () => {
+    const onOpenPlayer = vi.fn();
     render(CompactRoster as unknown as Component, {
       players: [
         {
@@ -77,51 +76,18 @@ describe("Compact roster", () => {
         },
       ],
       teams,
-      seasons,
+      onOpenPlayer,
     });
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
     expect(
       screen.queryByText(/players ·|registrations need|Select players/),
     ).not.toBeInTheDocument();
-    await fireEvent.click(
-      screen.getByRole("button", { name: /Bryson Carter/ }),
-    );
-    await waitFor(() =>
-      expect(screen.getByText("$100.00")).toBeInTheDocument(),
-    );
-    const totals = screen.getByRole("region", {
-      name: "Player details for Bryson Carter",
-    });
-    expect(within(totals).getByText(profile.email)).toBeVisible();
-    expect(within(totals).getByText("Total")).toBeInTheDocument();
-    expect(within(totals).getByText("Paid")).toBeInTheDocument();
-    expect(within(totals).getByText("Remaining")).toBeInTheDocument();
-    expect(within(totals).queryByText(profile.name)).not.toBeInTheDocument();
-    await fireEvent.click(
-      screen.getByRole("button", { name: "Edit Bryson Carter" }),
-    );
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
-    expect(screen.getByLabelText("Age group")).toHaveValue("16U");
-  });
-  it("ignores a previous organization response", async () => {
-    let resolve: (value: unknown) => void = () => {};
-    mocks.rosterPlayerDetails.mockReturnValue(
-      new Promise((r) => (resolve = r)),
-    );
-    render(CompactRoster as unknown as Component, {
-      players: [{ id: "reg-1", name: profile.name, profile }],
-    });
-    await fireEvent.click(
-      screen.getByRole("button", { name: /Bryson Carter/ }),
-    );
-    await act(async () => {
-      tenantIdStore.set("tenant-b");
-      resolve(details());
-    });
-    expect(screen.queryByText("$100.00")).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: "Edit Bryson Carter" }),
-    ).not.toBeInTheDocument();
+    const row = screen.getByRole("button", { name: /Bryson Carter/ });
+    expect(row).toHaveAttribute("aria-haspopup", "dialog");
+    await fireEvent.input(screen.getByRole("searchbox"), { target: { value: "Sample Guardian" } });
+    await fireEvent.click(row);
+    expect(onOpenPlayer).toHaveBeenCalledWith(expect.objectContaining({ id: "reg-1" }));
+    expect(screen.getByRole("searchbox")).toHaveValue("Sample Guardian");
   });
 });
 describe("Player editor", () => {

@@ -3,7 +3,8 @@
   import { scoreFade, scoreRow } from './scoreMotion';
   import { BackendApiError } from '../../../lib/api/BackendApi';
   import { scoreEventsApi, type GameCopyPreview, type PastGame } from '../../../lib/api/ScoreEventsApi';
-  import type { ScoreEvent } from '../../../lib/api/LiveScoresApi';
+  import type { LiveScorePlayer, ScoreEvent } from '../../../lib/api/LiveScoresApi';
+  import ScoreTeamPlayers from './ScoreTeamPlayers.svelte';
   import CopiedDivisionResults from './CopiedDivisionResults.svelte';
   import './game-division-editor.css';
 
@@ -11,13 +12,14 @@
   export let event: ScoreEvent | null = null;
   export let events: ScoreEvent[] = [];
   export let canManageEvents = false;
+  export let teamChallenges = false;
   export let busy = false;
   export let error = '';
   export let onClose: () => void;
   export let onSave: (payload: Record<string, unknown>) => Promise<void>;
   export let onCopied: (id: string) => void;
 
-  const draftTeam = () => ({ id: crypto.randomUUID(), name: '' });
+  const draftTeam = () => ({ id: crypto.randomUUID(), name: '', players: [] as LiveScorePlayer[] });
   const division = (teams = [draftTeam(), draftTeam()]) => ({ id: crypto.randomUUID(), name: '', teams });
   let divisions = [division()];
   let divisionIndex = 0;
@@ -149,10 +151,13 @@
       return;
     }
     const groups = divisions.map(group => ({ name: group.name.trim(),
-      teams: group.teams.map(team => team.name.trim()).filter(Boolean).map(name => ({ name })),
+      teams: group.teams.filter(team => team.name.trim()).map(team => ({ name: team.name.trim(),
+        ...(team.players.length ? { players: team.players.map(player => ({ ...player, name: player.name.trim() })) } : {}),
+      })),
     }));
     const invalid = groups.findIndex((group, index) => (index === 0 && group.teams.length < (canManageEvents ? 1 : 2)) ||
-      new Set(group.teams.map(team => nameKey(team.name))).size !== group.teams.length);
+      new Set(group.teams.map(team => nameKey(team.name))).size !== group.teams.length ||
+      divisions[index].teams.some(team => team.players.length && (!team.name.trim() || team.players.some(player => !player.name.trim()))));
     if (invalid !== -1) {
       divisionIndex = invalid;
       localError = 'Enter a different name for each team.';
@@ -163,7 +168,9 @@
       display: groups[0].teams.length === 2 ? 'duel' : 'bars' };
     await onSave(canManageEvents
       ? { ...values, scoringEvent: { unifiedName: true, inlineDivisions: groups } }
-      : { ...values, division: groups[0].name, names: groups[0].teams.map(team => team.name) });
+      : { ...values, division: groups[0].name, names: groups[0].teams.map(team => team.name),
+        ...(groups[0].teams.some(team => team.players?.length) ? { players: groups[0].teams.map(team => team.players ?? []) } : {}),
+      });
   }
 
   async function add(kind: 'team' | 'division') {
@@ -315,11 +322,16 @@
           <h3>Teams</h3>
           <div class="score-teams" bind:this={roster}>
             {#each current.teams as team, index (team.id)}
-              <div class="score-result-team editable-team" transition:scoreRow>
+              <div class="score-result-team" transition:scoreRow>
+                <div class="editable-team">
                 <input aria-label={'Team ' + (index + 1)} placeholder={'Team ' + (index + 1)}
                   bind:value={team.name} maxlength="40" disabled={locked} />
                 <button type="button" class="score-icon" disabled={locked}
                   aria-label={'Remove ' + (team.name.trim() || 'Team ' + (index + 1))} on:click={() => void removeDraftTeam(index)}>×</button>
+                </div>
+                {#if !teamChallenges}<ScoreTeamPlayers players={team.players} team={team.name}
+                  gamePlayers={current.teams.flatMap(item => item.players)} disabled={locked}
+                  onChange={players => { team.players = players; divisions = divisions; }} />{/if}
               </div>
             {:else}
               <p class="score-no-teams">No teams yet.</p>

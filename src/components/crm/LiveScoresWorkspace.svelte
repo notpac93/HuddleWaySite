@@ -4,6 +4,7 @@
   import { eventsStore } from '../../lib/services/DataStore';
   import { registerLiveRefresh } from '../../lib/crm/liveRefresh';
   import { liveScoresApi, type LiveScoreBoard, type ScoreEvent } from '../../lib/api/LiveScoresApi';
+  import { liveScoreRosterApi } from '../../lib/api/LiveScoreRosterApi';
   import { BackendApiError } from '../../lib/api/BackendApi';
   import { scoreEventsApi, type DivisionScores, type ScoringChallenge, type ScoringDivision, type ScoringEvent } from '../../lib/api/ScoreEventsApi';
   import { scoreFade } from './live-scores/scoreMotion';
@@ -26,6 +27,8 @@
   let setup = false;
   let creating = false;
   let editing: LiveScoreBoard | null = null;
+  let editingDivisions: LiveScoreBoard[] = [];
+  let loadingLinks = false;
   let editingScoreEvent: ScoringEvent | undefined;
   let linkedEvent: ScoreEvent | null = null;
   let editDivisionBoardId = '';
@@ -67,7 +70,7 @@
     generation++;
     sequence++;
     boards = []; results = []; selectedEvent = ''; selectedDivision = ''; undo = {};
-    setup = false; creating = false; linkedEvent = null; editing = null; removingParticipant = undefined; resultEditEventId = ''; showImport = false; resultsError = '';
+    setup = false; creating = false; linkedEvent = null; editing = null; editingDivisions = []; loadingLinks = false; removingParticipant = undefined; resultEditEventId = ''; showImport = false; resultsError = '';
     error = ''; busy = false; loading = false; initialLoadComplete = false; blocked = false; loadingSequence = 0;
     if (next) {
       void load();
@@ -134,15 +137,31 @@
     linkedEvent = null;
     await Promise.all([loadResults(), load()]);
   }
-  function editSelected() {
+  async function editSelected() {
+    if (loadingLinks) return;
     const board = activeDivision?.boards[0] ?? (!(activeDivision?.results?.teams.length || activeDivision?.results?.emptyChallenges?.length) ? activeEvent?.divisions.flatMap(division => division.boards)[0] : undefined);
     if (board) {
-      editing = canManageEvents && board.divisionParentBoardId ? boards.find(item => item.id === board.divisionParentBoardId) ?? null : board;
-      if (!editing) { error = 'The parent game could not be loaded. Refresh and try again.'; return; }
-      editingScoreEvent = activeEvent?.results;
-      editDivisionBoardId = activeDivision?.boards.length ? board.id : '';
-      editDivisionName = activeDivision?.name;
-      linkedEvent = null; error = ''; setup = true;
+      const root = canManageEvents && board.divisionParentBoardId ? boards.find(item => item.id === board.divisionParentBoardId) : board;
+      if (!root) { error = 'The parent game could not be loaded. Refresh and try again.'; return; }
+      const gen = generation;
+      const tenantId = $tenantIdStore;
+      const division = activeDivision;
+      const event = activeEvent;
+      const children = boards.filter(item => root.divisionBoardIds?.includes(item.id));
+      loadingLinks = true;
+      try {
+        const [main, ...divisions] = await Promise.all([root, ...children].map(item =>
+          item.hasRosterLinks ? liveScoreRosterApi.board(tenantId, item) : Promise.resolve(item)));
+        if (gen !== generation || tenantId !== $tenantIdStore || creating) return;
+        editing = main;
+        editingDivisions = divisions;
+        editingScoreEvent = event?.results;
+        editDivisionBoardId = division?.boards.length ? board.id : '';
+        editDivisionName = division?.name;
+        linkedEvent = null; error = ''; setup = true;
+      } catch {
+        if (gen === generation) error = 'Player links could not be loaded.';
+      } finally { if (gen === generation) loadingLinks = false; }
     } else if (canManageEvents && activeEvent?.results) {
       resultEditEventId = activeEvent.results.id;
       resultEditDivisionName = activeDivision?.results?.name;
@@ -258,7 +277,7 @@
       {#await import('./live-scores/NewLiveScoreGame.svelte') then module}
         <svelte:component this={module.default} tenantId={$tenantIdStore}
           event={linkedEvent ? eventOptions.find(item => item.id === linkedEvent?.id) ?? linkedEvent : null}
-          events={eventOptions} {canManageEvents} {busy} {error}
+          events={eventOptions} {canManageEvents} {teamChallenges} {busy} {error}
           onClose={() => { creating = false; linkedEvent = null; error = ''; }}
           onSave={(values) => mutate(values)} onCopied={(eventId) => void copied(eventId)} />
       {:catch}
@@ -351,7 +370,7 @@
   {#await import('./live-scores/LiveScoreSetup.svelte') then module}
     <svelte:component this={module.default} board={editing} event={linkedEvent} events={eventOptions} {teamChallenges} {busy} {error}
       scoringResult={editingScoreEvent}
-      divisionBoards={boards.filter(board => editing?.divisionBoardIds?.includes(board.id))}
+      divisionBoards={editingDivisions}
       initialDivisionBoardId={editDivisionBoardId}
       initialDivisionName={editDivisionName}
       {canManageEvents}

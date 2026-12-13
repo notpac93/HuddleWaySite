@@ -72,6 +72,7 @@
 <script lang="ts">
   import { scoreRow } from './scoreMotion';
   import { scoreBoardTeamLimit } from '../../../lib/api/LiveScoresApi';
+  import ScoreTeamPlayers from './ScoreTeamPlayers.svelte';
 
   export let group: GameDivisionDraft;
   export let index: number;
@@ -88,22 +89,6 @@
   $: showOverall = resultOnly
     ? !group.challenges.length || hasStandaloneScores
     : group.primaryName !== null && (Boolean(group.board) || !!group.teams.length);
-  let expandedPlayers: string | null = null;
-
-  function addPlayer(member: Pick<DivisionTeamDraft, 'players'>, field: HTMLInputElement) {
-    const name = field.value.trim();
-    if (name && member.players.length < 50) {
-      member.players = [...member.players, { id: crypto.randomUUID(), name, points: 0 }];
-      group = group;
-    }
-    field.value = '';
-  }
-
-  function removePlayer(member: Pick<DivisionTeamDraft, 'players'>, id: string) {
-    member.players = member.players.filter(player => player.id !== id);
-    group = group;
-  }
-
   function removeTeam(team: DivisionTeamDraft, challenge?: DivisionChallengeDraft) {
     if (challenge) delete challenge.members[team.id];
     else if (resultOnly && !group.challenges.length) {
@@ -171,37 +156,18 @@
   {@const teams = group.teams.filter(team => challenge ? !!challenge.members[team.id] : team.primary)}
   {#each teams as team, i (team.id)}
     {@const member = challenge ? challenge.members[team.id] : team}
-    {@const playerKey = `${challenge?.id ?? 'primary'}-${team.id}`}
     <section class="score-edit-team" transition:scoreRow aria-label={team.name.trim() || `Team ${i + 1}`}>
       <div class="score-edit-team-fields">
         <div class="score-edit-team-name">
           <h4><span class="sr-only">{team.name.trim() || 'Team name'}</span><input class="score-inline-name score-team-title" aria-label="Team name" placeholder="Team name" required maxlength={resultOnly || group.board?.importedFromCsv || group.board?.rosterFromHistory ? 160 : 40} bind:value={team.name} disabled={busy} /></h4>
-          {#if showPlayers}
-            <button type="button" class="score-player-toggle" aria-expanded={expandedPlayers === playerKey} aria-controls={playerKey}
-              on:click={() => expandedPlayers = expandedPlayers === playerKey ? null : playerKey}>Add player <span aria-hidden="true">{expandedPlayers === playerKey ? '⌃' : '⌄'}</span></button>
-          {/if}
         </div>
         <label>{scoreLabel}<input type="number" inputmode="numeric" min="0" max="999999" step="1" placeholder="—" bind:value={member.score} on:input={() => group = group} disabled={busy} /></label>
         <button type="button" class="score-icon score-roster-remove" disabled={busy} aria-label={`Remove ${team.name || `team ${i + 1}`}`} title="Remove team" on:click={() => removeTeam(team, challenge)}>×</button>
       </div>
       {#if showPlayers}
-        <div id={playerKey}>
-          {#if expandedPlayers === playerKey}
-            <div class="score-edit-player-list" transition:scoreRow>
-              {#each member.players as player, playerIndex (player.id)}
-                <div class="score-edit-player" transition:scoreRow>
-                  <input class="score-inline-name" aria-label={`Player ${playerIndex + 1} name`} required maxlength="40" bind:value={player.name} disabled={busy} />
-                  <button type="button" class="score-icon score-roster-remove" aria-label={`Remove player ${player.name}`} disabled={busy} on:click={() => removePlayer(member, player.id)}>×</button>
-                </div>
-              {/each}
-              {#if member.players.length < 50}
-                <input class="score-inline-name score-add-player" aria-label="Add player name (optional)" placeholder="Player name" maxlength="40" disabled={busy}
-                  on:change={event => addPlayer(member, event.currentTarget)}
-                  on:keydown={event => { if (event.key === 'Enter') { event.preventDefault(); addPlayer(member, event.currentTarget); } }} />
-              {/if}
-            </div>
-          {/if}
-        </div>
+        <ScoreTeamPlayers players={member.players} team={team.name}
+          gamePlayers={teams.flatMap(row => challenge ? challenge.members[row.id].players : row.players)}
+          disabled={busy} canRemoveScored onChange={players => { member.players = players; group = group; }} />
       {/if}
     </section>
   {:else}
