@@ -92,6 +92,26 @@ describe('dedicated CRM financial operations', () => {
     expect(screen.getByRole('button', { name: 'Export' })).toBeEnabled();
   });
 
+  it('highlights exports and keeps invoice creation in Invoices', async () => {
+    render(Tested);
+    const actions = within(await screen.findByRole('region', { name: 'Quick actions' }));
+    expect(actions.getByRole('button', { name: 'Exports' })).toHaveClass('crm-auth-button-primary');
+    expect(actions.getByRole('button', { name: 'Payment setup' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'New invoice' })).not.toBeInTheDocument();
+    await fireEvent.click(actions.getByRole('button', { name: 'Review overdue' }));
+    expect(await screen.findByRole('heading', { name: 'Overdue' })).toBeVisible();
+    await fireEvent.click(screen.getByRole('button', { name: 'Invoices' }));
+    expect(await screen.findByRole('button', { name: 'New invoice' })).toBeVisible();
+  });
+
+  it('disables exports when the financial snapshot is incomplete', async () => {
+    mocks.financialOverview.mockResolvedValue(overview(false));
+    render(Tested);
+    const actions = within(await screen.findByRole('region', { name: 'Quick actions' }));
+    expect(actions.getByRole('button', { name: 'Exports' })).toBeDisabled();
+    expect(screen.queryByRole('dialog', { name: 'Exports' })).not.toBeInTheDocument();
+  });
+
   it('opens the exports workflow with the current report and filters', async () => {
     Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
       configurable: true, value(this: HTMLDialogElement) { this.setAttribute('open', ''); },
