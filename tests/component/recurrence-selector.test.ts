@@ -40,11 +40,11 @@ describe('RecurrenceSelector local calendar boundaries', () => {
     vi.setSystemTime(new Date('2026-03-07T12:00:00-08:00'));
     render(TestedRecurrenceSelectorHarness);
 
-    await fireEvent.input(screen.getByLabelText('End Date'), {
+    await fireEvent.input(screen.getByLabelText('End date'), {
       target: { value: '2026-03-15' },
     });
     await fireEvent.click(screen.getByLabelText('Sunday'));
-    await fireEvent.click(screen.getByRole('button', { name: 'Apply Rule' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Apply rule' }));
 
     expect(selectedDates()).toHaveTextContent('2026-03-08,2026-03-15');
   });
@@ -56,11 +56,11 @@ describe('RecurrenceSelector local calendar boundaries', () => {
     await fireEvent.change(screen.getByLabelText('Pattern'), {
       target: { value: 'bi-weekly' },
     });
-    await fireEvent.input(screen.getByLabelText('End Date'), {
+    await fireEvent.input(screen.getByLabelText('End date'), {
       target: { value: '2026-03-15' },
     });
     await fireEvent.click(screen.getByLabelText('Sunday'));
-    await fireEvent.click(screen.getByRole('button', { name: 'Apply Rule' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Apply rule' }));
 
     expect(selectedDates()).toHaveTextContent('2026-03-01,2026-03-15');
     expect(selectedDates()).not.toHaveTextContent('2026-03-08');
@@ -73,11 +73,11 @@ describe('RecurrenceSelector local calendar boundaries', () => {
     await fireEvent.change(screen.getByLabelText('Pattern'), {
       target: { value: 'season' },
     });
-    await fireEvent.change(screen.getByLabelText('Select Season'), {
+    await fireEvent.change(screen.getByLabelText('Season'), {
       target: { value: 'spring-season' },
     });
     await fireEvent.click(screen.getByLabelText('Sunday'));
-    await fireEvent.click(screen.getByRole('button', { name: 'Apply Rule' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Apply rule' }));
 
     expect(selectedDates()).toHaveTextContent('2026-03-08,2026-03-15');
   });
