@@ -183,6 +183,7 @@
   .export-filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; border-bottom: 1px solid #dce2e9; padding: 1rem clamp(1rem, 4vw, 1.5rem); background: #f4f6fa; }
   label { display: grid; min-width: 0; gap: .25rem; font-size: .8125rem; font-weight: 650; }
   label :is(input, select) { width: 100%; min-width: 0; min-height: 44px; background: #fff; font-size: 1rem; }
+  label select { padding-inline: .55rem .125rem; }
   .preview-header { display: flex; justify-content: space-between; align-items: baseline; gap: .75rem; padding: .875rem clamp(1rem, 4vw, 1.5rem); border-bottom: 1px solid #dce2e9; }
   h3 { font-size: 1rem; font-weight: 700; }
   .preview-header p, .preview-empty, .record-name small, dt, .export-footer p { color: #46566b; font-size: .8125rem; }
@@ -210,6 +211,7 @@
   }
   @media (max-width: 520px) {
     dialog { inset: auto 0 0; margin: 0; width: 100%; max-width: 100%; max-height: calc(100dvh - 1rem); border-radius: 1.125rem 1.125rem 0 0; }
-    .export-actions button { flex: 1; padding-inline: .375rem; }
+    .export-actions button { flex: 1; gap: .3rem; padding-inline: .375rem; font-size: .8125rem; white-space: nowrap; }
+    .export-actions svg { width: 16px; height: 16px; }
   }
 </style>
