@@ -105,7 +105,7 @@ describe('dedicated CRM financial operations', () => {
       render(Tested);
       await deposits();
       await fireEvent.input(screen.getByRole('searchbox'), { target: { value: 'Bank' } });
-      await fireEvent.click(screen.getByRole('button', { name: 'Export', exact: true }));
+      await fireEvent.click(screen.getByRole('button', { name: /^Export$/ }));
       const dialog = within(await screen.findByRole('dialog', { name: 'Exports' }));
       expect(dialog.getByLabelText('Report')).toHaveValue('deposits');
       expect(dialog.getByRole('searchbox')).toHaveValue('Bank');
