@@ -30,12 +30,6 @@
   import { canOpenNativeAccountManagement } from '../../lib/crm/nativeWorkspaceContext';
 
   let activeTab = 'Dashboard';
-  let scoreLaunch: { token: number; scope: string; event: { id: string; title: string } | null } | null = null;
-  let scoreLaunchSequence = 0;
-  function openLiveScores(event: { id: string; title: string } | null = null) {
-    scoreLaunch = { token: ++scoreLaunchSequence, scope: `${$userStore?.uid}:${$tenantIdStore}`, event };
-    activeTab = 'Live Scores';
-  }
   let activeTeam: any = null;
   let activeResultId: string | null = null;
   let activeComponent: Component<any> | null = null;
@@ -248,7 +242,6 @@
       window.history.replaceState({}, '', cleanUrl);
     }
     activeResultId = null;
-    scoreLaunch = null;
     restoredContextKey = contextKey;
   }
   $: contextReady = Boolean(contextKey && restoredContextKey === contextKey);
@@ -304,9 +297,8 @@
       ? { activeTeam, setActiveTeam, activeResultId, onTargetConsumed }
       : {}),
     ...(activeTab === 'Events'
-      ? { activeTeam, activeResultId, onTargetConsumed, onStartRegistrationEmail, onStartScoring: openLiveScores }
+      ? { activeTeam, activeResultId, onTargetConsumed, onStartRegistrationEmail }
       : {}),
-    ...(activeTab === 'Live Scores' ? { launch: scoreLaunch } : {}),
     ...(activeTab === 'Messages'
       ? { registrationEmailDraft, mailboxConnectionResult }
       : {}),

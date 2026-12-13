@@ -30,9 +30,9 @@
   import ChangeReceipt from './ui/ChangeReceipt.svelte';
   import SuccessToast from './ui/SuccessToast.svelte';
   import EventFilters from './events/EventFilters.svelte';
+  import Icon from './ui/Icon.svelte';
   import { buildTeamReferenceIndex, teamNameForReference, teamReferenceMatches } from '../../lib/ui/teamReferences';
 
-  export let onStartScoring: (event: { id: string; title: string } | null) => void = () => {};
   export let activeTeam: string | { id?: unknown } | null = null;
   export let activeResultId: string | null = null;
   export let onTargetConsumed: (id: string) => void = () => {};
@@ -505,8 +505,7 @@
   <header class="events-header">
     <h2 class="crm-ui-page-title">{$programTermsStore.title}</h2>
     <div class="events-heading-actions">
-      <button type="button" class="crm-ui-button-primary events-start-scoring" on:click={() => onStartScoring(null)}>● Start scoring</button>
-      <button type="button" class="crm-ui-event-top-primary" on:click={() => isCreateFormOpen = true}>{$programTermsStore.add}</button>
+      <button type="button" class="event-action-button event-action-primary" on:click={() => isCreateFormOpen = true}>{$programTermsStore.add}</button>
       <div class="events-tools">
         <button type="button" class="events-tools-trigger" aria-label="Schedule tools" aria-expanded={showEventTools} on:click={() => showEventTools = !showEventTools} on:keydown={(event) => { if (event.key === 'Escape') showEventTools = false; }}>•••</button>
         {#if showEventTools}
@@ -580,208 +579,151 @@
   {:else}
   <div class="event-list">
     {#each visibleEvents as event (event.id)}
+      {@const expanded = expandedEventId === event.id}
+      {@const isPast = event.dateObj && event.dateObj < now}
       <article class="crm-ui-event-card {activeResultId === String(event.id) ? 'ring-2 focus:ring-[var(--crm-brand-focus)]' : ''}">
-        <!-- Collapsed Summary Card -->
-        <div class="crm-ui-event-card-summary">
-          <div class="min-w-0 flex-1">
-            <div class="event-card-heading">
-              <h3 class="crm-ui-title">{event.title}</h3>
-              {#if event.dateObj && event.dateObj < now}
-                <span class="crm-ui-event-badge crm-ui-event-badge-expired">
-                  Expired
-                </span>
-              {:else if event.lifecycleStatus === 'draft' || event.lifecycleStatus === 'archived'}
-                <span class="crm-ui-event-badge crm-ui-event-badge-draft">
-                  {event.lifecycleStatus === 'archived' ? 'Archived' : 'Draft'}
-                </span>
-              {:else if event.lifecycleStatus === 'published'}
-                <span class="crm-ui-event-badge crm-ui-event-badge-published">
-                  Published
-                </span>
-              {:else}
-                <span class="crm-ui-event-badge crm-ui-event-badge-unavailable">{event.lifecycleStatus === 'mixed' ? 'Mixed status' : 'Status unavailable'}</span>
-              {/if}
-            </div>
-          </div>
-          <div class="event-facts">
-            <div class="event-fact">
-              <strong>{event.dateObj ? event.dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'Date unavailable'}</strong>
-              <span>{event.dateObj ? event.dateObj.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }) : 'Time unavailable'}{event.endDateObj ? ` – ${event.endDateObj.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })}` : ''}</span>
-              {#if event.occurrences.length > 1}<span>{event.occurrences.length} sessions</span>{/if}
-            </div>
-            <div class="event-fact">
-              <strong>{eventTeamLabel(event)}</strong>
-              <span>{event.location || 'Location unavailable'}</span>
-            </div>
-            <button
-              type="button"
-              class="event-fact event-registrants"
-              aria-label={$registrationsProjectionScope.truncated
-                ? `View loaded registrants for ${event.title}; participant list is limited`
-                : `View ${registrationCount(event)} registrants for ${event.title}`}
-              disabled={$registrationsProjectionScope.loading || Boolean($registrationsProjectionScope.error)}
-              on:click={() => showRegistrantsForEvent = event}
-            >
-              <strong>{$registrationsProjectionScope.truncated ? '—' : registrationCount(event)}</strong>
-              <span>Registered</span>
-            </button>
-          </div>
-          <div class="event-summary-actions">
-            <button type="button" class="crm-ui-button-secondary" aria-label={`Score ${event.title}`} on:click={() => onStartScoring({ id: event.id, title: event.title })}>Score</button>
-            <button type="button" data-event-record-id={event.id} class="event-details-button"
-              aria-label={`${expandedEventId === event.id ? 'Collapse' : 'Expand'} ${event.title}`}
-              aria-expanded={expandedEventId === event.id} on:click={() => toggleExpand(event)}>
-              {expandedEventId === event.id ? 'Hide details' : 'View details'}
-            </button>
-            <button
-              type="button"
-              class="event-edit-button"
-              on:click={() => openEditor(event)}
-            >
-              Edit
-            </button>
-            {#if event.hasDrafts}
-              <button type="button" class="crm-ui-event-top-primary event-publish-button" disabled={publishingSelectedDrafts} on:click={() => reviewDraftPublication(event)}>Review & publish</button>
+        <header class="event-card-heading">
+          <h3 class="crm-ui-title">{event.title}</h3>
+          <div class="event-card-status">
+            {#if isPast}
+              <span class="crm-ui-event-badge crm-ui-event-badge-expired">
+                Expired
+              </span>
+            {:else if event.lifecycleStatus === 'draft' || event.lifecycleStatus === 'archived'}
+              <span class="crm-ui-event-badge crm-ui-event-badge-draft">
+                {event.lifecycleStatus === 'archived' ? 'Archived' : 'Draft'}
+              </span>
+            {:else if event.lifecycleStatus === 'published'}
+              <span class="crm-ui-event-badge crm-ui-event-badge-published">
+                Published
+              </span>
+            {:else}
+              <span class="crm-ui-event-badge crm-ui-event-badge-unavailable">{event.lifecycleStatus === 'mixed' ? 'Mixed status' : 'Status unavailable'}</span>
             {/if}
-
-
+            <button type="button" data-event-record-id={event.id} class="event-details-button"
+              aria-label={`${expanded ? 'Collapse' : 'Expand'} ${event.title}`}
+              aria-controls={`schedule-details-${event.id}`}
+              aria-expanded={expanded} on:click={() => toggleExpand(event)}>
+              <Icon name="chevronDown" size={20} />
+            </button>
           </div>
+        </header>
+        <div class="event-facts">
+          <div class="event-fact">
+            <strong>{event.dateObj ? event.dateObj.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) : 'Date unavailable'}</strong>
+            <span>{event.dateObj ? event.dateObj.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }) : 'Time unavailable'}{event.endDateObj ? ` – ${event.endDateObj.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })}` : ''}</span>
+            {#if event.occurrences.length > 1}<span>{event.occurrences.length} sessions</span>{/if}
+          </div>
+          <div class="event-fact">
+            <strong>{eventTeamLabel(event)}</strong>
+            <span>{event.location || 'Location unavailable'}</span>
+          </div>
+          <button
+            type="button"
+            class="event-fact event-registrants"
+            aria-label={$registrationsProjectionScope.truncated
+              ? `View loaded registrants for ${event.title}; participant list is limited`
+              : `View ${registrationCount(event)} registrants for ${event.title}`}
+            disabled={$registrationsProjectionScope.loading || Boolean($registrationsProjectionScope.error)}
+            on:click={() => showRegistrantsForEvent = event}
+          >
+            <strong>{$registrationsProjectionScope.truncated ? '—' : registrationCount(event)}</strong>
+            <span>Registered</span>
+          </button>
         </div>
 
-        <!-- Expanded read-only event inspection -->
-        {#if expandedEventId === event.id}
-          <div class="border-t border-gray-200 bg-slate-50 p-6 space-y-4">
-            <div class="crm-ui-between">
+        <section class="event-details" id={`schedule-details-${event.id}`} aria-label={`${event.title} details`} hidden={!expanded}>
+          {#if expanded}
+            <dl class="event-detail-facts">
               <div>
-                <h4 class="text-sm font-bold text-gray-900 uppercase tracking-wider">{$programTermsStore.singular} details</h4>
-              </div>
-              <button
-                type="button"
-                class="crm-ui-button-secondary"
-                on:click={() => openEditor(event)}
-              >Edit event</button>
-            </div>
-
-            <dl class="grid grid-cols-1 gap-3 rounded-lg border border-gray-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-4">
-              <div>
-                <dt class="crm-ui-label-caps-sm">Date and time</dt>
-                <dd class="mt-1 text-sm text-gray-900">
-                  {event.date}{event.endDateObj ? ` – ${event.endDateObj.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })}` : ''}
-                </dd>
+                <dt>{$programTermsStore.singular} type</dt>
+                <dd>{eventTypeLabel(event)}</dd>
               </div>
               <div>
-                <dt class="crm-ui-label-caps-sm">Status</dt>
-                <dd class="mt-1 text-sm text-gray-900">{eventStatusLabel(event.lifecycleStatus)}</dd>
+                <dt>Price</dt>
+                <dd>{eventPriceLabel(event)}</dd>
               </div>
               <div>
-                <dt class="crm-ui-label-caps-sm">Team</dt>
-                <dd class="mt-1 text-sm text-gray-900">{eventTeamLabel(event)}</dd>
+                <dt>Registration form</dt>
+                <dd>{event.registrationMethod === 'easy' ? 'Easy registration' : event.registrationFormId ? 'Attached' : 'Not attached'}</dd>
               </div>
-              <div>
-                <dt class="crm-ui-label-caps-sm">Location</dt>
-                <dd class="mt-1 text-sm text-gray-900">{event.location || 'Location unavailable'}</dd>
-              </div>
-              <div>
-                <dt class="crm-ui-label-caps-sm">{$programTermsStore.singular} type</dt>
-                <dd class="mt-1 text-sm text-gray-900">{eventTypeLabel(event)}</dd>
-              </div>
-              <div>
-                <dt class="crm-ui-label-caps-sm">Price</dt>
-                <dd class="mt-1 text-sm text-gray-900">{eventPriceLabel(event)}</dd>
-              </div>
-              <div>
-                <dt class="crm-ui-label-caps-sm">Registration form</dt>
-                <dd class="mt-1 text-sm text-gray-900">{event.registrationMethod === 'easy' ? 'Easy registration' : event.registrationFormId ? 'Attached' : 'Not attached'}</dd>
-              </div>
-              <div>
-                <dt class="crm-ui-label-caps-sm">Registered</dt>
-                <dd class="mt-1 text-sm text-gray-900">
-                  {$registrationsProjectionScope.truncated
-                    ? 'Count unavailable'
-                    : registrationCount(event)}
-                </dd>
-              </div>
+              {#if isPast}
+                <div>
+                  <dt>Status</dt>
+                  <dd>{eventStatusLabel(event.lifecycleStatus)}</dd>
+                </div>
+              {/if}
             </dl>
 
             {#if event.occurrences.length > 1}
-              <details class="rounded-lg border border-gray-200 bg-white p-4"><summary class="cursor-pointer text-sm font-medium text-[var(--crm-brand-link)]">View scheduled dates</summary><ul class="mt-3 divide-y divide-gray-100">{#each event.occurrences as occurrence (occurrence.id)}<li class="flex flex-wrap items-center justify-between gap-3 py-3 text-sm"><span>{occurrence.date}</span><span class="text-gray-500">{eventStatusLabel(occurrence.lifecycleStatus)}</span><button type="button" class="crm-ui-button-secondary text-xs" on:click={() => editingEvent = { ...occurrence }}>Edit session</button></li>{/each}</ul></details>
+              <details class="event-detail-section">
+                <summary>View scheduled dates</summary>
+                <ul>
+                  {#each event.occurrences as occurrence (occurrence.id)}
+                    <li class="event-session">
+                      <div><strong>{occurrence.date}</strong><span>{eventStatusLabel(occurrence.lifecycleStatus)}</span></div>
+                      <button type="button" class="event-action-button" on:click={() => editingEvent = { ...occurrence }}>Edit session</button>
+                    </li>
+                  {/each}
+                </ul>
+              </details>
             {/if}
             {#if event.notes}
-              <section class="rounded-lg border border-gray-200 bg-white p-4">
-                <h5 class="crm-ui-label-caps-sm">Notes</h5>
-                <p class="mt-1 whitespace-pre-wrap text-sm text-gray-700">{event.notes}</p>
-              </section>
+              <div class="event-detail-section event-notes">
+                <h4>Notes</h4>
+                <p>{event.notes}</p>
+              </div>
             {/if}
 
-            <section class="rounded-lg border border-sky-200 bg-white p-4">
-              <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <h5 class="text-sm font-semibold text-gray-900">Share registration</h5>
-                  {#if !eventRegistrationIsLive(event)}
-                    <p class="mt-1 text-sm text-gray-600">{shareableLinkAvailabilityMessage(event)}</p>
-                  {/if}
-                </div>
-                {#if eventRegistrationIsLive(event)}
-                  <button
-                    type="button"
-                    class="crm-ui-button-secondary"
-                    disabled={creatingShareableLinkForEventId === event.id}
-                    on:click={() => shareableRegistrationLinks[event.id]
-                      ? (shareDialogEvent = event)
-                      : createShareableRegistrationLink(event)}
-                  >
-                    {creatingShareableLinkForEventId === event.id
-                      ? 'Creating link…'
-                      : 'Share Link'}
-                  </button>
-                {/if}
+            {#if !event.hasDrafts && !eventRegistrationIsLive(event)}
+              <p class="event-share-status">{shareableLinkAvailabilityMessage(event)}</p>
+            {/if}
+            {#if shareableRegistrationLinks[event.id]}
+              <div class="mt-3 flex flex-col gap-2 sm:flex-row">
+                <input
+                  id={`shareable-registration-link-${event.id}`}
+                  aria-label={`Shareable registration link for ${event.title}`}
+                  type="text"
+                  readonly
+                  value={shareableRegistrationLinks[event.id].url}
+                  class="crm-ui-field flex-1"
+                />
+                <button
+                  type="button"
+                  class="event-action-button"
+                  on:click={() => copyShareableRegistrationLink(event.id)}
+                >Copy link</button>
               </div>
-              {#if shareableRegistrationLinks[event.id]}
-                <div class="mt-3 flex flex-col gap-2 sm:flex-row">
-                  <input
-                    id={`shareable-registration-link-${event.id}`}
-                    aria-label={`Shareable registration link for ${event.title}`}
-                    type="text"
-                    readonly
-                    value={shareableRegistrationLinks[event.id].url}
-                    class="crm-ui-field flex-1"
-                  />
-                  <button
-                    type="button"
-                    class="crm-ui-button-secondary"
-                    on:click={() => copyShareableRegistrationLink(event.id)}
-                  >Copy link</button>
-                </div>
-                <p class="mt-2 text-xs text-gray-500">Available until {shareableLinkExpirationLabel(shareableRegistrationLinks[event.id].expiresAt)}.</p>
-              {/if}
-              {#if shareableLinkErrors[event.id]?.message}
-                <div class="mt-3 crm-ui-danger" role="alert">
-                  <p>{shareableLinkErrors[event.id].message}</p>
-                </div>
-              {/if}
-              {#if shareableLinkCopyMessage && shareableRegistrationLinks[event.id]}
-                <p use:toast={{dismiss: () => shareableLinkCopyMessage = ''}} class="mt-2 text-sm text-green-700" role="status">{shareableLinkCopyMessage}</p>
-              {/if}
-            </section>
-
-            <div class="flex justify-end space-x-3 pt-3 border-t border-gray-200">
-              <button
-                type="button"
-                on:click={() => openDuplicateModal(event)}
-                class="crm-ui-event-action-secondary"
-              >
-                Add dates
+              <p class="mt-2 text-xs text-gray-500">Available until {shareableLinkExpirationLabel(shareableRegistrationLinks[event.id].expiresAt)}.</p>
+            {/if}
+            {#if shareableLinkErrors[event.id]?.message}
+              <div class="mt-3 crm-ui-danger" role="alert">
+                <p>{shareableLinkErrors[event.id].message}</p>
+              </div>
+            {/if}
+            {#if shareableLinkCopyMessage && shareableRegistrationLinks[event.id]}
+              <p use:toast={{dismiss: () => shareableLinkCopyMessage = ''}} class="mt-2 text-sm text-green-700" role="status">{shareableLinkCopyMessage}</p>
+            {/if}
+          {/if}
+        </section>
+        <div class="event-action-bar" role="group" aria-label="Event actions">
+          <button type="button" class="event-action-button" on:click={() => openEditor(event)}>Edit</button>
+          {#if expanded}
+            <button type="button" class="event-action-button" on:click={() => openDuplicateModal(event)}>Add dates</button>
+            {#if eventRegistrationIsLive(event)}
+              <button type="button" class="event-action-button"
+                disabled={creatingShareableLinkForEventId === event.id}
+                on:click={() => shareableRegistrationLinks[event.id]
+                  ? (shareDialogEvent = event)
+                  : createShareableRegistrationLink(event)}>
+                {creatingShareableLinkForEventId === event.id ? 'Creating link…' : 'Share Link'}
               </button>
-              <button
-                type="button"
-                on:click={() => { expandedEventId = null; }}
-                class="crm-ui-event-action-secondary"
-              >
-                Close details
-              </button>
-            </div>
-          </div>
-        {/if}
+            {/if}
+          {/if}
+          {#if event.hasDrafts}
+            <button type="button" class="event-action-button event-action-primary" disabled={publishingSelectedDrafts} on:click={() => reviewDraftPublication(event)}>Review & publish</button>
+          {/if}
+        </div>
       </article>
     {:else}
       <div class="crm-ui-empty">
@@ -825,33 +767,50 @@
 <style>
   .events-header { display:flex; align-items:center; justify-content:space-between; gap:12px; }
   .events-heading-actions { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:8px; }
-  .events-start-scoring { min-height:44px; white-space:nowrap; }
-  @media(max-width:540px) { .events-header { align-items:flex-start; flex-wrap:wrap; } .events-heading-actions { width:100%; justify-content:flex-start; } .events-start-scoring { flex:1; } }
+  @media(max-width:540px) { .events-header { align-items:flex-start; flex-wrap:wrap; } }
   .events-tools { position:relative; }
-  .events-tools-trigger { min-width:40px; min-height:40px; color:var(--crm-brand-link); border:1px solid #dce3ed; border-radius:8px; }
+  .events-tools-trigger { min-width:44px; min-height:44px; color:var(--crm-brand-link); border:1px solid var(--crm-border,#dce3ed); border-radius:8px; }
   .events-tools-menu { position:absolute; top:calc(100% + 6px); right:0; min-width:160px; padding:6px; background:var(--crm-modal-surface,#fff); border:1px solid #dce3ed; border-radius:10px; box-shadow:0 6px 18px #0002; z-index:20; }
   .events-tools-menu button { display:block; width:100%; min-height:44px; padding:10px 12px; text-align:left; font-size:14px; color:var(--crm-brand-link); }
   .event-view-tabs { display:flex; gap:16px; flex-wrap:wrap; }
   .event-view-tabs button { display:flex; align-items:center; gap:5px; min-height:44px; font-size:14px; color:var(--crm-muted,#64748b); border-bottom:2px solid transparent; }
   .event-view-tabs button[aria-current] { color:var(--crm-brand-link); border-bottom-color:var(--crm-brand-link); font-weight:600; }
   .draft-count { font-size:12px; border-radius:10px; background:var(--crm-brand-surface,#e9f2fc); padding:0 6px; }
-  .crm-ui-event-card { box-shadow:none; }
-  .crm-ui-event-card-summary { padding:16px; gap:12px; flex-direction:column; align-items:stretch; }
-  .crm-ui-event-card-summary .crm-ui-title { font-size:16px; line-height:24px; font-weight:600; }
-  .crm-ui-event-badge { font-size:12px; font-weight:500; }
-  .event-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr)); gap:16px; }
-  .event-card-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin:-16px -16px 0; padding:14px 16px; background:color-mix(in srgb,var(--crm-brand-link,#0b2d50) 5%,var(--crm-surface,#fff)); border-bottom:1px solid #e2e8f0; }
-  .event-card-heading .crm-ui-title { min-width:0; overflow-wrap:anywhere; }
-  .crm-ui-event-badge { flex-shrink:0; }
-  .event-facts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); padding:10px 0; }
-  .event-fact { display:flex; flex-direction:column; align-items:center; text-align:center; gap:5px; padding:0 8px; min-width:0; font-size:14px; line-height:21px; overflow-wrap:anywhere; }
-  .event-fact + .event-fact { border-left:1px solid #e2e8f0; }
+  .crm-ui-event-card { --event-divider:var(--crm-border,#e2e8f0); --event-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(0,1fr); box-shadow:none; }
+  .event-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr)); align-items:start; gap:12px; }
+  .event-card-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:2px 4px 2px 12px; background:color-mix(in srgb,var(--crm-brand-link,#0b2d50) 5%,var(--crm-surface,#fff)); border-bottom:1px solid var(--event-divider); }
+  .event-card-heading .crm-ui-title { min-width:0; font-size:16px; line-height:1.35; font-weight:600; overflow-wrap:anywhere; }
+  .event-card-status { display:flex; align-items:center; gap:4px; min-width:0; }
+  .crm-ui-event-badge { max-width:8rem; white-space:normal; overflow-wrap:anywhere; font-size:12px; font-weight:500; }
+  .event-details-button { display:grid; place-items:center; flex:none; width:44px; min-height:44px; border-radius:8px; color:var(--crm-brand-link); }
+  .event-details-button:hover { background:var(--crm-brand-surface,#eef4fa); }
+  .event-details-button[aria-expanded='true'] :global(svg) { transform:rotate(180deg); }
+  .event-facts, .event-detail-facts { display:grid; grid-template-columns:var(--event-columns); }
+  .event-facts { padding:8px 12px; }
+  .event-fact { display:flex; flex-direction:column; justify-content:center; align-items:flex-start; text-align:start; gap:1px; min-width:0; padding-inline-end:8px; font-size:14px; line-height:1.35; overflow-wrap:anywhere; }
+  .event-fact + .event-fact, .event-detail-facts div:not(:nth-child(3n + 1)) { border-inline-start:1px solid var(--event-divider); padding-inline-start:8px; }
   .event-fact strong { font-weight:600; color:var(--crm-text,inherit); }
   .event-fact span { color:var(--crm-muted,#64748b); }
-  .event-registrants { justify-content:flex-start; background:transparent; cursor:pointer; }
-  .event-summary-actions { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; border-top:1px solid #e2e8f0; padding-top:10px; font-size:14px; }
-
-  .event-details-button { min-height:40px; color:var(--crm-brand-link); }
-  .event-edit-button { margin-left:auto; min-height:40px; padding:0 8px; font-size:14px; color:var(--crm-brand-link); }
-  .event-publish-button { font-size:14px; }
+  .event-registrants { min-height:44px; background:transparent; color:var(--crm-brand-link); }
+  .event-registrants:hover:not(:disabled) strong { text-decoration:underline; }
+  .event-action-button { display:inline-flex; align-items:center; justify-content:center; min-width:48px; min-height:44px; padding:5px 8px; border:1px solid var(--crm-border,#dce3ed); border-radius:8px; background:var(--crm-surface,#fff); color:var(--crm-brand-link); font-size:13px; font-weight:600; text-align:center; }
+  .event-action-button:hover:not(:disabled) { border-color:var(--crm-brand-link); }
+  .event-action-button:disabled { opacity:.65; }
+  .event-action-primary { border-color:var(--crm-brand-control); background:var(--crm-brand-control); color:var(--crm-on-primary,#fff); }
+  .event-details:not([hidden]) { margin:0 12px; border-top:1px solid var(--event-divider); }
+  .event-detail-facts { row-gap:8px; margin:0; padding:8px 0; }
+  .event-detail-facts div { min-width:0; padding-inline-end:8px; }
+  .event-detail-facts dt { color:var(--crm-muted,#64748b); font-size:12px; }
+  .event-detail-facts dd { margin:2px 0 0; color:var(--crm-text,inherit); font-size:14px; font-weight:600; overflow-wrap:anywhere; }
+  .event-detail-section { border-top:1px solid var(--event-divider); }
+  .event-detail-section summary { min-height:44px; align-content:center; cursor:pointer; color:var(--crm-brand-link); font-size:14px; font-weight:600; }
+  .event-detail-section ul { margin:0; padding:0; list-style:none; }
+  .event-session { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0 12px; padding:6px 0; border-top:1px solid var(--crm-border,#e2e8f0); font-size:14px; }
+  .event-session span { display:block; color:var(--crm-muted,#64748b); font-size:12px; }
+  .event-notes { padding:10px 0; font-size:14px; overflow-wrap:anywhere; }
+  .event-notes h4 { margin:0 0 3px; font-weight:600; }
+  .event-notes p { margin:0; white-space:pre-wrap; }
+  .event-share-status { margin:0 0 8px; color:var(--crm-muted,#64748b); font-size:13px; }
+  .event-action-bar { display:flex; align-items:center; flex-wrap:wrap; gap:5px; margin:0 12px; padding:6px 0; border-top:1px solid var(--event-divider); }
+  .event-action-bar .event-action-primary { margin-inline-start:auto; }
 </style>

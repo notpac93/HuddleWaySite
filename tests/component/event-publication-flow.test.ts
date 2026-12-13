@@ -67,14 +67,21 @@ const eventRecords = eventsStore as Writable<any[]>;
 const baseline = get(eventRecords);
 describe('event publication flow', () => {
   beforeEach(() => { eventRecords.set(baseline); programProfileStore.set({ tenantId: '', profile: null }); });
-  it('opens scoring from Schedule and carries the selected event', async () => {
-    const onStartScoring = vi.fn();
-    render(TestedEventScheduler, { onStartScoring });
-    await fireEvent.click(screen.getByRole('button', { name: '● Start scoring' }));
-    expect(onStartScoring).toHaveBeenLastCalledWith(null);
+  it('keeps scoring controls off Schedule and shows extra details inline', async () => {
+    render(TestedEventScheduler);
+    expect(screen.queryByRole('button', { name: /start scoring/i })).toBeNull();
     await fireEvent.click(screen.getByRole('button', { name: /^Drafts/ }));
-    await fireEvent.click(screen.getByRole('button', { name: 'Score Opening practice' }));
-    expect(onStartScoring).toHaveBeenLastCalledWith({ id: 'event-1', title: 'Opening practice' });
+    expect(screen.queryByRole('button', { name: 'Score Opening practice' })).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: 'Expand Opening practice' }));
+    const details = within(screen.getByRole('region', { name: 'Opening practice details' }));
+    expect(details.getByText('Registration form')).toBeVisible();
+    expect(details.queryByText('Registered')).toBeNull();
+    const actions = within(screen.getByRole('group', { name: 'Event actions' }));
+    expect(actions.getByRole('button', { name: 'Edit' })).toBeVisible();
+    expect(actions.getByRole('button', { name: 'Add dates' })).toBeVisible();
+    expect(actions.getByRole('button', { name: 'Review & publish' })).toBeVisible();
+    await fireEvent.click(screen.getByRole('button', { name: 'Collapse Opening practice' }));
+    expect(screen.queryByRole('region', { name: 'Opening practice details' })).toBeNull();
   });
   it('shows a yoga empty state without filters and uses class creation wording', async () => {
     eventRecords.set([]);

@@ -634,8 +634,7 @@ describe('event mutation family', () => {
     await openEventDetails();
 
     expect(screen.queryByRole('button', { name: 'Share Link' })).toBeNull();
-    expect(screen.getByText('Publish this event before creating a registration link.'))
-      .toBeVisible();
+    expect(screen.getByRole('button', { name: 'Review & publish' })).toBeVisible();
   });
 
   it('locks create controls and invalidates the response when tenant scope changes', async () => {
@@ -851,9 +850,11 @@ describe('event mutation family', () => {
     if (screen.queryByRole('button', { name: /^Drafts [1-9]/ })) await fireEvent.click(screen.getByRole('button', { name: /^Drafts/ }));
     await openEventDetails();
 
+    expect(screen.getByRole('region', { name: 'Opening practice details' })).toBeVisible();
     expect(screen.queryByLabelText('Event Title *')).toBeNull();
-    expect(screen.getAllByText('Tigers').length).toBeGreaterThanOrEqual(2);
-    await fireEvent.click(screen.getByRole('button', { name: 'Edit event' }));
+    const eventCard = screen.getByRole('heading', { name: 'Opening practice' }).closest('article')!;
+    expect(within(eventCard).getByText('Tigers')).toBeVisible();
+    await fireEvent.click(within(eventCard).getByRole('button', { name: 'Edit' }));
     expect(screen.getByRole('dialog', { name: 'Edit Event' })).toBeVisible();
     await fireEvent.click(
       screen.getByRole('button', { name: 'Save Event Changes' }),
