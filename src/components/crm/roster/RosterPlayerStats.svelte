@@ -54,15 +54,21 @@
   {:else if error}<button type="button" class="crm-ui-link" on:click={load}>Retry stats</button>
   {:else if !selected}<p>Player identity unavailable</p>
   {:else if games.length}
-    <p><strong>{games.reduce((total, game) => total + game.points, 0)}{truncated ? '+' : ''} points</strong> · {games.length}{truncated ? '+' : ''} linked {games.length === 1 && !truncated ? 'game' : 'games'}</p>
-    <ul>{#each games as game (game.boardId)}
+    <p class="stats-summary"><strong>{games.reduce((total, game) => total + game.points, 0)}{truncated ? '+' : ''} points</strong><span>{games.length}{truncated ? '+' : ''} linked {games.length === 1 && !truncated ? 'game' : 'games'}</span></p>
+    <ul class="games">{#each games as game (game.boardId)}
       <li><div><strong>{game.title}</strong><small>{[game.team, game.division, dateLabel(game.date)].filter(Boolean).join(' · ')}</small></div><strong>{game.points} pts</strong></li>
     {/each}</ul>
   {:else}<p>No linked game stats yet</p>{/if}
 {/if}
 
 <style>
-  li { display: flex; justify-content: space-between; gap: 8px; border-top: 1px solid var(--roster-line); padding: 8px 0; }
-  small { display: block; color: var(--crm-muted, #52627a); }
-  li > strong { white-space: nowrap; }
+  .stats-summary { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin: 0 0 6px; padding: 10px 12px; border-radius: 9px; background: var(--roster-tint); }
+  .stats-summary strong { font-size: 20px; font-variant-numeric: tabular-nums; }
+  .stats-summary span, small { color: var(--crm-muted, #52627a); font-size: 13px; }
+  .games { margin: 0; padding: 0; }
+  li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; }
+  li + li { border-top: 1px solid var(--roster-line); }
+  li div { min-width: 0; overflow-wrap: anywhere; }
+  small { display: block; }
+  li > strong { white-space: nowrap; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--crm-brand-link, #003366); }
 </style>

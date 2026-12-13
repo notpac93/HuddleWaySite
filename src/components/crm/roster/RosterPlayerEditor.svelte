@@ -3,7 +3,7 @@
   import { tenantIdStore } from '../../../lib/authStore';
   import { backendClient } from '../../../lib/api/backendClient';
   import { BackendApiError, createIdempotencyKey, type RosterPlayerDetails, type RosterPlayerAssignment } from '../../../lib/api/BackendApi';
-  import { modalFocus } from '../../../lib/ui/modalFocus';
+  import { liftToCrmShell, modalFocus } from '../../../lib/ui/modalFocus';
   import Icon from '../ui/Icon.svelte';
 
   export let details: RosterPlayerDetails;
@@ -61,7 +61,7 @@
   function close() { if (!saving) onClose(); }
 </script>
 
-<div class="editor-backdrop" role="presentation" on:click|self={close}>
+<div class="editor-backdrop" role="presentation" use:liftToCrmShell on:click|self={close}>
   <div class="editor" role="dialog" aria-modal="true" aria-labelledby="roster-editor-title" tabindex="-1" use:modalFocus={{ onEscape: close }}>
     <header><h2 id="roster-editor-title">Edit player</h2><button type="button" class="icon-button" aria-label="Close player editor" disabled={saving} on:click={close}><Icon name="close" size={20} /></button></header>
     <div class="editor-tabs" role="group" aria-label="Player editing section"><button type="button" aria-pressed={tab === 'registration'} on:click={() => tab = 'registration'}>Registration</button><button type="button" aria-pressed={tab === 'assignments'} on:click={() => tab = 'assignments'}>Teams & seasons</button></div>
@@ -99,7 +99,7 @@
 
 <style>
   .editor{--roster-line:color-mix(in srgb,var(--crm-brand-primary,#003366) 14%,white);--roster-tint:color-mix(in srgb,var(--crm-brand-primary,#003366) 4%,white)}
-  .editor-backdrop{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center;background:var(--crm-modal-scrim,rgb(8 25 46 / .4));padding-top:env(safe-area-inset-top)}
+  .editor-backdrop{position:fixed;inset:0;z-index:calc(var(--crm-roster-details-layer, 100) + 1);display:flex;align-items:flex-end;justify-content:center;background:var(--crm-modal-scrim,rgb(8 25 46 / .4));padding-top:env(safe-area-inset-top)}
   .editor{width:100%;max-width:440px;max-height:100%;overflow:auto;border-radius:22px 22px 0 0;background:var(--crm-modal-surface,#fff);color:var(--crm-text,#172033);padding:14px 18px max(18px,env(safe-area-inset-bottom));box-shadow:0 -8px 28px rgb(8 25 46 / .12)}
   header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}h2{font-size:18px;font-weight:700;margin:0}.icon-button{display:grid;place-items:center;min-width:44px;min-height:44px;border:0;background:transparent}
   .editor-tabs,.assignment-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:4px;background:var(--roster-tint);border-radius:10px;margin-bottom:16px}

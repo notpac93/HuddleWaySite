@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { ParticipantRelationships, RosterPlayerDetails, RosterPlayerRecord } from '../../../lib/api/BackendApi';
   import RosterDetailDisclosure from './RosterDetailDisclosure.svelte';
+  import Icon from '../ui/Icon.svelte';
 
   type DirectoryEntry = { id: string; name?: string; title?: string; division?: string; status?: string };
   export let player: RosterPlayerRecord;
@@ -48,7 +49,7 @@
 </script>
 
 <section class="overview" aria-labelledby="roster-assignment-heading">
-  <h3 id="roster-assignment-heading">{groupLabel} &amp; seasons</h3>
+  <h3 id="roster-assignment-heading"><Icon name="teams" size={20} /> {groupLabel} &amp; seasons</h3>
   <div class="assignment-list">
     {#each teamRows as team}
       <div class="assignment">
@@ -83,19 +84,21 @@
 </section>
 
 <section class="overview" aria-labelledby="roster-contacts-heading">
-  <h3 id="roster-contacts-heading">Family &amp; contacts</h3>
+  <h3 id="roster-contacts-heading"><Icon name="roster" size={20} /> Family &amp; contacts</h3>
   <div class="contacts">
     <div class="contact">
       {#if guardianName || phone || email}
-        <strong>{guardianName || 'Registration contact'}</strong>
-        {#if guardianName}<p class="meta">Parent or guardian</p>{/if}
-        <div class="contact-values">
-          {#if phone}<span>{phone}</span>{/if}
-          {#if email}<span>{email}</span>{/if}
+        <div class="contact-info">
+          <strong>{guardianName || 'Registration contact'}</strong>
+          {#if guardianName}<p class="meta">Parent or guardian</p>{/if}
+          <div class="contact-values">
+            {#if phone}<span>{phone}</span>{/if}
+            {#if email}<span>{email}</span>{/if}
+          </div>
         </div>
-        <div class="actions">
-          {#if phone && /\d/.test(phone)}<a class="crm-ui-button-secondary" href={`tel:${phone.replace(/[^\d+]/g, '')}`}>Call</a>{/if}
-          {#if email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)}<a class="crm-ui-button-primary" href={`mailto:${encodeURIComponent(email).replace('%40', '@')}`}>Email</a>{/if}
+        <div class="contact-actions">
+          {#if phone && /\d/.test(phone)}<a href={`tel:${phone.replace(/[^\d+]/g, '')}`}>Call</a>{/if}
+          {#if email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)}<a href={`mailto:${encodeURIComponent(email).replace('%40', '@')}`}>Email</a>{/if}
         </div>
       {:else}
         <p class="meta">{loading ? 'Loading contacts…' : details ? 'No guardian contact on file.' : 'Guardian contact details unavailable.'}</p>
@@ -112,14 +115,20 @@
 </section>
 
 <style>
-  h3 { margin: 0 0 8px; font-size: 14px; font-weight: 700; }
-  .assignment-list, .contacts { border: 1px solid var(--roster-line); border-radius: 12px; background: var(--crm-surface, #fff); overflow: clip; }
-  .assignment { padding: 10px 13px; background: var(--roster-tint); }
+  h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 16px; font-weight: 700; }
+  h3 :global(svg) { color: var(--crm-brand-link, #003366); }
+  .assignment-list, .contacts { border: 1px solid var(--roster-line); border-radius: 14px; background: var(--crm-surface, #fff); overflow: clip; }
+  .assignment, .contact { padding: 12px 16px; }
+  .assignment strong, .contact strong { font-size: 15px; }
+  .assignment .meta { margin-top: 2px; }
   .assignment + .assignment { border-top: 1px solid var(--roster-line); }
-  .contact { padding: 12px 13px; }
-  .contact-values, .actions { display: flex; flex-wrap: wrap; gap: 5px 12px; margin-top: 6px; }
-  .actions:not(:empty) { margin-top: 10px; }
-  .actions a { min-height: 44px; display: inline-flex; align-items: center; }
+  .contact { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+  .contact-info { flex: 1 1 11rem; min-width: 0; overflow-wrap: anywhere; }
+  .contact-values { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 3px; font-size: 14px; }
+  .contact-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+  .contact-actions:empty { display: none; }
+  .contact-actions a { min-height: 44px; display: inline-flex; align-items: center; padding-inline: 9px; border-radius: 8px; color: var(--crm-brand-link, #003366); font-size: 14px; font-weight: 600; }
+  .contact-actions a:hover { background: var(--roster-tint); text-decoration: underline; }
   .meta { color: var(--crm-muted, #596170); font-size: 13px; }
   p, ul { margin: 0; }
   li + li { margin-top: 5px; }
