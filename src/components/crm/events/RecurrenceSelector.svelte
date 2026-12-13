@@ -1,101 +1,25 @@
 <script lang="ts">
   import { seasonsStore } from '../../../lib/services/DataStore';
+  import Icon from '../ui/Icon.svelte';
+  import ScheduleDatePicker from './ScheduleDatePicker.svelte';
+  import type { ScheduleDateRule } from '../../../lib/crm/scheduleDraft';
+  import './schedule-creation.css';
 
   export let selectedDateKeys: string[] = [];
+  export let initialView: 'calendar' | 'rules' = 'rules';
+  export let rule: ScheduleDateRule = { view: initialView, pattern: 'weekly', days: [], endDate: '', seasonId: '' };
 
-  // Calendar State
-  let calendarMonth = new Date();
-  calendarMonth.setDate(1);
+  const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const dateFormatter = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  let ruleError = '';
 
-  type CalendarDay = {
-    date: Date;
-    key: string;
-    dayNumber: number;
-    inCurrentMonth: boolean;
-    isToday: boolean;
-    isSelected: boolean;
-  };
-
-  function formatDateKey(date: Date): string {
-    const y = date.getFullYear();
-    const m = String(date.getMonth() + 1).padStart(2, '0');
-    const d = String(date.getDate()).padStart(2, '0');
-    return `${y}-${m}-${d}`;
+  function formatDateKey(date: Date) {
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
   }
 
-  function buildCalendarDays(month: Date, selectedDates: string[]): CalendarDay[] {
-    const today = new Date();
-    const todayKey = formatDateKey(today);
-
-    const firstDay = new Date(month.getFullYear(), month.getMonth(), 1);
-    const startOffset = firstDay.getDay();
-
-    const days: CalendarDay[] = [];
-    const startDate = new Date(firstDay);
-    startDate.setDate(firstDay.getDate() - startOffset);
-
-    for (let i = 0; i < 42; i++) {
-      const date = new Date(startDate);
-      date.setDate(startDate.getDate() + i);
-      const key = formatDateKey(date);
-
-      days.push({
-        date,
-        key,
-        dayNumber: date.getDate(),
-        inCurrentMonth: date.getMonth() === month.getMonth(),
-        isToday: key === todayKey,
-        isSelected: selectedDates.includes(key),
-      });
-    }
-    return days;
+  function readableDate(key: string) {
+    return dateFormatter.format(new Date(`${key}T12:00:00`));
   }
-
-  $: calendarDays = buildCalendarDays(calendarMonth, selectedDateKeys);
-  $: calendarMonthLabel = new Intl.DateTimeFormat('en-US', {
-    month: 'long',
-    year: 'numeric',
-  }).format(calendarMonth);
-
-  function changeCalendarMonth(offset: number) {
-    calendarMonth = new Date(
-      calendarMonth.getFullYear(),
-      calendarMonth.getMonth() + offset,
-      1,
-    );
-  }
-
-  function selectCalendarDay(day: CalendarDay) {
-    if (selectedDateKeys.includes(day.key)) {
-      selectedDateKeys = selectedDateKeys.filter((dateKey) => dateKey !== day.key);
-    } else {
-      selectedDateKeys = [...selectedDateKeys, day.key].sort();
-    }
-
-    if (!day.inCurrentMonth) {
-      calendarMonth = new Date(day.date.getFullYear(), day.date.getMonth(), 1);
-    }
-  }
-
-  function calendarDayClass(day: CalendarDay) {
-    if (day.isSelected) {
-      return 'bg-[var(--crm-brand-control)] text-[var(--crm-on-primary)] font-semibold shadow-sm';
-    }
-    if (!day.inCurrentMonth) {
-      return 'text-gray-300 hover:bg-gray-50';
-    }
-    return 'text-gray-700 hover:bg-[var(--crm-brand-surface)] hover:text-[var(--crm-brand-primary-hover)]';
-  }
-
-  function readableDate(dateKey: string) {
-    const [year, month, day] = dateKey.split('-').map(Number);
-    return new Intl.DateTimeFormat('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-    }).format(new Date(year, month - 1, day));
-  }
-
   function parseLocalCalendarDate(value: unknown): Date | null {
     const firestoreDate = (value as { toDate?: () => unknown })?.toDate?.();
     if (firestoreDate instanceof Date) {
@@ -139,226 +63,93 @@
     return Math.floor((endOrdinal - startOrdinal) / 86_400_000);
   }
 
-  // Recurrence Builder State
-  let recurrenceMode = 'weekly'; // 'weekly', 'bi-weekly', 'season'
-  let recurrenceDays: Record<number, boolean> = { 0: false, 1: false, 2: false, 3: false, 4: false, 5: false, 6: false }; // Sun-Sat
-  let recurrenceEndDate = '';
-  let selectedSeasonId = '';
-
-  let showCalendar = false;
-
-  let ruleError = '';
   function generateRecurrentDates() {
-    if (recurrenceMode === 'custom') return;
-
-    let start = new Date();
-    let end = new Date();
-
-    if (recurrenceMode === 'season') {
-       if (!selectedSeasonId) {
-         ruleError = 'Please select a season.';
-         return;
-       }
-       const season = $seasonsStore.find(s => s.id === selectedSeasonId);
-       if (season) {
-         const seasonStart = parseLocalCalendarDate(season.startDate);
-         const seasonEnd = parseLocalCalendarDate(season.endDate);
-         if (!seasonStart || !seasonEnd) {
-           ruleError = 'Selected season has invalid start or end dates.';
-           return;
-         }
-         start = seasonStart;
-         end = seasonEnd;
-       } else {
-         ruleError = 'Selected season not found.';
-         return;
-       }
-    } else if (recurrenceMode === 'weekly' || recurrenceMode === 'bi-weekly') {
-       if (!recurrenceEndDate) {
-         ruleError = 'Please select an end date.';
-         return;
-       }
-       const parsedEnd = parseLocalCalendarDate(recurrenceEndDate);
-       if (!parsedEnd) {
-         ruleError = 'Please select a valid end date.';
-         return;
-       }
-       end = parsedEnd;
-    } else return;
-
-    start.setHours(0,0,0,0);
-    end.setHours(23,59,59,999);
-
-    const targetDays = Object.keys(recurrenceDays).filter(d => recurrenceDays[Number(d)]).map(Number);
-    if (targetDays.length === 0) {
-      ruleError = 'Please select at least one day of the week.';
-      return;
-    }
-
-    if (start > end) {
-      ruleError = 'End date must be after start date.';
-      return;
-    }
-
     ruleError = '';
-    let newDates: string[] = [];
-    let current = new Date(start);
+    const season = $seasonsStore.find(item => String(item.id) === rule.seasonId);
+    const start = rule.pattern === 'season' ? parseLocalCalendarDate(season?.startDate) : new Date();
+    const end = parseLocalCalendarDate(rule.pattern === 'season' ? season?.endDate : rule.endDate);
 
-    let currentWeekStart = new Date(current);
-    currentWeekStart.setDate(current.getDate() - current.getDay());
+    if (!start || !end) {
+      ruleError = rule.pattern === 'season' ? 'Choose a season with dates.' : 'Choose an end date.';
+      return;
+    }
+    start.setHours(0, 0, 0, 0);
+    end.setHours(23, 59, 59, 999);
+    if (!rule.days.length || start > end) {
+      ruleError = !rule.days.length ? 'Choose at least one day of the week.' : 'End date must be on or after the start date.';
+      return;
+    }
 
-    while (current <= end) {
-      const weekIndex = Math.floor(
-        calendarDayDifference(currentWeekStart, current) / 7,
-      );
-      const includeWeek =
-        recurrenceMode !== 'bi-weekly' || weekIndex % 2 === 0;
-
-      if (includeWeek && targetDays.includes(current.getDay())) {
-         newDates.push(formatDateKey(current));
+    const selected = new Set(selectedDateKeys);
+    const weekStart = new Date(start);
+    weekStart.setDate(start.getDate() - start.getDay());
+    for (const date = new Date(start); date <= end; date.setDate(date.getDate() + 1)) {
+      const week = Math.floor(calendarDayDifference(weekStart, date) / 7);
+      if (rule.days.includes(date.getDay()) && (rule.pattern !== 'bi-weekly' || week % 2 === 0)) {
+        selected.add(formatDateKey(date));
+        if (selected.size > 200) {
+          ruleError = 'Choose up to 200 dates.';
+          return;
+        }
       }
-      current.setDate(current.getDate() + 1);
     }
-
-    selectedDateKeys = Array.from(new Set([...selectedDateKeys, ...newDates])).sort();
-
-    if (newDates.length > 0) {
-       const firstDateParts = newDates[0].split('-');
-       calendarMonth = new Date(Number(firstDateParts[0]), Number(firstDateParts[1]) - 1, 1);
-    }
-  }
-
-  function clearDates() {
-    selectedDateKeys = [];
-    ruleError = '';
+    selectedDateKeys = [...selected].sort();
   }
 </script>
 
-<div class="space-y-4">
-  {#if !showCalendar}
-    <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-      <h4 class="text-sm font-semibold text-gray-900 mb-3">Recurrence Rule</h4>
-      <div class="grid gap-4 sm:grid-cols-2">
-        <div>
-          <label for="recurrence-pattern" class="block text-xs font-semibold text-gray-700 mb-1">Pattern</label>
-          <select id="recurrence-pattern" bind:value={recurrenceMode} class="crm-ui-input-search">
-            <option value="weekly">Weekly</option>
-            <option value="bi-weekly">Bi-Weekly</option>
-            <option value="season">Linked to Season</option>
-          </select>
-        </div>
-
-        {#if recurrenceMode === 'season'}
-          <div>
-            <label for="recurrence-season" class="block text-xs font-semibold text-gray-700 mb-1">Select Season</label>
-            <select id="recurrence-season" bind:value={selectedSeasonId} class="crm-ui-input-search">
-              <option value="">-- Choose Season --</option>
-              {#each $seasonsStore as season}
-                <option value={season.id}>{season.name || season.title || 'Unnamed Season'}</option>
-              {/each}
-            </select>
-          </div>
-        {:else if recurrenceMode === 'weekly' || recurrenceMode === 'bi-weekly'}
-          <div>
-            <label for="recurrence-end-date" class="block text-xs font-semibold text-gray-700 mb-1">End Date</label>
-            <input id="recurrence-end-date" type="date" bind:value={recurrenceEndDate} class="crm-ui-input-search" />
-          </div>
-        {/if}
-      </div>
-
-      <div class="mt-3">
-        <p class="block text-xs font-semibold text-gray-700 mb-2">Days of the week</p>
-        <div class="flex flex-wrap gap-2">
-          {#each ['S', 'M', 'T', 'W', 'T', 'F', 'S'] as day, i}
-            <label class="flex items-center cursor-pointer" title={['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][i]}>
-              <input type="checkbox" bind:checked={recurrenceDays[i]} aria-label={['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][i]} class="sr-only" />
-              <span class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold {recurrenceDays[i] ? 'bg-[var(--crm-brand-control)] text-[var(--crm-on-primary)]' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'} transition-colors">
-                {day}
-              </span>
-            </label>
-          {/each}
-        </div>
-      </div>
-      {#if ruleError}
-        <div class="mt-3 text-xs text-red-600 bg-red-50 p-2 rounded-md">
-          {ruleError}
-        </div>
-      {/if}
-      <div class="mt-4 flex justify-end gap-2">
-        <button type="button" on:click={clearDates} class="px-3 py-1.5 text-xs font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-md">Clear Selected</button>
-        <button type="button" on:click={generateRecurrentDates} class="px-3 py-1.5 text-xs font-medium text-[var(--crm-on-primary)] bg-[var(--crm-brand-control)] hover:bg-[var(--crm-brand-primary-hover)] rounded-md">Apply Rule</button>
-      </div>
-
-      <div class="mt-4 pt-4 border-t border-gray-100 flex items-center justify-between">
-        <span class="crm-ui-hint-xs">Need to manually add or remove dates?</span>
-        <button type="button" on:click={() => showCalendar = true} class="text-[var(--crm-brand-link)] hover:text-[var(--crm-brand-primary-hover)] text-xs font-semibold">Select specific days</button>
-      </div>
-    </div>
-  {:else}
-    <div class="rounded-xl border border-gray-200 bg-white p-3 shadow-sm">
-      <div class="mb-3 flex items-center justify-between">
-      <button type="button" on:click={() => changeCalendarMonth(-1)} class="rounded-md p-2 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-800" aria-label="Previous month">
-        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
-        </svg>
-      </button>
-      <p class="text-sm font-semibold text-gray-900">{calendarMonthLabel}</p>
-      <button type="button" on:click={() => changeCalendarMonth(1)} class="rounded-md p-2 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-800" aria-label="Next month">
-        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
-        </svg>
-      </button>
-    </div>
-
-    <div class="grid grid-cols-7 text-center text-[11px] font-semibold uppercase tracking-wide text-gray-400" aria-hidden="true">
-      <span class="py-1">Sun</span>
-      <span class="py-1">Mon</span>
-      <span class="py-1">Tue</span>
-      <span class="py-1">Wed</span>
-      <span class="py-1">Thu</span>
-      <span class="py-1">Fri</span>
-      <span class="py-1">Sat</span>
-    </div>
-
-    <div class="mt-1 grid grid-cols-7 gap-y-1">
-      {#each calendarDays as day (day.key)}
-        <button
-          type="button"
-          on:click={() => selectCalendarDay(day)}
-          class="relative mx-auto flex h-9 w-9 items-center justify-center rounded-full text-sm transition-colors {calendarDayClass(day)} {day.isToday && !day.isSelected ? 'ring-1 ring-inset focus:ring-[var(--crm-brand-focus)]' : ''}"
-          aria-label={readableDate(day.key)}
-          aria-pressed={day.isSelected}
-        >
-          {day.dayNumber}
-        </button>
-      {/each}
-    </div>
-
-    <div class="mt-4 border-t border-gray-100 pt-3 flex justify-between items-center">
-      <button type="button" on:click={() => showCalendar = false} class="text-xs font-semibold text-gray-500 hover:text-gray-700">Back to Rules</button>
-      <button type="button" on:click={() => showCalendar = false} class="px-3 py-1.5 bg-[var(--crm-brand-control)] text-[var(--crm-on-primary)] text-xs font-semibold rounded-md hover:bg-[var(--crm-brand-primary-hover)]">Done selecting</button>
-    </div>
+<div class="date-tools">
+  <div class="date-modes" role="group" aria-label="Date selection">
+    <button type="button" aria-pressed={rule.view === 'calendar'} on:click={() => rule.view = 'calendar'}><Icon name="calendar" size={16} /> Select specific days</button>
+    <button type="button" aria-pressed={rule.view === 'rules'} on:click={() => rule.view = 'rules'}><Icon name="activity" size={16} /> Repeat rule</button>
   </div>
+
+  {#if rule.view === 'calendar'}
+    <ScheduleDatePicker bind:selectedDateKeys />
+  {:else}
+    <div class="schedule-field-pair">
+      <label class="schedule-field">Pattern<select bind:value={rule.pattern}><option value="weekly">Weekly</option><option value="bi-weekly">Every two weeks</option><option value="season">Linked to season</option></select></label>
+      {#if rule.pattern === 'season'}
+        <label class="schedule-field">Season<select bind:value={rule.seasonId}><option value="">Choose season</option>{#each $seasonsStore as season}<option value={String(season.id)}>{season.name || season.title || 'Unnamed season'}</option>{/each}</select></label>
+      {:else}
+        <label class="schedule-field">End date<input type="date" bind:value={rule.endDate} /></label>
+      {/if}
+    </div>
+    <fieldset class="schedule-weekdays">
+      <legend>Days of the week</legend>
+      <div>{#each dayNames as day, index}
+        <button type="button" aria-label={day} aria-pressed={rule.days.includes(index)} on:click={() => rule.days = rule.days.includes(index) ? rule.days.filter(item => item !== index) : [...rule.days, index]}>{day.slice(0, 3)}</button>
+      {/each}</div>
+    </fieldset>
+    {#if ruleError}<p class="schedule-error" role="alert">{ruleError}</p>{/if}
+    <div class="date-rule-action"><button type="button" class="crm-auth-button-primary" on:click={generateRecurrentDates}>Apply rule</button></div>
   {/if}
 
-  <div class="rounded-xl border border-gray-200 bg-white p-3 shadow-sm">
-    <p class="text-xs font-semibold uppercase tracking-wide text-gray-500">Selected dates ({selectedDateKeys.length})</p>
-    {#if selectedDateKeys.length > 0}
-      <div class="mt-2 flex flex-wrap gap-2">
-        {#each selectedDateKeys as dateKey (dateKey)}
-            <button
-              type="button"
-              on:click={() => selectedDateKeys = selectedDateKeys.filter((selectedDate) => selectedDate !== dateKey)}
-              class="crm-ui-event-date-pill"
-              aria-label={`Remove ${readableDate(dateKey)}`}
-            >
-              {readableDate(dateKey)}
-              <span aria-hidden="true" class="crm-theme-link">×</span>
-            </button>
-          {/each}
+  <div class="selected-dates">
+    <div class="selected-heading">
+      <strong aria-live="polite">Selected dates ({selectedDateKeys.length})</strong>
+      {#if selectedDateKeys.length}<button type="button" class="schedule-text-button" on:click={() => { selectedDateKeys = []; ruleError = ''; }}>Clear selected</button>{/if}
+    </div>
+    {#if selectedDateKeys.length}
+      <div class="date-pills">
+        {#each selectedDateKeys as date (date)}
+          <button type="button" aria-label={`Remove ${readableDate(date)}`} on:click={() => selectedDateKeys = selectedDateKeys.filter(item => item !== date)}>{readableDate(date)}<Icon name="close" size={16} /></button>
+        {/each}
       </div>
-    {:else}
-      <p class="mt-1 text-xs text-red-600">Select at least one date.</p>
     {/if}
   </div>
 </div>
+
+<style>
+  .date-tools { display:grid; gap:14px; min-width:0; }
+  .date-modes { display:grid; grid-template-columns:1fr 1fr; gap:4px; padding:4px; border:1px solid var(--crm-border,#dce3ed); border-radius:10px; background:var(--crm-modal-surface,#f5f7fa); }
+  .date-modes button { display:flex; align-items:center; justify-content:center; gap:6px; min-height:44px; min-width:0; padding:4px 6px; font-size:13px; font-weight:600; line-height:1.25; color:var(--crm-brand-link); border-radius:7px; }
+  .date-modes button :global(svg) { flex:none; }
+  .date-modes button[aria-pressed=true] { background:var(--crm-brand-control,#003366); color:var(--crm-on-primary,#fff); }
+  .date-rule-action { display:flex; justify-content:flex-end; }
+  .date-rule-action button { width:auto; min-height:44px; }
+  .selected-dates { padding-block-start:8px; border-top:1px solid var(--crm-border,#dce3ed); }
+  .selected-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:32px; font-size:14px; }
+  .date-pills { display:flex; flex-wrap:wrap; gap:6px; }
+  .date-pills button { display:inline-flex; align-items:center; gap:6px; min-height:40px; padding:4px 9px; border:1px solid var(--crm-border,#dce3ed); border-radius:8px; color:var(--crm-brand-link); font-size:13px; }
+  .date-pills button:hover { background:var(--crm-brand-surface,#eef4fa); }
+</style>

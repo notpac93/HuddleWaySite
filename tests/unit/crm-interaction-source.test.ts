@@ -42,6 +42,7 @@ describe('CRM interaction hardening source evidence', () => {
       'CrmShell.svelte',
       'GlobalSearch.svelte',
       'InviteStaffModal.svelte',
+      'events/CreateEventForm.svelte',
       'events/DuplicateEventModal.svelte',
       'events/EditEventModal.svelte',
       'events/EventRegistrantsModal.svelte',
@@ -52,6 +53,12 @@ describe('CRM interaction hardening source evidence', () => {
 
     const failures = modalComponents.filter((component) => {
       const componentSource = source(component);
+      if (['events/CreateEventForm.svelte', 'events/DuplicateEventModal.svelte'].includes(component)) {
+        expect(componentSource).toContain('<AdminFormDialog');
+        expect(source('ui/AdminFormDialog.svelte')).toContain('class="crm-ui-backdrop"');
+        expect(source('ui/admin-form-dialog.css')).toMatch(/\.admin-form-panel\s*\{[^}]*position:\s*relative[^}]*z-index:\s*1/);
+        return false;
+      }
       if (component === 'events/EditEventModal.svelte') {
         expect(componentSource).toContain('class="crm-ui-backdrop"');
         expect(componentSource).toMatch(/\.event-edit-panel\{[^}]*position:relative[^}]*z-index:1/);
@@ -79,7 +86,6 @@ describe('CRM interaction hardening source evidence', () => {
     expect(failures).toEqual([]);
     for (const component of [
       'AdminIssueReport.svelte',
-      'events/CreateEventForm.svelte',
       'roster/RosterParticipantEntry.svelte',
       'seasons/CreateSeasonModal.svelte',
       'seasons/EditSeasonModal.svelte',
@@ -87,7 +93,6 @@ describe('CRM interaction hardening source evidence', () => {
       expect(source(component)).toContain('<AdminFormDialog');
     }
     expect(source('ui/AdminFormDialog.svelte')).toContain('use:modalFocus');
-    expect(source('ui/admin-form-dialog.css')).toMatch(/\.admin-form-panel\s*\{[^}]*position: relative;[^}]*z-index: 1;/);
     expect(crmStyles).toMatch(
       /\.crm-ui-backdrop\s*\{\s*@apply fixed inset-0 z-0 [^}]*background-color: var\(--crm-modal-scrim/,
     );
@@ -109,7 +114,10 @@ describe('CRM interaction hardening source evidence', () => {
       );
     }
     for (const component of modalComponents) {
-      expect(source(component)).toContain('use:modalFocus');
+      const modal = ['events/CreateEventForm.svelte', 'events/DuplicateEventModal.svelte'].includes(component)
+        ? 'ui/AdminFormDialog.svelte'
+        : component;
+      expect(source(modal)).toContain('use:modalFocus');
     }
   });
 

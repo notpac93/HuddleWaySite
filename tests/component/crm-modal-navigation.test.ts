@@ -85,6 +85,7 @@ vi.mock("../../src/lib/services/DataStore", async () => {
       error: "",
       permissionDenied: false,
     }),
+    seasonsProjectionScope: writable({ loading: false, error: '', truncated: false }),
   };
 });
 
@@ -391,7 +392,7 @@ describe("CRM modal stacking and navigation", () => {
       screen.getByRole("status", { name: "event modal state" }),
     ).toHaveTextContent("open");
 
-    await fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await fireEvent.click(within(screen.getByRole('dialog', { name: 'Add to Schedule' })).getByRole('button', { name: 'Close' }));
     await waitFor(() => {
       expect(
         screen.getByRole("status", { name: "event modal state" }),

@@ -38,6 +38,7 @@ vi.mock('../../src/lib/authStore', async () => {
   const { writable } = await import('svelte/store');
   return {
     tenantIdStore: writable('tenant-a'),
+    userStore: writable({ uid: 'schedule-admin' }),
   };
 });
 
@@ -74,6 +75,7 @@ vi.mock('../../src/lib/services/DataStore', async () => {
     seasonsStore: writable([]),
     teamsStore: writable([{ id: 'team-1', name: 'Tigers' }]),
     eventsProjectionScope: writable(scope),
+    seasonsProjectionScope: writable(scope),
     registrationsProjectionScope: writable(scope),
     teamsProjectionScope: writable(scope),
   };
@@ -92,7 +94,7 @@ vi.mock('../../src/lib/services/RegistrationService', () => ({
   },
 }));
 
-import { tenantIdStore } from '../../src/lib/authStore';
+import { tenantIdStore, userStore } from '../../src/lib/authStore';
 import {
   eventsProjectionScope,
   eventsStore,
@@ -113,6 +115,7 @@ const TestedDuplicateEventModal =
 const TestedEditEventModal = EditEventModal as unknown as Component;
 const TestedEventScheduler = EventScheduler as unknown as Component;
 const tenants = tenantIdStore as Writable<string | null>;
+const users = userStore as Writable<{ uid: string }>;
 const eventRecords = eventsStore as Writable<any[]>;
 const eventScope = eventsProjectionScope as Writable<any>;
 const registrationRecords = registrationsStore as Writable<any[]>;
@@ -149,7 +152,7 @@ function deferred<T>() {
 
 function calendarLabel(date: Date) {
   return new Intl.DateTimeFormat('en-US', {
-    month: 'short',
+    month: 'long',
     day: 'numeric',
     year: 'numeric',
   }).format(date);
@@ -171,8 +174,9 @@ async function completeRequiredEventSchedule() {
 async function completeEventDetails() {
   await fireEvent.click(screen.getByRole('button', { name: 'Next: Name' }));
   await fireEvent.input(screen.getByLabelText('Activity name'), { target: { value: 'Summer practice' } });
-  await fireEvent.input(screen.getByLabelText('Activity label'), { target: { value: 'Practice' } });
-  await fireEvent.change(screen.getByLabelText('Team'), { target: { value: 'team-1' } });
+  await fireEvent.click(screen.getByRole('button', { name: 'Add to team' }));
+  const dialog = screen.getByRole('dialog', { name: 'Add to Schedule' });
+  await fireEvent.change(within(dialog).getByLabelText('Team'), { target: { value: 'team-1' } });
   await fireEvent.click(screen.getByRole('button', { name: 'Next: Details' }));
 }
 
@@ -180,6 +184,7 @@ describe('event mutation family', () => {
   beforeEach(() => {
     (seasonsStore as Writable<any[]>).set([]);
     tenants.set('tenant-a');
+    users.set({ uid: 'schedule-admin' });
     formMocks.records = [];
     backendMocks.createRegistrationForm.mockReset();
     eventRecords.set([openingPractice]);
@@ -190,6 +195,38 @@ describe('event mutation family', () => {
     for (const mock of Object.values(backendMocks)) mock.mockReset();
     registrationOutreachMocks.createShareableLink.mockReset();
     vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+
+  it('resumes a dismissed schedule and keeps it under Drafts until it is saved', async () => {
+    users.set({ uid: 'resuming-admin' });
+    backendMocks.createEventSeries.mockResolvedValue({ id: 'resume-series', eventIds: ['resume-event'] });
+    const scheduler = render(TestedEventScheduler);
+    await fireEvent.click(screen.getByRole('button', { name: 'Add to Schedule' }));
+    await completeRequiredEventSchedule();
+    await completeEventDetails();
+    await fireEvent.input(screen.getByLabelText('Notes'), { target: { value: 'Bring a ball' } });
+
+    const dialog = screen.getByRole('dialog', { name: 'Add to Schedule' });
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Dismiss Add to Schedule' }));
+    expect(backendMocks.createEventSeries).not.toHaveBeenCalled();
+    await fireEvent.click(screen.getByRole('button', { name: 'Add to Schedule' }));
+    expect(screen.getByRole('heading', { name: 'Details' })).toBeVisible();
+    expect(screen.getByLabelText('Notes')).toHaveValue('Bring a ball');
+
+    scheduler.unmount();
+    render(TestedEventScheduler);
+    await fireEvent.click(screen.getByRole('button', { name: /^Drafts/ }));
+    expect(screen.getByRole('heading', { name: 'Summer practice' })).toBeVisible();
+    await fireEvent.click(screen.getByRole('button', { name: 'Resume draft' }));
+    expect(screen.getByLabelText('Notes')).toHaveValue('Bring a ball');
+    await fireEvent.click(screen.getByRole('button', { name: 'Review schedule' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Resume draft' })).toBeNull());
+    expect(backendMocks.createEventSeries).toHaveBeenCalledTimes(1);
+    expect(backendMocks.createEventSeries.mock.calls[0][1]).toMatchObject({
+      teamId: 'team-1', title: 'Summer practice', notes: 'Bring a ball', publishMode: 'draft',
+    });
   });
 
 
@@ -206,23 +243,23 @@ describe('event mutation family', () => {
     backendMocks.updateEvent.mockResolvedValue({ eventIds: ['event-1'] });
     renderInlineEditor();
     expect(screen.queryByText('Tap Edit to change one detail at a time.')).toBeNull();
-    expect(screen.getByLabelText('Event Title *')).not.toBeVisible();
+    expect(screen.getByLabelText('Name *')).not.toBeVisible();
     expect(screen.getByLabelText('Date *')).not.toBeVisible();
     expect(screen.getByLabelText('Event registration price')).not.toBeVisible();
-    const edit = screen.getByRole('button', { name: 'Edit event title' });
+    const edit = screen.getByRole('button', { name: 'Edit name' });
     expect(edit).toHaveAttribute('aria-expanded', 'false');
     await fireEvent.click(edit);
     expect(edit).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByLabelText('Event Title *')).toBeVisible();
+    expect(screen.getByLabelText('Name *')).toBeVisible();
     expect(screen.getByLabelText('Date *')).not.toBeVisible();
-    await fireEvent.input(screen.getByLabelText('Event Title *'), { target: { value: 'Winter kickoff updated' } });
-    await fireEvent.click(screen.getByRole('button', { name: 'Done editing event title' }));
-    expect(screen.getByLabelText('Event Title *')).not.toBeVisible();
+    await fireEvent.input(screen.getByLabelText('Name *'), { target: { value: 'Winter kickoff updated' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Done editing name' }));
+    expect(screen.getByLabelText('Name *')).not.toBeVisible();
     expect(edit.closest('.detail-row')).toHaveTextContent('Winter kickoff updated');
     expect(backendMocks.updateEvent).not.toHaveBeenCalled();
     await fireEvent.click(edit);
-    expect(screen.getByLabelText('Event Title *')).toHaveValue('Winter kickoff updated');
-    await fireEvent.click(screen.getByRole('button', { name: 'Save Event Changes' }));
+    expect(screen.getByLabelText('Name *')).toHaveValue('Winter kickoff updated');
+    await fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(backendMocks.updateEvent).toHaveBeenCalledTimes(1));
     expect(backendMocks.updateEvent.mock.calls[0][2]).toEqual({ title: 'Winter kickoff updated', applyToSeries: false });
   });
@@ -234,7 +271,7 @@ describe('event mutation family', () => {
     expect(screen.getByText('Included in season enrollment')).toBeVisible();
     await fireEvent.click(screen.getByRole('button', { name: 'Edit season' }));
     expect(screen.queryByRole('checkbox', { name: /season enrollment/i, hidden: true })).toBeNull();
-    await fireEvent.click(screen.getByRole('button', { name: 'Save Event Changes' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(backendMocks.updateEvent).toHaveBeenCalledTimes(1));
     const update = backendMocks.updateEvent.mock.calls[0][2];
     if (!coverage) expect(update).toMatchObject({ seasonId: 'winter', seasonCoverage: true, priceCents: 0, paymentTerms: { mode: 'pay_in_full', installmentCount: 1 } });
@@ -254,7 +291,7 @@ describe('event mutation family', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Edit registration cost' }));
     expect(screen.getByLabelText('Event registration price')).toHaveValue('17.00');
     expect(screen.getByRole('radio', { name: 'Allow split payments' })).toBeChecked();
-    await fireEvent.click(screen.getByRole('button', { name: 'Save Event Changes' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(backendMocks.updateEvent).toHaveBeenCalledTimes(1));
     expect(backendMocks.updateEvent.mock.calls[0][2]).not.toHaveProperty('paymentTerms');
   });
@@ -267,7 +304,7 @@ describe('event mutation family', () => {
     await fireEvent.change(screen.getByLabelText(/Attach to a season/), { target: { value: 'winter' } });
     await fireEvent.click(screen.getByRole('button', { name: 'Done editing season' }));
     expect(screen.getByRole('button', { name: 'Edit season' }).closest('.detail-row')).toHaveTextContent('Winter Skills Series');
-    await fireEvent.click(screen.getByRole('button', { name: 'Save Event Changes' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(backendMocks.updateEvent).toHaveBeenCalledTimes(1));
     expect(backendMocks.updateEvent.mock.calls[0][2]).toMatchObject({ seasonId: 'winter', seasonCoverage: true, priceCents: 0, paymentTerms: { mode: 'pay_in_full', installmentCount: 1, cadence: null } });
   });
@@ -279,7 +316,7 @@ describe('event mutation family', () => {
     await fireEvent.change(screen.getByLabelText(/Attach to a season/), { target: { value: '' } });
     await fireEvent.click(screen.getByRole('button', { name: 'Edit registration cost' }));
     await fireEvent.input(screen.getByLabelText('Event registration price'), { target: { value: '25.00' } });
-    await fireEvent.click(screen.getByRole('button', { name: 'Save Event Changes' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(backendMocks.updateEvent).toHaveBeenCalledTimes(1));
     expect(backendMocks.updateEvent.mock.calls[0][2]).toMatchObject({ seasonId: null, seasonCoverage: false, priceCents: 2500 });
   });
@@ -335,7 +372,7 @@ describe('event mutation family', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Edit registration cost' }));
     expect(screen.getByText('Price (CAD)')).toBeVisible();
     await fireEvent.input(screen.getByLabelText('Event registration price'), { target: { value: '18.00' } });
-    await fireEvent.click(screen.getByRole('button', { name: 'Save Event Changes' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(backendMocks.updateEvent).toHaveBeenCalledTimes(1));
     expect(backendMocks.updateEvent.mock.calls[0][2]).toMatchObject({ priceCents: 1800, paymentTerms: { currency: 'cad' } });
   });
@@ -348,8 +385,8 @@ describe('event mutation family', () => {
     expect(screen.getByLabelText('Event registration price')).toBeDisabled();
     await fireEvent.click(screen.getByRole('button', { name: 'Edit registration cost' }));
     expect(screen.getByRole('status')).toHaveTextContent('Currency unavailable or conflicting');
-    await fireEvent.input(screen.getByLabelText('Event Title *'), { target: { value: 'Reviewed title' } });
-    await fireEvent.click(screen.getByRole('button', { name: 'Save Event Changes' }));
+    await fireEvent.input(screen.getByLabelText('Name *'), { target: { value: 'Reviewed title' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(backendMocks.updateEvent).toHaveBeenCalledTimes(1));
     expect(backendMocks.updateEvent.mock.calls[0][2]).toEqual({ title: 'Reviewed title', applyToSeries: false });
   });
@@ -383,8 +420,8 @@ describe('event mutation family', () => {
     expect(screen.getByLabelText('Frequency')).toHaveValue('weekly');
     expect(screen.queryByLabelText('Cancellation policy')).toBeNull();
     expect(screen.queryByLabelText('Refund policy')).toBeNull();
-    await fireEvent.input(screen.getByLabelText('Event Title *'), { target: { value: 'Reviewed title' } });
-    await fireEvent.click(screen.getByRole('button', { name: 'Save Event Changes' }));
+    await fireEvent.input(screen.getByLabelText('Name *'), { target: { value: 'Reviewed title' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(backendMocks.updateEvent).toHaveBeenCalledTimes(1));
     expect(backendMocks.updateEvent.mock.calls[0][2]).toEqual({ title: 'Reviewed title', applyToSeries: false });
   });
@@ -404,7 +441,7 @@ describe('event mutation family', () => {
     await fireEvent.input(screen.getByLabelText('Date *'), { target: { value: '2030-08-11' } });
     await fireEvent.input(screen.getByLabelText('Event registration price'), { target: { value: '18.00' } });
     await fireEvent.change(screen.getByLabelText('Payments'), { target: { value: '3' } });
-    await fireEvent.click(screen.getByRole('button', { name: 'Save Event Changes' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(backendMocks.updateEvent).toHaveBeenCalledTimes(1));
     const update = backendMocks.updateEvent.mock.calls[0][2];
     expect(update).toMatchObject({ teamId: 'team-2', dateKey: '2030-08-11', priceCents: 1800,
@@ -440,11 +477,11 @@ describe('event mutation family', () => {
     render(TestedCreateEventForm);
     await completeRequiredEventSchedule();
     await completeEventDetails();
-    await fireEvent.input(screen.getByLabelText('Event registration price'), { target: { value: '125' } });
+    await fireEvent.input(screen.getByLabelText('Registration price'), { target: { value: '125' } });
     await fireEvent.change(screen.getByLabelText('Season'), { target: { value: 'fall' } });
-    expect(screen.queryByLabelText('Event registration price')).toBeNull();
+    expect(screen.queryByLabelText('Registration price')).toBeNull();
     await fireEvent.click(screen.getByRole('button', { name: 'Review schedule' }));
-    expect(screen.getByRole('article', { name: 'Published event preview' })).toHaveTextContent('Included with Fall season');
+    expect(screen.getByRole('article', { name: 'Schedule preview' })).toHaveTextContent('Included with Fall season');
     await fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     await waitFor(() => expect(backendMocks.createEventSeries).toHaveBeenCalledTimes(1));
     expect(backendMocks.createEventSeries.mock.calls[0][1]).toMatchObject({ seasonId: 'fall', seasonCoverage: true, priceCents: 0, registrationFormId: null, paymentTerms: { mode: 'pay_in_full', installmentCount: 1 } });
@@ -454,15 +491,22 @@ describe('event mutation family', () => {
   it('creates an easy-registration event without a saved form and preserves the choice when editing', async () => {
     backendMocks.createEventSeries.mockResolvedValue({ id: 'easy-series', eventIds: ['easy-event'] });
     const created = render(TestedCreateEventForm);
-    await completeRequiredEventSchedule(); await completeEventDetails();
+    await completeRequiredEventSchedule();
+    await fireEvent.click(screen.getByRole('button', { name: 'Next: Name' }));
+    expect(screen.getByText('Entire program', { selector: 'span' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Add to team' })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('combobox', { name: 'Team' })).toBeNull();
+    expect(screen.queryByLabelText('Activity label')).toBeNull();
+    await fireEvent.input(screen.getByLabelText('Activity name'), { target: { value: 'Summer practice' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Next: Details' }));
     await fireEvent.click(screen.getByRole('radio', { name: 'Easy registration' }));
     expect(screen.queryByRole('combobox', { name: 'Registration form' })).toBeNull();
-    await fireEvent.input(screen.getByLabelText('Event registration price'), { target: { value: '35' } });
+    await fireEvent.input(screen.getByLabelText('Registration price'), { target: { value: '35' } });
     await fireEvent.click(screen.getByRole('button', { name: 'Review schedule' }));
-    expect(screen.getByRole('article', { name: 'Published event preview' })).toHaveTextContent('Easy registration');
+    expect(screen.getByRole('article', { name: 'Schedule preview' })).toHaveTextContent('Easy registration');
     await fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     await waitFor(() => expect(backendMocks.createEventSeries).toHaveBeenCalledTimes(1));
-    expect(backendMocks.createEventSeries.mock.calls[0][1]).toMatchObject({ registrationMethod: 'easy', registrationFormId: null, priceCents: 3500 });
+    expect(backendMocks.createEventSeries.mock.calls[0][1]).toMatchObject({ teamId: null, registrationMethod: 'easy', registrationFormId: null, priceCents: 3500 });
     created.unmount();
     render(TestedEditEventModal, { event: { ...openingPractice, registrationMethod: 'easy', priceCents: 0 } });
     await fireEvent.click(screen.getByRole('button', { name: 'Edit registration method' }));
@@ -518,7 +562,7 @@ describe('event mutation family', () => {
     expect(data).toMatchObject({
       teamId: 'team-1',
       title: 'Summer practice',
-      type: 'Practice',
+      type: 'Other',
       publishMode: 'draft',
       imageReservationId: `image_upload_${'a'.repeat(40)}`,
     });
@@ -660,7 +704,7 @@ describe('event mutation family', () => {
       await pending.promise;
     });
     expect(await screen.findByText(
-      'The organization or event details changed while saving. Review the form and try again.',
+      'The organization or schedule changed while saving. Review the form and try again.',
     )).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Success!' })).toBeNull();
   });
@@ -708,7 +752,7 @@ describe('event mutation family', () => {
     await fireEvent.click(
       screen.getByRole('button', { name: calendarLabel(selected) }),
     );
-    const save = screen.getByRole('button', { name: 'Add Dates' });
+    const save = screen.getByRole('button', { name: 'Add dates' });
     await fireEvent.click(save);
     await fireEvent.click(save);
 
@@ -733,6 +777,27 @@ describe('event mutation family', () => {
     await pending.promise;
   });
 
+  it('opens the shared date tools from Edit and adds dates without changing the original', async () => {
+    backendMocks.duplicateEvent.mockResolvedValue({ updatedCount: 1 });
+    render(TestedEventScheduler);
+    await fireEvent.click(screen.getByRole('button', { name: /^Drafts/ }));
+    await openEventDetails();
+    expect(screen.queryByRole('button', { name: 'Add dates' })).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    await fireEvent.click(within(screen.getByRole('dialog', { name: 'Edit schedule' })).getByRole('button', { name: 'Add dates' }));
+    const dates = within(screen.getByRole('dialog', { name: 'Add dates' }));
+    expect(dates.queryByText(/created as drafts/i)).toBeNull();
+    await fireEvent.click(dates.getByRole('button', { name: 'Select specific days' }));
+    const today = new Date();
+    const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() < 15 ? 20 : 5);
+    await fireEvent.click(dates.getByRole('button', { name: calendarLabel(date) }));
+    await fireEvent.click(dates.getByRole('button', { name: 'Add dates' }));
+    await waitFor(() => expect(backendMocks.duplicateEvent).toHaveBeenCalledTimes(1));
+    expect(backendMocks.duplicateEvent).toHaveBeenCalledWith('tenant-a', 'event-1', expect.any(Array), expect.any(String), expect.any(String));
+    expect(backendMocks.updateEvent).not.toHaveBeenCalled();
+    expect(await screen.findByRole('dialog', { name: 'Edit schedule' })).toBeVisible();
+  });
+
   it('masks edit failures and reuses the unchanged retry identity', async () => {
     backendMocks.updateEvent
       .mockRejectedValueOnce(new BackendApiError({
@@ -755,14 +820,14 @@ describe('event mutation family', () => {
       teams: { 'team-1': 'Tigers' },
     });
     await fireEvent.click(
-      screen.getByRole('button', { name: 'Save Event Changes' }),
+      screen.getByRole('button', { name: 'Save changes' }),
     );
 
-    const failure = await screen.findByText('The event could not be updated.');
+    const failure = await screen.findByText('The schedule could not be updated.');
     expect(failure).not.toHaveTextContent('event-request-8');
     expect(failure).not.toHaveTextContent('raw event datastore failure');
     await fireEvent.click(
-      screen.getByRole('button', { name: 'Retry Event Update' }),
+      screen.getByRole('button', { name: 'Retry save' }),
     );
     await waitFor(() => {
       expect(backendMocks.updateEvent).toHaveBeenCalledTimes(2);
@@ -796,10 +861,10 @@ describe('event mutation family', () => {
     await fireEvent.change(screen.getByLabelText('Status'), {
       target: { value: 'published' },
     });
-    const save = screen.getByRole('button', { name: 'Save Event Changes' });
+    const save = screen.getByRole('button', { name: 'Save changes' });
     expect(save).toBeDisabled();
     expect(screen.getByText(
-      'Publishing makes the event visible to its configured audience.',
+      'Publishing makes this schedule visible to its configured audience.',
     )).toBeVisible();
 
     await fireEvent.input(screen.getByLabelText(/Type PUBLISH EVENT/), {
@@ -832,13 +897,13 @@ describe('event mutation family', () => {
       teams: { 'team-1': 'Tigers' },
     });
     expect(screen.getByLabelText('Date *')).toHaveValue('');
-    expect(screen.getByLabelText('Time *')).toHaveValue('');
+    expect(screen.getByLabelText('Start time *')).toHaveValue('');
     expect(screen.getByLabelText('End time *')).toHaveValue('');
     await fireEvent.click(
-      screen.getByRole('button', { name: 'Save Event Changes' }),
+      screen.getByRole('button', { name: 'Save changes' }),
     );
     expect(await screen.findByText(
-      'Enter the event title, date, and times.',
+      'Enter a name, date, and times.',
     )).toBeVisible();
     expect(backendMocks.updateEvent).not.toHaveBeenCalled();
   });
@@ -851,19 +916,19 @@ describe('event mutation family', () => {
     await openEventDetails();
 
     expect(screen.getByRole('region', { name: 'Opening practice details' })).toBeVisible();
-    expect(screen.queryByLabelText('Event Title *')).toBeNull();
+    expect(screen.queryByLabelText('Name *')).toBeNull();
     const eventCard = screen.getByRole('heading', { name: 'Opening practice' }).closest('article')!;
     expect(within(eventCard).getByText('Tigers')).toBeVisible();
     await fireEvent.click(within(eventCard).getByRole('button', { name: 'Edit' }));
-    expect(screen.getByRole('dialog', { name: 'Edit Event' })).toBeVisible();
+    expect(screen.getByRole('dialog', { name: 'Edit schedule' })).toBeVisible();
     await fireEvent.click(
-      screen.getByRole('button', { name: 'Save Event Changes' }),
+      screen.getByRole('button', { name: 'Save changes' }),
     );
 
     expect(
       screen.getByRole('button', { name: 'Saving...' }),
     ).toBeDisabled();
-    expect(screen.getByLabelText('Event Title *')).toBeDisabled();
+    expect(screen.getByLabelText('Name *')).toBeDisabled();
 
     await act(async () => {
       tenants.set('tenant-b');
@@ -871,7 +936,7 @@ describe('event mutation family', () => {
       await pending.promise;
     });
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'The organization or event details changed while saving.',
+      'The organization or schedule changed while saving.',
     );
     expect(screen.queryByRole('button', { name: 'Saved!' })).toBeNull();
   });
@@ -899,14 +964,14 @@ describe('event mutation family', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     await fireEvent.click(
       screen.getByRole('checkbox', {
-        name: /Apply to the entire repeating event/,
+        name: /Apply to all dates/,
       }),
     );
     await fireEvent.click(
-      screen.getByRole('button', { name: 'Save Event Changes' }),
+      screen.getByRole('button', { name: 'Save changes' }),
     );
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Series updates require a complete series of at most 400 events.',
+      'Series updates require all sessions to be loaded, up to 400.',
     );
     expect(backendMocks.updateEvent).not.toHaveBeenCalled();
   });
@@ -971,7 +1036,7 @@ describe('event mutation family', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Edit schedule' }));
     await fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     await fireEvent.click(screen.getByRole('button', { name: 'Choose dates' }));
-    expect(screen.getByText('0 selected')).toBeVisible();
+    expect(screen.getByText('Selected dates (0)')).toBeVisible();
   });
 
   it('saves chosen dates with a freeform name and date-specific title, location and times', async () => {
@@ -987,6 +1052,7 @@ describe('event mutation family', () => {
     await fireEvent.input(screen.getByLabelText('End time'), { target: { value: '18:00' } });
     await fireEvent.click(screen.getByRole('button', { name: 'Next: Name' }));
     await fireEvent.input(screen.getByLabelText('Activity name'), { target: { value: 'Open studio' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Add to team' }));
     await fireEvent.change(screen.getByLabelText('Team'), { target: { value: 'team-1' } });
     await fireEvent.click(screen.getByRole('button', { name: 'Next: Details' }));
     await fireEvent.click(screen.getByRole('button', { name: 'Review schedule' }));
@@ -1003,6 +1069,25 @@ describe('event mutation family', () => {
     expect(data.occurrences).toHaveLength(2);
     expect(data.occurrences[0]).not.toHaveProperty('title');
     expect(data.occurrences[1]).toMatchObject({title:'Open studio — guest instructor',location:'Studio B',startTime:'18:00',endTime:'19:00'});
+  });
+
+  it('combines a season repeat rule with manual dates in Add to Schedule', async () => {
+    (seasonsStore as Writable<any[]>).set([{ id: 'fall', name: 'Fall session', startDate: '2030-08-10', endDate: '2030-08-23' }]);
+    render(TestedCreateEventForm);
+    await fireEvent.click(screen.getByRole('button', { name: 'Choose dates' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Repeat rule' }));
+    await fireEvent.change(screen.getByLabelText('Pattern'), { target: { value: 'season' } });
+    await fireEvent.change(screen.getByLabelText('Season'), { target: { value: 'fall' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Saturday' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Apply rule' }));
+    expect(screen.getByText('Selected dates (2)')).toBeVisible();
+    await fireEvent.click(screen.getByRole('button', { name: 'Select specific days' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'August 11, 2030' }));
+    expect(screen.getByText('Selected dates (3)')).toBeVisible();
+    await fireEvent.click(screen.getByRole('button', { name: 'Remove Aug 10, 2030' }));
+    expect(screen.getByText('Selected dates (2)')).toBeVisible();
+    await fireEvent.click(screen.getByRole('button', { name: 'Clear selected' }));
+    expect(screen.getByText('Selected dates (0)')).toBeVisible();
   });
 
 });

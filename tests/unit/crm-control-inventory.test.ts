@@ -11,7 +11,7 @@ const reviewedControlCounts: Record<string, number> = {
   "AdminIssueReport.svelte": 7,
   "AdminMoreScreen.svelte": 4,
   "AdminQuickAccess.svelte": 2,
-  "CommunicationsManager.svelte": 28,
+  "CommunicationsManager.svelte": 25,
   "ConsumerAdminInbox.svelte": 16,
   "CrmApp.svelte": 4,
   "CrmBreadcrumbs.svelte": 1,
@@ -19,7 +19,7 @@ const reviewedControlCounts: Record<string, number> = {
   "CrmShell.svelte": 24,
   "DataTable.svelte": 13,
   "DocumentsManager.svelte": 14,
-  "EventScheduler.svelte": 18,
+  "EventScheduler.svelte": 19,
   "FinancialOperationsWorkspace.svelte": 18,
   "GlobalDashboard.svelte": 9,
   "GlobalSearch.svelte": 5,
@@ -57,9 +57,9 @@ const reviewedControlCounts: Record<string, number> = {
   "billing/FinancialInstallmentActions.svelte": 7,
   "billing/FinancialRecordActions.svelte": 20,
   "documents/DocumentEditor.svelte": 11,
-  "events/CreateEventForm.svelte": 17,
-  "events/DuplicateEventModal.svelte": 9,
-  "events/EditEventModal.svelte": 14,
+  "events/CreateEventForm.svelte": 13,
+  "events/DuplicateEventModal.svelte": 2,
+  "events/EditEventModal.svelte": 15,
   "events/EventBatchPublishReview.svelte": 3,
   "events/EventCreationPreview.svelte": 1,
   "events/EventCsvImport.svelte": 7,
@@ -67,10 +67,12 @@ const reviewedControlCounts: Record<string, number> = {
   "events/EventFilters.svelte": 7,
   "events/EventRecurrenceEditor.svelte": 5,
   "events/EventRegistrantsModal.svelte": 2,
-  "events/RecurrenceSelector.svelte": 13,
+  "events/RecurrenceSelector.svelte": 9,
   "events/RegistrationMethodPicker.svelte": 2,
   "events/ScheduleDatePicker.svelte": 3,
   "events/ScheduleOccurrenceEditor.svelte": 8,
+  "events/ScheduleDraftForm.svelte": 0,
+  "events/ScheduleTimeSlots.svelte": 4,
   "live-scores/CopiedDivisionResults.svelte": 1,
   "live-scores/DivisionChallengeResults.svelte": 0,
   "live-scores/GameDivisionRoster.svelte": 8,
@@ -87,7 +89,8 @@ const reviewedControlCounts: Record<string, number> = {
   "messages/CompactMessageComposer.svelte": 15,
   "messages/DirectMessageComposer.svelte": 7,
   "messages/EmailSendReview.svelte": 6,
-  "messages/MessageAudienceTools.svelte": 15,
+  "messages/MessageAudienceTools.svelte": 13,
+  "messages/MessageLaunchTile.svelte": 1,
   "messages/SentMessageList.svelte": 7,
   "registration/ConsumerRegistrationPreview.svelte": 4,
   "registration/CreateRegistrationForm.svelte": 1,
@@ -134,6 +137,7 @@ const reviewedControlCounts: Record<string, number> = {
   "ui/RecordItem.svelte": 0,
   "ui/RecordToolbar.svelte": 1,
   "ui/SectionEyebrow.svelte": 1,
+  "ui/SelectChevron.svelte": 0,
   "ui/StatusButton.svelte": 1,
   "ui/StatusNotice.svelte": 1,
   "ui/SuccessToast.svelte": 1
@@ -217,7 +221,7 @@ describe('exhaustive CRM control inventory', () => {
     );
 
     expect(actual).toEqual(reviewedControlCounts);
-    expect(Object.values(actual).reduce((sum, count) => sum + count, 0)).toBe(968);
+    expect(Object.values(actual).reduce((sum, count) => sum + count, 0)).toBe(955);
   });
 
   it('keeps every inventoried CRM component reachable from a production entry point', () => {

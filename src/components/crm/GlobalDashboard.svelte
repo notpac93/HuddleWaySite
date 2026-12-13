@@ -12,7 +12,7 @@
 
   let showCreateEventModal = false;
   let showAddStaffModal = false;
-  let CreateEventFormComponent: Component<any> | null = null;
+  let ScheduleDraftFormComponent: Component<any> | null = null;
   let InviteStaffModalComponent: Component<any> | null = null;
   let quickActionLoadError = '';
   let actionReceipt = '';
@@ -30,8 +30,8 @@
     quickActionLoadError = '';
     showCreateEventModal = true;
     try {
-      CreateEventFormComponent ??=
-        (await import('./events/CreateEventForm.svelte')).default;
+      ScheduleDraftFormComponent ??=
+        (await import('./events/ScheduleDraftForm.svelte')).default;
     } catch {
       console.error('Could not load event creation.');
       showCreateEventModal = false;
@@ -412,9 +412,9 @@
 
 </BrandedWorkspace>
 
-  {#if showCreateEventModal && CreateEventFormComponent}
+  {#if showCreateEventModal && ScheduleDraftFormComponent}
     <svelte:component
-      this={CreateEventFormComponent}
+      this={ScheduleDraftFormComponent}
       on:cancel={() => showCreateEventModal = false}
       on:success={() => { showCreateEventModal = false; actionReceipt = 'Event added to schedule'; if (loadedDashboardTenant) void loadDashboardSummary(loadedDashboardTenant, true); }}
     />

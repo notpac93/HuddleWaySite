@@ -14,6 +14,7 @@ vi.mock('../../src/lib/authStore', async () => {
   const { writable } = await import('svelte/store');
   return {
     tenantIdStore: writable('fixture-tenant'),
+    userStore: writable({ uid: 'fixture-owner' }),
   };
 });
 
@@ -51,6 +52,7 @@ vi.mock('../../src/lib/services/DataStore', async () => {
     seasonsStore: writable([]),
     teamsStore: writable([{ id: 'team-1', name: 'Tigers' }]),
     eventsProjectionScope: writable(healthyScope),
+    seasonsProjectionScope: writable(healthyScope),
     registrationsProjectionScope: writable(healthyScope),
     teamsProjectionScope: writable(healthyScope),
   };
@@ -78,7 +80,7 @@ describe('event publication flow', () => {
     expect(details.queryByText('Registered')).toBeNull();
     const actions = within(screen.getByRole('group', { name: 'Event actions' }));
     expect(actions.getByRole('button', { name: 'Edit' })).toBeVisible();
-    expect(actions.getByRole('button', { name: 'Add dates' })).toBeVisible();
+    expect(actions.queryByRole('button', { name: 'Add dates' })).toBeNull();
     expect(actions.getByRole('button', { name: 'Review & publish' })).toBeVisible();
     await fireEvent.click(screen.getByRole('button', { name: 'Collapse Opening practice' }));
     expect(screen.queryByRole('region', { name: 'Opening practice details' })).toBeNull();
@@ -126,18 +128,18 @@ describe('event publication flow', () => {
 
     await fireEvent.click(screen.getByRole('button', { name: /^Drafts/ }));
     await fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
-    const editor = screen.getByRole('dialog', { name: 'Edit Event' });
+    const editor = screen.getByRole('dialog', { name: 'Edit schedule' });
     await fireEvent.change(within(editor).getByLabelText('Status'), {
       target: { value: 'published' },
     });
 
     expect(
       screen.getByText(
-        'Publishing makes the event visible to its configured audience.',
+        'Publishing makes this schedule visible to its configured audience.',
       ),
     ).toBeInTheDocument();
     const save = screen.getByRole('button', {
-      name: 'Save Event Changes',
+      name: 'Save changes',
     });
     expect(save).toBeDisabled();
 

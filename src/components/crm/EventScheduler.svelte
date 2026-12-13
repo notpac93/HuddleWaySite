@@ -15,14 +15,16 @@
     teamsStore,
     refreshOperationalCollections,
   } from '../../lib/services/DataStore';
-  import { tenantIdStore } from '../../lib/authStore';
+  import { tenantIdStore, userStore } from '../../lib/authStore';
+  import {
+    clearScheduleDraft, readScheduleDraft, scheduleDraftKey, type ScheduleDraft,
+  } from '../../lib/crm/scheduleDraft';
   import { backendClient } from '../../lib/api/backendClient';
   import { BackendApiError, createIdempotencyKey } from '../../lib/api/BackendApi';
   import { registrationOutreachApi } from '../../lib/api/RegistrationOutreachApi';
   import { tick } from 'svelte';
-  import CreateEventForm from './events/CreateEventForm.svelte';
+  import ScheduleDraftForm from './events/ScheduleDraftForm.svelte';
   import EditEventModal from './events/EditEventModal.svelte';
-  import DuplicateEventModal from './events/DuplicateEventModal.svelte';
   import EventRegistrantsModal from './events/EventRegistrantsModal.svelte';
   import SavedFormLibrary from './registration/SavedFormLibrary.svelte';
   import EventCsvImport from './events/EventCsvImport.svelte';
@@ -43,11 +45,11 @@
 
   let events: any[] = [];
   let isCreateFormOpen = false;
+  let draftKey = '';
+  let scheduleDraft: ScheduleDraft | null = null;
   let showImport = false;
   let showSavedForms = false;
-  let isDuplicateModalOpen = false;
   let showRegistrantsForEvent = null;
-  let eventToDuplicate: any = null;
   let editingEvent: any = null;
   let expandedEventId: string | null = null;
 
@@ -192,6 +194,7 @@
           : activeTeam,
       ).trim()
     : '';
+  $: setDraftScope(scheduleDraftKey($userStore?.uid, $tenantIdStore));
   $: mappedEvents = $eventsStore
     .filter((event) => teamReferenceMatches(teamReferenceIndex, event.teamId, selectedTeamId))
     .map(mapEvent)
@@ -271,18 +274,36 @@
   $: if (!activeResultId) consumedTargetId = '';
 
   function handleCreateEventSuccess() {
+    closeCreateForm();
     refreshOperationalCollections('events');
     eventChangeReceipt = {
       title: 'Schedule draft saved',
     };
-    isCreateFormOpen = false;
     activeTab = 'Drafts';
+  }
+
+  function setDraftScope(key: string) {
+    if (key === draftKey) return;
+    draftKey = key;
+    scheduleDraft = readScheduleDraft(key);
+    isCreateFormOpen = false;
+  }
+
+  function closeCreateForm() {
+    isCreateFormOpen = false;
+    scheduleDraft = readScheduleDraft(draftKey);
+  }
+
+  function discardScheduleDraft() {
+    if (!scheduleDraft || !window.confirm('Discard this unfinished schedule?')) return;
+    clearScheduleDraft(draftKey, scheduleDraft);
+    scheduleDraft = null;
   }
 
   function handleEditEventSuccess() {
     refreshOperationalCollections('events');
     eventChangeReceipt = {
-      title: 'Event updated',
+      title: 'Schedule updated',
     };
     editingEvent = null;
   }
@@ -335,7 +356,7 @@
   }
 
   function eventTypeLabel(event: any) {
-    return String(event?.type || event?.eventType || '').trim() || 'Type unavailable';
+    return String(event?.type || event?.eventType || '').trim() || 'No label';
   }
 
   function eventTeamLabel(event: any) {
@@ -433,10 +454,6 @@
     }
   }
 
-  function openDuplicateModal(event: any) {
-    eventToDuplicate = { ...event };
-    isDuplicateModalOpen = true;
-  }
 </script>
 
 {#if shareDialogEvent}
@@ -463,9 +480,9 @@
 {/if}
 
 {#if isCreateFormOpen}
-  <CreateEventForm
+  <ScheduleDraftForm
     teamId={selectedTeamId || null}
-    on:cancel={() => isCreateFormOpen = false}
+    on:cancel={closeCreateForm}
     on:success={handleCreateEventSuccess}
   />
 {/if}
@@ -482,6 +499,7 @@
     defaultApplyToSeries={Boolean(editingEvent.occurrences?.length > 1)}
     on:cancel={() => editingEvent = null}
     on:success={handleEditEventSuccess}
+    on:datesAdded={() => { refreshOperationalCollections('events'); eventChangeReceipt = { title: 'Dates added' }; }}
   />
 {/if}
 
@@ -494,12 +512,6 @@
     onConfirm={publishSelectedDrafts}
   />
 {/if}
-
-<DuplicateEventModal
-  bind:event={eventToDuplicate}
-  bind:isOpen={isDuplicateModalOpen}
-  on:close={() => { isDuplicateModalOpen = false; eventToDuplicate = null; }}
-/>
 
 <div class="p-4 sm:p-6 md:p-8 space-y-5">
   <header class="events-header">
@@ -546,7 +558,7 @@
     </p>
   {/if}
 
-  {#if events.length > 0}
+  {#if events.length > 0 || scheduleDraft}
   <EventFilters
     itemPlural={$programTermsStore.plural}
     group={$programTermsStore.group}
@@ -563,11 +575,24 @@
   >
     <nav slot="view" class="event-view-tabs" aria-label="Schedule views">
       {#each ['Upcoming', 'Drafts', 'Past', ...(archivedEvents.length ? ['Archived'] : [])] as view}
-        <button type="button" aria-current={activeTab === view ? 'page' : undefined} on:click={() => { activeTab = view; eventStatusFilter = ''; expandedEventId = null; }}>{view}{#if view === 'Drafts' && draftEvents.length}<span class="draft-count">{draftEvents.length}</span>{/if}</button>
+        <button type="button" aria-current={activeTab === view ? 'page' : undefined} on:click={() => { activeTab = view; eventStatusFilter = ''; expandedEventId = null; }}>{view}{#if view === 'Drafts' && (draftEvents.length || scheduleDraft)}<span class="draft-count">{draftEvents.length + Number(Boolean(scheduleDraft))}</span>{/if}</button>
       {/each}
     </nav>
   </EventFilters>
 
+  {/if}
+
+  {#if activeTab === 'Drafts' && scheduleDraft}
+    <article class="crm-ui-event-card">
+      <header class="event-card-heading">
+        <h3 class="crm-ui-title">{scheduleDraft.title.trim() || 'Untitled schedule'}</h3>
+        <span class="crm-ui-event-badge crm-ui-event-badge-draft">In progress</span>
+      </header>
+      <div class="event-action-bar">
+        <button type="button" class="event-action-button" on:click={discardScheduleDraft}>Discard draft</button>
+        <button type="button" class="event-action-button event-action-primary" on:click={() => isCreateFormOpen = true}>Resume draft</button>
+      </div>
+    </article>
   {/if}
 
   {#if $eventsProjectionScope.loading || $teamsProjectionScope.loading}
@@ -636,7 +661,7 @@
           {#if expanded}
             <dl class="event-detail-facts">
               <div>
-                <dt>{$programTermsStore.singular} type</dt>
+                <dt>Label</dt>
                 <dd>{eventTypeLabel(event)}</dd>
               </div>
               <div>
@@ -708,30 +733,28 @@
         </section>
         <div class="event-action-bar" role="group" aria-label="Event actions">
           <button type="button" class="event-action-button" on:click={() => openEditor(event)}>Edit</button>
-          {#if expanded}
-            <button type="button" class="event-action-button" on:click={() => openDuplicateModal(event)}>Add dates</button>
-            {#if eventRegistrationIsLive(event)}
-              <button type="button" class="event-action-button"
-                disabled={creatingShareableLinkForEventId === event.id}
-                on:click={() => shareableRegistrationLinks[event.id]
-                  ? (shareDialogEvent = event)
-                  : createShareableRegistrationLink(event)}>
-                {creatingShareableLinkForEventId === event.id ? 'Creating link…' : 'Share Link'}
-              </button>
-            {/if}
-          {/if}
           {#if event.hasDrafts}
             <button type="button" class="event-action-button event-action-primary" disabled={publishingSelectedDrafts} on:click={() => reviewDraftPublication(event)}>Review & publish</button>
+          {/if}
+          {#if expanded && eventRegistrationIsLive(event)}
+            <button type="button" class="event-share-link" disabled={creatingShareableLinkForEventId === event.id}
+              on:click={() => shareableRegistrationLinks[event.id]
+                ? (shareDialogEvent = event)
+                : createShareableRegistrationLink(event)}>
+              {creatingShareableLinkForEventId === event.id ? 'Creating link…' : 'Share Link'}
+            </button>
           {/if}
         </div>
       </article>
     {:else}
+      {#if activeTab !== 'Drafts' || !scheduleDraft}
       <div class="crm-ui-empty">
         <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
         </svg>
         <h3 class="mt-2 text-sm font-medium text-gray-900">{activeTab === 'Drafts' ? 'No drafts' : activeTab === 'Upcoming' ? 'Nothing scheduled yet' : `No ${activeTab.toLowerCase()} activities`}</h3>
       </div>
+      {/if}
     {/each}
   </div>
   {/if}
@@ -812,5 +835,7 @@
   .event-notes p { margin:0; white-space:pre-wrap; }
   .event-share-status { margin:0 0 8px; color:var(--crm-muted,#64748b); font-size:13px; }
   .event-action-bar { display:flex; align-items:center; flex-wrap:wrap; gap:5px; margin:0 12px; padding:6px 0; border-top:1px solid var(--event-divider); }
-  .event-action-bar .event-action-primary { margin-inline-start:auto; }
+  .event-action-bar :is(.event-action-primary, .event-share-link) { margin-inline-start:auto; }
+  .event-share-link { min-height:44px; color:var(--crm-brand-link,#003366); font-size:13px; font-weight:700; text-decoration:underline; text-underline-offset:3px; }
+  .event-share-link:disabled { opacity:.65; }
 </style>
