@@ -2,6 +2,7 @@
   import { backendClient } from '../../../lib/api/backendClient';
   import { createIdempotencyKey } from '../../../lib/api/BackendApi';
   import { modalFocus } from '../../../lib/ui/modalFocus';
+  import MessageLaunchTile from './MessageLaunchTile.svelte';
 
   export let tenantId: string;
 
@@ -176,11 +177,9 @@
 </script>
 
 {#if tenantId}
-  <div class="mt-4 flex flex-wrap gap-3">
-    <button type="button" class="crm-auth-button-secondary" on:click={loadEmail}>Mass email</button>
-    <button type="button" class="crm-auth-button-secondary" on:click={loadSettings}>Director messaging</button>
-  </div>
-  {#if notice}<p class="crm-ui-message-success mt-3" role="status">{notice}</p>{/if}
+  <MessageLaunchTile icon="roster" label="Mass email" activate={loadEmail} tool />
+  <MessageLaunchTile icon="tenantOperations" label="Director messaging" activate={loadSettings} tool />
+  {#if notice}<p class="crm-ui-message-success crm-message-choice-notice" role="status">{notice}</p>{/if}
 {/if}
 
 {#if panel}
