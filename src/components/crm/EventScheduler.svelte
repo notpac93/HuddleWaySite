@@ -32,6 +32,7 @@
   import ChangeReceipt from './ui/ChangeReceipt.svelte';
   import SuccessToast from './ui/SuccessToast.svelte';
   import EventFilters from './events/EventFilters.svelte';
+  import BrandedWorkspace from './ui/BrandedWorkspace.svelte';
   import Icon from './ui/Icon.svelte';
   import { buildTeamReferenceIndex, teamNameForReference, teamReferenceMatches } from '../../lib/ui/teamReferences';
 
@@ -513,13 +514,11 @@
   />
 {/if}
 
-<div class="p-4 sm:p-6 md:p-8 space-y-5">
-  <header class="events-header">
-    <h2 class="crm-ui-page-title">{$programTermsStore.title}</h2>
-    <div class="events-heading-actions">
-      <button type="button" class="event-action-button event-action-primary" on:click={() => isCreateFormOpen = true}>{$programTermsStore.add}</button>
+<BrandedWorkspace title={$programTermsStore.title} panel={false}>
+  <svelte:fragment slot="actions">
+      <button type="button" class="crm-auth-button-primary schedule-add" on:click={() => isCreateFormOpen = true}>{$programTermsStore.add}</button>
       <div class="events-tools">
-        <button type="button" class="events-tools-trigger" aria-label="Schedule tools" aria-expanded={showEventTools} on:click={() => showEventTools = !showEventTools} on:keydown={(event) => { if (event.key === 'Escape') showEventTools = false; }}>•••</button>
+        <button type="button" class="crm-auth-button-secondary events-tools-trigger" aria-label="Schedule tools" aria-expanded={showEventTools} on:click={() => showEventTools = !showEventTools} on:keydown={(event) => { if (event.key === 'Escape') showEventTools = false; }}>•••</button>
         {#if showEventTools}
           <div class="events-tools-menu">
             <button type="button" on:click={() => { showEventTools = false; showSavedForms = true; }}>Saved forms</button>
@@ -527,10 +526,7 @@
           </div>
         {/if}
       </div>
-    </div>
-  </header>
-
-
+  </svelte:fragment>
 
   {#if batchPublishReceipt}
     <ChangeReceipt
@@ -559,6 +555,7 @@
   {/if}
 
   {#if events.length > 0 || scheduleDraft}
+  <div class="schedule-filters">
   <EventFilters
     itemPlural={$programTermsStore.plural}
     group={$programTermsStore.group}
@@ -579,7 +576,7 @@
       {/each}
     </nav>
   </EventFilters>
-
+  </div>
   {/if}
 
   {#if activeTab === 'Drafts' && scheduleDraft}
@@ -596,7 +593,7 @@
   {/if}
 
   {#if $eventsProjectionScope.loading || $teamsProjectionScope.loading}
-    <div class="crm-ui-empty" role="status">Loading schedule…</div>
+    <div class="crm-ui-empty schedule-empty" role="status">Loading schedule…</div>
   {:else if $eventsProjectionScope.error || $teamsProjectionScope.error}
     <div class="crm-ui-danger" role="alert">
       {$eventsProjectionScope.error || $teamsProjectionScope.error}
@@ -748,7 +745,7 @@
       </article>
     {:else}
       {#if activeTab !== 'Drafts' || !scheduleDraft}
-      <div class="crm-ui-empty">
+      <div class="crm-ui-empty schedule-empty">
         <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
         </svg>
@@ -758,7 +755,7 @@
     {/each}
   </div>
   {/if}
-</div>
+</BrandedWorkspace>
 
   {#if showImport}
     <EventCsvImport onClose={() => showImport = false} on:success={event => { activeTab = 'Drafts'; showImport = false; refreshOperationalCollections('events'); eventChangeReceipt = { title: `${event.detail.created} event draft${event.detail.created === 1 ? '' : 's'} imported` }; }}
@@ -788,20 +785,22 @@
 {/if}
 
 <style>
-  .events-header { display:flex; align-items:center; justify-content:space-between; gap:12px; }
-  .events-heading-actions { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:8px; }
-  @media(max-width:540px) { .events-header { align-items:flex-start; flex-wrap:wrap; } }
-  .events-tools { position:relative; }
-  .events-tools-trigger { min-width:44px; min-height:44px; color:var(--crm-brand-link); border:1px solid var(--crm-border,#dce3ed); border-radius:8px; }
-  .events-tools-menu { position:absolute; top:calc(100% + 6px); right:0; min-width:160px; padding:6px; background:var(--crm-modal-surface,#fff); border:1px solid #dce3ed; border-radius:10px; box-shadow:0 6px 18px #0002; z-index:20; }
+  .schedule-add { width:auto; }
+  .events-tools { position:relative; z-index:2; }
+  .events-tools-trigger { min-width:44px; padding-inline:0; }
+  .events-tools-menu { position:absolute; inset-block-start:calc(100% + 6px); inset-inline-end:0; min-width:160px; padding:6px; background:var(--crm-surface,#fff); border:1px solid var(--crm-border,#dce3ed); border-radius:var(--crm-button-radius); box-shadow:0 8px 22px #071a3733; }
   .events-tools-menu button { display:block; width:100%; min-height:44px; padding:10px 12px; text-align:left; font-size:14px; color:var(--crm-brand-link); }
-  .event-view-tabs { display:flex; gap:16px; flex-wrap:wrap; }
-  .event-view-tabs button { display:flex; align-items:center; gap:5px; min-height:44px; font-size:14px; color:var(--crm-muted,#64748b); border-bottom:2px solid transparent; }
-  .event-view-tabs button[aria-current] { color:var(--crm-brand-link); border-bottom-color:var(--crm-brand-link); font-weight:600; }
-  .draft-count { font-size:12px; border-radius:10px; background:var(--crm-brand-surface,#e9f2fc); padding:0 6px; }
-  .crm-ui-event-card { --event-divider:var(--crm-border,#e2e8f0); --event-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(0,1fr); box-shadow:none; }
+  .events-tools-menu button:hover { background:var(--crm-brand-surface); }
+  .schedule-filters { --record-toolbar-search-color:#fff; }
+  .event-view-tabs { display:flex; gap:clamp(8px,2.5vw,16px); flex-wrap:wrap; }
+  .event-view-tabs button { display:flex; align-items:center; gap:5px; min-height:44px; font-size:14px; color:#e2e8f0; border-bottom:2px solid transparent; }
+  .event-view-tabs button[aria-current] { color:#fff; border-bottom-color:var(--crm-brand-sidebar-active,#c6a95b); font-weight:700; }
+  .draft-count { font-size:12px; border-radius:10px; background:var(--crm-brand-surface,#e9f2fc); color:var(--crm-on-brand-surface,#003366); padding:0 6px; }
+  .crm-ui-event-card { --event-divider:var(--crm-border,#e2e8f0); --event-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(82px,1fr); background:var(--crm-surface,#fff); border-color:var(--event-divider); border-radius:16px; box-shadow:0 4px 12px #071a3726; }
+  .crm-ui-event-card:hover { border-color:var(--crm-brand-border); }
+  .schedule-empty.crm-ui-empty { background:var(--crm-surface,#fff); border:1px solid var(--crm-border,#e2e8f0); border-radius:16px; }
   .event-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr)); align-items:start; gap:12px; }
-  .event-card-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:2px 4px 2px 12px; background:color-mix(in srgb,var(--crm-brand-link,#0b2d50) 5%,var(--crm-surface,#fff)); border-bottom:1px solid var(--event-divider); }
+  .event-card-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:2px 4px 2px 12px; background:color-mix(in srgb,var(--crm-brand-secondary,#c6a95b) 8%,var(--crm-surface,#fff)); border-bottom:1px solid var(--event-divider); }
   .event-card-heading .crm-ui-title { min-width:0; font-size:16px; line-height:1.35; font-weight:600; overflow-wrap:anywhere; }
   .event-card-status { display:flex; align-items:center; gap:4px; min-width:0; }
   .crm-ui-event-badge { max-width:8rem; white-space:normal; overflow-wrap:anywhere; font-size:12px; font-weight:500; }
