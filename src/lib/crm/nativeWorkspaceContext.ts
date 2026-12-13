@@ -18,6 +18,9 @@ declare global {
     huddlewayNativeAppCheckResponse?: (value: unknown) => boolean;
     huddlewayCanCaptureIssueReport?: (tenantId: string) => boolean;
     huddlewayNativeReady?: (nonce: string) => void;
+    huddlewayNativeFinancialCsvResult?: (result: {
+      requestId: string; nonce: string; accepted: boolean;
+    }) => void;
     huddlewayNativeBootStatus?: () => {
       contextModuleReady: boolean;
       trustedContext: boolean;
@@ -66,6 +69,37 @@ export function canOpenNativeAccountManagement() {
 
 export function requestNativeAccountManagement() {
   return canOpenNativeAccountManagement() && notifyNativeWorkspace('openAccountManagement');
+}
+
+export function shareNativeFinancialCsv(tenantId: string, filename: string, csv: string): Promise<boolean> | null {
+  if (!nativeBridgeAvailable() || window.top !== window ||
+      !validNativeWorkspaceNonce(nativeNonce) ||
+      new URLSearchParams(window.location.search).get('nativeFinancialCsv') !== '1') return null;
+  if (new TextEncoder().encode(csv).byteLength > 1024 * 1024) return Promise.resolve(false);
+
+  const requestId = crypto.randomUUID();
+  return new Promise(resolve => {
+    const nonce = nativeNonce;
+    function finish(accepted: boolean) {
+      clearTimeout(timeout);
+      if (window.huddlewayNativeFinancialCsvResult === receive) {
+        delete window.huddlewayNativeFinancialCsvResult;
+      }
+      resolve(accepted);
+    }
+    const timeout = window.setTimeout(() => finish(false), 90000);
+    function receive(result: { requestId: string; nonce: string; accepted: boolean }) {
+      if (result?.requestId === requestId && result.nonce === nonce) finish(result.accepted === true);
+    }
+    window.huddlewayNativeFinancialCsvResult = receive;
+    try {
+      window.HuddleWayNative!.postMessage(JSON.stringify({
+        type: 'shareFinancialCsv', nonce, requestId, tenantId, filename, csv,
+      }));
+    } catch {
+      finish(false);
+    }
+  });
 }
 
 export function notifyNativeWorkspace(

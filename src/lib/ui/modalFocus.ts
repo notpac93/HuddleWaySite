@@ -112,7 +112,7 @@ export function modalFocus(node: HTMLElement, options: ModalFocusOptions) {
       node.removeEventListener('keydown', handleKeydown);
       liftedDialog?.remove();
       if (previousFocus?.isConnected) {
-        requestAnimationFrame(() => previousFocus.focus());
+        requestAnimationFrame(() => previousFocus.focus({ preventScroll: true }));
       }
     },
   };

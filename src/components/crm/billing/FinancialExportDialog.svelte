@@ -1,5 +1,7 @@
 <script lang="ts">
   import type { FinancialOperations, FinancialOperationView } from '../../../lib/api/BackendApi';
+  import { tenantIdStore } from '../../../lib/authStore';
+  import { isNativeWorkspace, shareNativeFinancialCsv } from '../../../lib/crm/nativeWorkspaceContext';
   import {
     buildFinancialExport,
     financialExportViews,
@@ -54,16 +56,17 @@
     page = 0;
   }
 
-  function fileForReport() {
-    const date = new Date().toISOString().slice(0, 10);
-    return new File(['\uFEFF', buildFinancialExport(rows, teamNames)], 'huddleway-' + view + '-' + date + '.csv', {
-      type: 'text/csv',
-    });
+  function filenameForReport() {
+    return 'huddleway-' + view + '-' + new Date().toISOString().slice(0, 10) + '.csv';
   }
 
   function download() {
     if (!operations.complete || !rows.length) return;
-    const file = fileForReport();
+    if (isNativeWorkspace) {
+      void share();
+      return;
+    }
+    const file = new File(['\uFEFF', buildFinancialExport(rows, teamNames)], filenameForReport(), { type: 'text/csv' });
     const url = URL.createObjectURL(file);
     const anchor = document.createElement('a');
     anchor.href = url;
@@ -76,19 +79,30 @@
 
   async function share() {
     if (!operations.complete || !rows.length || sharing) return;
-    const file = fileForReport();
+    const filename = filenameForReport();
+    const csv = buildFinancialExport(rows, teamNames);
     feedback = '';
     sharing = true;
     try {
+      const nativeShare = isNativeWorkspace && $tenantIdStore
+        ? shareNativeFinancialCsv($tenantIdStore, filename, csv)
+        : null;
+      if (nativeShare) {
+        if (!(await nativeShare)) feedback = 'Could not share this CSV. Try again or export it from the web portal.';
+        return;
+      }
+      const file = new File(['\uFEFF', csv], filename, { type: 'text/csv' });
       if (navigator.share && navigator.canShare?.({ files: [file] })) {
         await navigator.share({ files: [file] });
       } else {
-        await navigator.clipboard.writeText(buildFinancialExport(rows, teamNames));
+        await navigator.clipboard.writeText(csv);
         feedback = 'CSV copied. Paste it to share.';
       }
     } catch (error) {
       if (!(error instanceof DOMException && error.name === 'AbortError')) {
-        feedback = 'Sharing is unavailable. Download the CSV to share it.';
+        feedback = isNativeWorkspace
+          ? 'Could not share this CSV. Try again or export it from the web portal.'
+          : 'Sharing is unavailable. Download the CSV to share it.';
       }
     } finally {
       sharing = false;
@@ -155,7 +169,7 @@
   <footer class="export-footer">
     {#if feedback}<p role="status">{feedback}</p>{/if}
     <div class="export-actions">
-      <button type="button" class="crm-auth-button-primary" disabled={!rows.length} on:click={download}>
+      <button type="button" class="crm-auth-button-primary" disabled={!rows.length || sharing} on:click={download}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4" /></svg>
         Download CSV

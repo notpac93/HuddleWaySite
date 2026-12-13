@@ -33,6 +33,7 @@
   import SuccessToast from './ui/SuccessToast.svelte';
   import EventFilters from './events/EventFilters.svelte';
   import BrandedWorkspace from './ui/BrandedWorkspace.svelte';
+  import AdminFormDialog from './ui/AdminFormDialog.svelte';
   import Icon from './ui/Icon.svelte';
   import { buildTeamReferenceIndex, teamNameForReference, teamReferenceMatches } from '../../lib/ui/teamReferences';
 
@@ -46,6 +47,7 @@
 
   let events: any[] = [];
   let isCreateFormOpen = false;
+  let confirmDraftDiscard = false;
   let draftKey = '';
   let scheduleDraft: ScheduleDraft | null = null;
   let showImport = false;
@@ -325,6 +327,7 @@
   function setDraftScope(key: string) {
     if (key === draftKey) return;
     draftKey = key;
+    confirmDraftDiscard = false;
     scheduleDraft = readScheduleDraft(key);
     isCreateFormOpen = false;
   }
@@ -335,7 +338,8 @@
   }
 
   function discardScheduleDraft() {
-    if (!scheduleDraft || !window.confirm('Discard this unfinished schedule?')) return;
+    confirmDraftDiscard = false;
+    if (!scheduleDraft) return;
     clearScheduleDraft(draftKey, scheduleDraft);
     scheduleDraft = null;
   }
@@ -525,6 +529,16 @@
   />
 {/if}
 
+{#if confirmDraftDiscard && scheduleDraft}
+  <AdminFormDialog title="Discard draft?" titleId="discard-schedule-draft-title" onClose={() => confirmDraftDiscard = false}>
+    <p>{scheduleDraft.title.trim() || 'Untitled schedule'}</p>
+    <svelte:fragment slot="footer">
+      <button type="button" class="crm-auth-button-secondary" on:click={() => confirmDraftDiscard = false}>Keep draft</button>
+      <button type="button" class="crm-ui-danger-button" on:click={discardScheduleDraft}>Discard draft</button>
+    </svelte:fragment>
+  </AdminFormDialog>
+{/if}
+
 {#if editingEvent}
   <EditEventModal
     bind:event={editingEvent}
@@ -635,7 +649,7 @@
         <span class="crm-ui-event-badge crm-ui-event-badge-draft">In progress</span>
       </header>
       <div class="event-action-bar">
-        <button type="button" class="event-action-button" on:click={discardScheduleDraft}>Discard draft</button>
+        <button type="button" class="event-action-button" on:click={() => confirmDraftDiscard = true}>Discard draft</button>
         <button type="button" class="event-action-button event-action-primary" on:click={() => isCreateFormOpen = true}>Resume draft</button>
       </div>
     </article>
