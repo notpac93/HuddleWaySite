@@ -87,7 +87,7 @@ describe("participant detail panel", () => {
     render(Tested, {player});
     expect(await screen.findByText('Taylor Player')).toBeVisible();
     expect(await screen.findByText('Winter 2026')).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Call' })).toHaveAttribute('href', 'tel:5550123');
+    expect(screen.getByRole('link', { name: 'Call 555-0123' })).toHaveAttribute('href', 'tel:5550123');
     expect(screen.getByText('$100.00')).not.toBeVisible();
     const emergency = screen.getByRole('button', {name: 'Emergency contact'});
     expect(emergency).toHaveAttribute('aria-expanded', 'false');
@@ -95,6 +95,22 @@ describe("participant detail panel", () => {
     expect(screen.getByText('Casey Player')).toBeVisible();
     await fireEvent.click(screen.getByRole('button', {name: 'Registration & billing'}));
     expect(screen.getByText('$100.00')).toBeVisible();
+  });
+
+  it('shows one detail section at a time and keeps the staged team change', async () => {
+    render(Tested, { player });
+    const assignment = await screen.findByRole('button', { name: 'Change team assignment' });
+    const billing = screen.getByRole('button', { name: 'Registration & billing' });
+    await fireEvent.click(assignment);
+    await fireEvent.change(screen.getByLabelText('Stage a team change'), { target: { value: 'unassigned' } });
+    await fireEvent.click(billing);
+    expect(assignment).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByText('Staged: Unassigned. Nothing changes until Publish.')).not.toBeVisible();
+    await fireEvent.click(assignment);
+    expect(billing).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByLabelText('Stage a team change')).toHaveValue('unassigned');
+    expect(screen.getByText('Staged: Unassigned. Nothing changes until Publish.')).toBeVisible();
+    expect(mocks.previewRosterTransfer).not.toHaveBeenCalled();
   });
 
   it('does not render a profile response from the previous organization', async () => {

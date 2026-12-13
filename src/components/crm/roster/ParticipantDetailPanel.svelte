@@ -8,7 +8,6 @@
   import { liftToCrmShell, modalFocus } from '../../../lib/ui/modalFocus';
   import RosterPlayerEditor from './RosterPlayerEditor.svelte';
   import RosterPlayerOverview from './RosterPlayerOverview.svelte';
-  import RosterDetailDisclosure from './RosterDetailDisclosure.svelte';
   import RosterPlayerStats from './RosterPlayerStats.svelte';
   import Icon from '../ui/Icon.svelte';
   import { teamsStore, seasonsStore } from '../../../lib/services/DataStore';
@@ -97,6 +96,8 @@
   let technicalOpen = false;
   let technicalLoading = false;
   let technicalEntries: Array<{ label: string; value: string }> = [];
+  let activeSection: 'stats' | 'assignment' | 'billing' | null = null;
+  let statsOpened = false;
   let editingAgreement: ParticipantInstallmentAgreement | null = null;
   let revisionAction: 'replace_future' | 'resume' | 'pause' | 'waive_remaining' | 'cancel_remaining' = 'replace_future';
   let revisionReason = '';
@@ -113,6 +114,11 @@
     ? 'Unassigned'
     : relationships?.options.find((option) => option.teamId === stagedTeamId)?.name || '';
   $: hasDraft = Boolean(stagedTeamId);
+
+  function toggleSection(section: NonNullable<typeof activeSection>) {
+    activeSection = activeSection === section ? null : section;
+    if (activeSection === 'stats') statsOpened = true;
+  }
 
   onMount(() => { void loadProfile(); void loadDetails(); });
 
@@ -264,21 +270,32 @@
         <p class="player-notice" role="status">Loading team and payment plan details…</p>
       {/if}
       {#if errorMessage}<div class="player-notice" role="alert">{errorMessage}</div>{/if}
-      <div class="player-disclosures">
-        <RosterDetailDisclosure title="Stats" id="roster-player-stats" icon="liveScores" lazy>
-          <RosterPlayerStats registrationId={player.id} participantId={player.participantId} />
-        </RosterDetailDisclosure>
+      <div class="player-sections">
+        <div class="section-controls" role="group" aria-label="Player details sections">
+          {#each [
+            {id: 'stats', label: 'Stats', icon: 'liveScores'},
+            ...(relationships ? [{id: 'assignment', label: 'Team assignment', name: 'Change team assignment', icon: 'teams'}] as const : []),
+            {id: 'billing', label: 'Billing', name: 'Registration & billing', icon: 'financials'},
+          ] as const as section (section.id)}
+            <button type="button" aria-label={'name' in section ? section.name : section.label}
+              aria-expanded={activeSection === section.id} aria-controls={`roster-section-${section.id}`}
+              on:click={() => toggleSection(section.id)}>
+              <Icon name={section.icon} size={16} /><span>{section.label}</span>
+            </button>
+          {/each}
+        </div>
+        <div class="section-content" id="roster-section-stats" hidden={activeSection !== 'stats'}>
+          {#if statsOpened}<RosterPlayerStats registrationId={player.id} participantId={player.participantId} />{/if}
+        </div>
         {#if relationships}
-          <RosterDetailDisclosure title="Change team assignment" id="roster-change-team" icon="teams">
-            <div>
+          <div class="section-content" id="roster-section-assignment" hidden={activeSection !== 'assignment'}>
               <label><span class="text-sm font-medium text-gray-800">Stage a team change</span><select class="crm-ui-input mt-1 bg-white" bind:value={stagedTeamId} disabled={!relationships.canAssign || publishing}><option value="">No staged change</option><option value="unassigned">Unassigned</option>{#each relationships.options as option}<option value={option.teamId}>{option.name}{option.division ? ` — ${option.division}` : ''}</option>{/each}</select></label>
               {#if relationships.assignmentBlockedReason}<p class="mt-2 text-sm text-amber-800">{relationships.assignmentBlockedReason}</p>{/if}
               {#if hasDraft}<p class="mt-2 text-sm text-[var(--crm-brand-link)]">Staged: {selectedTeamName}. Nothing changes until Publish.</p>{/if}
               <div class="mt-3 flex gap-2"><button type="button" class="crm-ui-button-secondary bg-white" disabled={!hasDraft || publishing} on:click={() => stagedTeamId = ''}>Revert</button><button type="button" class="crm-ui-button-primary" disabled={!hasDraft || publishing || !relationships.canAssign} on:click={publishAssignment}>{publishing ? 'Publishing…' : 'Publish'}</button></div>
-            </div>
-          </RosterDetailDisclosure>
+          </div>
         {/if}
-        <RosterDetailDisclosure title="Registration & billing" id="roster-player-billing" icon="financials">
+        <div class="section-content" id="roster-section-billing" hidden={activeSection !== 'billing'}>
           <p class="mb-3">{player.status} registration</p>
           {#if playerDetails}
             <dl class="player-totals" aria-label={`Registration totals for ${displayName}`}>
@@ -299,7 +316,7 @@
               <div class="mt-3 flex gap-2"><button type="button" class="crm-ui-button-secondary bg-white" disabled={revisionSaving} on:click={() => editingAgreement = null}>Cancel</button><button type="button" class="crm-ui-button-primary" disabled={revisionSaving || !revisionReason.trim()} on:click={saveRevision}>{revisionSaving ? 'Saving…' : 'Save change'}</button></div>
             </div>
           {/if}
-        </RosterDetailDisclosure>
+        </div>
       </div>
 
         {#if isOwner && player.participantId}
@@ -328,7 +345,7 @@
   .player-panel {
     --roster-line: var(--crm-border, color-mix(in srgb, var(--crm-brand-primary, #003366) 14%, white));
     --roster-tint: color-mix(in srgb, var(--crm-brand-primary, #003366) 4%, var(--crm-surface, #fff));
-    --roster-gutter: 24px;
+    --roster-gutter: 20px;
     position: relative; width: min(100%, 32rem); display: flex; flex-direction: column; overflow: hidden;
     border-inline-start: 1px solid var(--crm-brand-border, #486080); border-radius: 20px 0 0 20px;
     background: var(--roster-tint); color: var(--crm-text, #172033); box-shadow: 0 18px 44px rgb(8 25 46 / .28);
@@ -340,7 +357,7 @@
       linear-gradient(90deg, #fff1 1px, transparent 1px) 0 0 / 24px 24px,
       var(--crm-brand-sidebar, #082554);
   }
-  .player-heading { display: flex; gap: 10px; align-items: center; padding: 20px var(--roster-gutter); }
+  .player-heading { display: flex; gap: 10px; align-items: center; padding: 14px var(--roster-gutter); }
   .player-handle { display: none; }
   .player-avatar { display: grid; place-items: center; width: 48px; flex: 0 0 48px; height: 48px; border-radius: 12px; color: var(--crm-on-secondary, #172033); background: var(--crm-brand-secondary, #c6a95b); font-weight: 700; }
   .player-identity { flex: 1; min-width: 0; overflow-wrap: anywhere; }
@@ -352,9 +369,14 @@
   .player-close { display: grid; place-items: center; }
   .player-edit:hover:not(:disabled), .player-close:hover { background: var(--crm-brand-sidebar-hover, #263f6b); }
   .player-heading button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-  .player-content { display: grid; align-content: start; gap: 16px; min-height: 0; padding: 20px var(--roster-gutter) max(20px, env(safe-area-inset-bottom)); overflow: auto; overscroll-behavior: contain; }
-  .player-disclosures { border: 1px solid var(--roster-line); border-radius: 14px; overflow: clip; background: var(--crm-surface, #fff); }
-  .player-disclosures :global(.disclosure:first-child) { border-top: 0; }
+  .player-content { display: grid; align-content: start; gap: 10px; min-height: 0; padding: 14px var(--roster-gutter) max(12px, env(safe-area-inset-bottom)); overflow: auto; overscroll-behavior: contain; }
+  .player-sections { border: 1px solid var(--roster-line); border-radius: 12px; background: var(--crm-surface, #fff); }
+  .section-controls { display: flex; gap: 4px; padding: 4px; }
+  .section-controls button { flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 4px 6px; display: flex; align-items: center; justify-content: center; gap: 5px; border: 1px solid transparent; border-radius: 8px; color: var(--crm-brand-link, #003366); font-size: 13px; font-weight: 600; text-align: center; line-height: 1.2; }
+  .section-controls button :global(svg) { flex: none; }
+  .section-controls button:hover, .section-controls button[aria-expanded='true'] { background: var(--roster-tint); }
+  .section-controls button[aria-expanded='true'] { border-color: var(--crm-brand-border, #486080); }
+  .section-content:not([hidden]) { border-top: 1px solid var(--roster-line); padding: 12px; }
   .player-notice { margin: 0; border: 1px solid var(--roster-line); border-radius: 10px; padding: 10px 13px; }
   .player-totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 12px; }
   .player-totals dt { font-size: 12px; color: var(--crm-muted, #596170); }
@@ -363,8 +385,8 @@
   @media (max-width: 767px) {
     .player-overlay { align-items: flex-end; justify-content: center; }
     .player-panel { --roster-gutter: 16px; width: 100%; max-height: 92vh; max-height: min(92dvh, calc(100dvh - env(safe-area-inset-top))); border: 1px solid var(--crm-brand-border, #486080); border-bottom: 0; border-radius: 22px 22px 0 0; }
-    .player-heading { padding-block: 4px 14px; gap: 8px; }
-    .player-handle { display: grid; height: 20px; place-items: center; touch-action: none; }
+    .player-heading { padding-block: 2px 8px; gap: 8px; }
+    .player-handle { display: grid; height: 16px; place-items: center; touch-action: none; }
     .player-handle::before { content: ''; width: 32px; height: 4px; border-radius: 4px; background: currentColor; opacity: .55; }
   }
   @media (max-width: 380px) {

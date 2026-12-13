@@ -48,89 +48,94 @@
   $: standaloneSeasons = current.filter(item => !teamRows.some(team => team.teamId === item.teamId));
 </script>
 
-<section class="overview" aria-labelledby="roster-assignment-heading">
-  <h3 id="roster-assignment-heading"><Icon name="teams" size={20} /> {groupLabel} &amp; seasons</h3>
-  <div class="assignment-list">
-    {#each teamRows as team}
-      <div class="assignment">
-        <p><strong>{team.name}</strong>{#if team.division} · {team.division}{/if}</p>
-        {#each current.filter(item => item.teamId === team.teamId) as season}
-          <p class="meta">{season.seasonName}{#if season.seasonStatus === 'upcoming'} · Upcoming{/if}</p>
-        {:else}
-          {#if assignments && team.teamId}<p class="meta">No season assigned</p>{/if}
+<div class="overview-layout">
+  <div class="overview-card">
+    <section class="overview" aria-labelledby="roster-assignment-heading">
+      <h3 id="roster-assignment-heading"><Icon name="teams" size={20} /> {groupLabel} &amp; seasons</h3>
+      <div class="assignment-list">
+        {#each teamRows as team}
+          <div class="assignment">
+            <p><strong>{team.name}</strong>{#if team.division} · {team.division}{/if}</p>
+            {#each current.filter(item => item.teamId === team.teamId) as season}
+              <p class="meta">{season.seasonName}{#if season.seasonStatus === 'upcoming'} · Upcoming{/if}</p>
+            {:else}
+              {#if assignments && team.teamId}<p class="meta">No season assigned</p>{/if}
+            {/each}
+            {#if team.status && team.status !== 'Active' || team.availability}
+              <p class="meta">{[team.role, team.status, team.availability].filter(Boolean).join(' · ')}</p>
+            {/if}
+          </div>
         {/each}
-        {#if team.status && team.status !== 'Active' || team.availability}
-          <p class="meta">{[team.role, team.status, team.availability].filter(Boolean).join(' · ')}</p>
+        {#each standaloneSeasons as season}
+          <div class="assignment">
+            <p><strong>{season.teamName || (season.teamId ? 'Team unavailable' : 'Unassigned')}</strong>{#if season.division} · {season.division}{/if}</p>
+            <p class="meta">{season.seasonName}{#if season.seasonStatus === 'upcoming'} · Upcoming{/if}</p>
+          </div>
+        {/each}
+        {#if !teamRows.length && !standaloneSeasons.length}
+          <p class="assignment meta">{loading ? 'Loading assignments…' : relationships || details ? 'Unassigned' : 'Assignment details unavailable'}</p>
+        {:else if !assignments && !loading}
+          <p class="assignment meta">Season details unavailable</p>
+        {/if}
+        {#if past.length}
+          <RosterDetailDisclosure title="Past teams & seasons" id="roster-past-assignments">
+            <ul>{#each past as item}<li>{item.seasonName}{#if item.teamName} · {item.teamName}{/if}{#if item.division} · {item.division}{/if}</li>{/each}</ul>
+          </RosterDetailDisclosure>
         {/if}
       </div>
-    {/each}
-    {#each standaloneSeasons as season}
-      <div class="assignment">
-        <p><strong>{season.teamName || (season.teamId ? 'Team unavailable' : 'Unassigned')}</strong>{#if season.division} · {season.division}{/if}</p>
-        <p class="meta">{season.seasonName}{#if season.seasonStatus === 'upcoming'} · Upcoming{/if}</p>
-      </div>
-    {/each}
-    {#if !teamRows.length && !standaloneSeasons.length}
-      <p class="assignment meta">{loading ? 'Loading assignments…' : relationships || details ? 'Unassigned' : 'Assignment details unavailable'}</p>
-    {:else if !assignments && !loading}
-      <p class="assignment meta">Season details unavailable</p>
-    {/if}
-    {#if past.length}
-      <RosterDetailDisclosure title="Past teams & seasons" id="roster-past-assignments">
-        <ul>{#each past as item}<li>{item.seasonName}{#if item.teamName} · {item.teamName}{/if}{#if item.division} · {item.division}{/if}</li>{/each}</ul>
-      </RosterDetailDisclosure>
-    {/if}
-  </div>
-</section>
+    </section>
 
-<section class="overview" aria-labelledby="roster-contacts-heading">
-  <h3 id="roster-contacts-heading"><Icon name="roster" size={20} /> Family &amp; contacts</h3>
-  <div class="contacts">
-    <div class="contact">
-      {#if guardianName || phone || email}
-        <div class="contact-info">
-          <strong>{guardianName || 'Registration contact'}</strong>
-          {#if guardianName}<p class="meta">Parent or guardian</p>{/if}
-          <div class="contact-values">
-            {#if phone}<span>{phone}</span>{/if}
-            {#if email}<span>{email}</span>{/if}
-          </div>
+    <section class="overview" aria-labelledby="roster-contacts-heading">
+      <h3 id="roster-contacts-heading"><Icon name="roster" size={20} /> Family &amp; contacts</h3>
+      <div class="contacts">
+        <div class="contact">
+          {#if guardianName || phone || email}
+            <p class="contact-name"><strong>{guardianName || 'Registration contact'}</strong>{#if guardianName}<span class="meta">Parent or guardian</span>{/if}</p>
+            <div class="contact-values">
+              {#if phone && /\d/.test(phone)}
+                <a aria-label={`Call ${phone}`} href={`tel:${phone.replace(/[^\d+]/g, '')}`}>{phone}</a>
+              {:else if phone}<span>{phone}</span>{/if}
+              {#if email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)}
+                <a href={`mailto:${encodeURIComponent(email).replace('%40', '@')}`}>{email}</a>
+              {:else if email}<span>{email}</span>{/if}
+            </div>
+          {:else}
+            <p class="meta">{loading ? 'Loading contacts…' : details ? 'No guardian contact on file.' : 'Guardian contact details unavailable.'}</p>
+          {/if}
         </div>
-        <div class="contact-actions">
-          {#if phone && /\d/.test(phone)}<a href={`tel:${phone.replace(/[^\d+]/g, '')}`}>Call</a>{/if}
-          {#if email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)}<a href={`mailto:${encodeURIComponent(email).replace('%40', '@')}`}>Email</a>{/if}
-        </div>
-      {:else}
-        <p class="meta">{loading ? 'Loading contacts…' : details ? 'No guardian contact on file.' : 'Guardian contact details unavailable.'}</p>
-      {/if}
-    </div>
-    {#each details?.additionalContacts ?? [] as contact, index}
-      <RosterDetailDisclosure title={contact.role === 'emergency' ? 'Emergency contact' : 'Additional guardian'} id={`roster-contact-${index}`}>
-        <strong>{contact.name || contact.relationship}</strong>
-        {#if contact.name && contact.relationship}<p class="meta">{contact.relationship}</p>{/if}
-        <div class="contact-values">{#if contact.phone}<span>{contact.phone}</span>{/if}{#if contact.email}<span>{contact.email}</span>{/if}</div>
-      </RosterDetailDisclosure>
-    {/each}
+        {#each details?.additionalContacts ?? [] as contact, index}
+          <RosterDetailDisclosure title={contact.role === 'emergency' ? 'Emergency contact' : 'Additional guardian'} id={`roster-contact-${index}`}>
+            <strong>{contact.name || contact.relationship}</strong>
+            {#if contact.name && contact.relationship}<p class="meta">{contact.relationship}</p>{/if}
+            <div class="contact-values">{#if contact.phone}<span>{contact.phone}</span>{/if}{#if contact.email}<span>{contact.email}</span>{/if}</div>
+          </RosterDetailDisclosure>
+        {/each}
+      </div>
+    </section>
   </div>
-</section>
+</div>
 
 <style>
-  h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 16px; font-weight: 700; }
-  h3 :global(svg) { color: var(--crm-brand-link, #003366); }
-  .assignment-list, .contacts { border: 1px solid var(--roster-line); border-radius: 14px; background: var(--crm-surface, #fff); overflow: clip; }
-  .assignment, .contact { padding: 12px 16px; }
-  .assignment strong, .contact strong { font-size: 15px; }
-  .assignment .meta { margin-top: 2px; }
+  .overview-layout { container-type: inline-size; }
+  .overview-card { display: grid; border: 1px solid var(--roster-line); border-radius: 12px; background: var(--crm-surface, #fff); }
+  .overview { min-width: 0; overflow-wrap: anywhere; padding-block-start: 11px; }
+  .overview + .overview { border-block-start: 1px solid var(--roster-line); }
+  h3 { display: flex; align-items: center; gap: 7px; margin: 0; padding-inline: 12px; font-size: 13px; font-weight: 700; color: var(--crm-brand-link, #003366); }
+  h3 :global(svg) { flex: none; width: 16px; height: 16px; }
+  .assignment, .contact { padding: 6px 12px 10px; }
+  .assignment strong, .contact strong { font-size: 14px; }
   .assignment + .assignment { border-top: 1px solid var(--roster-line); }
-  .contact { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
-  .contact-info { flex: 1 1 11rem; min-width: 0; overflow-wrap: anywhere; }
-  .contact-values { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 3px; font-size: 14px; }
-  .contact-actions { display: flex; flex-wrap: wrap; gap: 4px; }
-  .contact-actions:empty { display: none; }
-  .contact-actions a { min-height: 44px; display: inline-flex; align-items: center; padding-inline: 9px; border-radius: 8px; color: var(--crm-brand-link, #003366); font-size: 14px; font-weight: 600; }
-  .contact-actions a:hover { background: var(--roster-tint); text-decoration: underline; }
+  .contact-name, .contact-values { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 10px; }
+  .contact-values { font-size: 13px; }
+  .contact-values a { display: inline-flex; align-items: center; min-height: 44px; min-width: 0; color: var(--crm-brand-link, #003366); text-decoration: underline; text-underline-offset: 3px; }
+  .contact-values a:hover { background: var(--roster-tint); }
+  .contact:has(.contact-values a) { padding-block-end: 2px; }
   .meta { color: var(--crm-muted, #596170); font-size: 13px; }
   p, ul { margin: 0; }
   li + li { margin-top: 5px; }
-  .contact-values span { overflow-wrap: anywhere; min-width: 0; }
+  .contact-values span { min-width: 0; }
+  @container (min-width: 27rem) {
+    .overview-card { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .overview + .overview { border-block-start: 0; border-inline-start: 1px solid var(--roster-line); }
+  }
 </style>
