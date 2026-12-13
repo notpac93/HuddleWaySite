@@ -59,8 +59,16 @@
 
   function lift(node: HTMLElement) {
     const host = node.closest('.crm-ui-shell-root') || document.body;
+    const editor = node.closest<HTMLElement>('.score-game-editor');
+    const wasInert = editor?.inert ?? false;
     host.append(node);
-    return { destroy: () => node.remove() };
+    if (editor) editor.inert = true;
+    return {
+      destroy() {
+        node.remove();
+        if (editor) editor.inert = wasInert;
+      },
+    };
   }
 
   function editQuery() {
@@ -125,7 +133,7 @@
 {/snippet}
 
 <style>
-  .picker-overlay { position: fixed; z-index: 100; inset: var(--score-modal-top, 0px) 0 auto; height: var(--score-modal-height, 100dvh); display: flex; align-items: center; justify-content: center; padding: 12px; }
+  .picker-overlay { position: fixed; z-index: calc(var(--score-editor-layer, 200) + 1); inset: var(--score-modal-top, 0px) 0 auto; height: var(--score-modal-height, 100dvh); display: flex; align-items: center; justify-content: center; padding: 12px; }
   .picker { width: min(100%, 440px); max-height: min(630px, 100%); display: flex; flex-direction: column; overflow: hidden; border-radius: 18px; border: 1px solid var(--crm-border, #cbd5e1); background: var(--crm-surface, white); color: var(--crm-text, #172033); }
   .picker-header, footer { flex: 0 0 auto; padding: 10px 14px; }
   header, footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
