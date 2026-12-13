@@ -1,5 +1,8 @@
 <script lang="ts">
   import { visibleFinancialTotal } from '../../lib/services/financialAmounts';
+  import { financialTeam } from '../../lib/services/financialExports';
+  import FinancialQuickActions from './billing/FinancialQuickActions.svelte';
+  import FinancialExportDialog from './billing/FinancialExportDialog.svelte';
   import FinancialAdministration from './billing/FinancialAdministration.svelte';
   import FinancialInstallmentActions from './billing/FinancialInstallmentActions.svelte';
   import FinancialRecordActions from './billing/FinancialRecordActions.svelte';
@@ -39,6 +42,8 @@
   let ledgerLoading = false;
   let ledgerGeneration = 0;
   let detailHeading: HTMLHeadingElement;
+  let exportDialog: FinancialExportDialog;
+  let exportTenant = '';
 
   $: teams = [...(operations?.teams || [])].sort((a, b) => a.name.localeCompare(b.name));
   $: teamNames = new Map(teams.map((item) => [item.id, item.name]));
@@ -71,9 +76,9 @@
     const query = search.trim().toLowerCase();
     if ((team && !row.teamIds?.includes(team)) || (status && row.status !== status)) return false;
     if (!query) return true;
-    return [row.label, row.context, row.statusLabel, row.detail, row.dateLabel, teamLabel(row, teamNames)]
+    return [row.label, row.context, row.statusLabel, row.detail, row.dateLabel, financialTeam(row, teamNames)]
       .some((value) => String(value || '').toLowerCase().includes(query));
-  }).sort((a, b) => teamOrder * teamLabel(a, teamNames).localeCompare(teamLabel(b, teamNames)));
+  }).sort((a, b) => teamOrder * financialTeam(a, teamNames).localeCompare(financialTeam(b, teamNames)));
   $: visibleTotal = visibleFinancialTotal(filteredRows);
   $: if ($tenantIdStore && $tenantIdStore !== loadedTenantId && ownerAuthorized) {
     loadedTenantId = $tenantIdStore;
@@ -108,10 +113,6 @@
     ledgerError = false;
     ledgerLoading = false;
     ledgerGeneration++;
-  }
-
-  function teamLabel(row: FinancialOperationRow, names: Map<string, string>) {
-    return (row.teamIds || []).map((id) => names.get(id)).filter(Boolean).join(', ') || 'Unassigned';
   }
 
   function scope(value: string) {
@@ -185,34 +186,15 @@
     }
   }
 
-  function csvCell(value: unknown) {
-    const original = String(value ?? '');
-    const text = typeof value !== 'number' && /^[\s]*[=+@-]/.test(original) ? "'" + original : original;
-    return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
-  }
-
-  function exportVisibleRows() {
-    if (!operations?.complete || activeView === 'overview' || activeView === 'payment_setup' || filteredRows.length === 0) return;
-    const lines = [
-      ['Date', 'Record', 'Context', 'Team', 'Status', 'Amount', 'Currency', 'Details'],
-      ...filteredRows.map((row) => [
-        row.dateLabel,
-        row.label,
-        row.context,
-        teamLabel(row, teamNames),
-        row.statusLabel,
-        row.amountCents ?? '',
-        row.currency ?? '',
-        row.detail,
-      ]),
-    ].map((line) => line.map(csvCell).join(','));
-    const blob = new Blob([`${lines.join('\r\n')}\r\n`], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = `huddleway-${activeView}-${new Date().toISOString().slice(0, 10)}.csv`;
-    anchor.click();
-    URL.revokeObjectURL(url);
+  async function openExports(useCurrentFilters = false) {
+    const tenant = $tenantIdStore;
+    if (!ownerAuthorized || !operations?.complete || snapshotTenant !== tenant) return;
+    const view = useCurrentFilters && activeView !== 'overview' && activeView !== 'payment_setup'
+      ? activeView : undefined;
+    const filters = view ? { view, team, status, search, order: teamOrder } : { team };
+    exportTenant = tenant;
+    await tick();
+    if (ownerAuthorized && $tenantIdStore === tenant && operations?.complete) exportDialog?.open(filters);
   }
 
   mountRefresh(() => registerLiveRefresh(() => loadOperations()));
@@ -222,7 +204,9 @@
   <div class="mx-auto max-w-6xl">
     <header class="flex flex-wrap items-center justify-between gap-3">
       <h1 class="text-2xl font-bold tracking-tight">Financials</h1>
-      {#if ownerAuthorized}<button type="button" class="crm-ui-button-secondary" on:click={() => setView('payment_setup')}>Payment setup</button>{/if}
+      {#if ownerAuthorized && activeView !== 'overview' && activeView !== 'payment_setup'}
+        <button type="button" class="crm-ui-button-secondary" on:click={() => setView('payment_setup')}>Payment setup</button>
+      {/if}
     </header>
     <nav aria-label="Financial views" class="mt-3 flex flex-wrap gap-x-5 border-b border-gray-200">
       {#each views.filter((view) => view.id !== 'payment_setup') as view}
@@ -251,6 +235,11 @@
     {:else if errorMessage && !operations}
       <div class="mt-5" role="alert">{errorMessage} <button class="crm-ui-button-secondary" type="button" on:click={loadOperations}>Retry</button></div>
     {:else if operations}
+      {#if exportTenant === snapshotTenant && snapshotTenant === $tenantIdStore}
+        {#key snapshotTenant}
+          <FinancialExportDialog bind:this={exportDialog} {operations} onClose={() => exportTenant = ''} />
+        {/key}
+      {/if}
       {#if errorMessage}<p class="mt-3 text-red-800" role="alert">{errorMessage}</p>{/if}
       {#if !operations.complete}<p class="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-950" role="status">Some records are unavailable. Export and totals require a complete result.</p>{/if}
       {#if !operations.reconciliation.complete}<p class="mt-3 text-sm text-amber-900" role="status">Some payments or deposits need reconciliation.</p>{/if}
@@ -265,7 +254,7 @@
           <h2 class="text-3xl font-bold tracking-tight" tabindex="-1" bind:this={detailHeading}>{selected.label}</h2>
           {#if !participantHistory}<p class="mt-2 flex flex-wrap items-center gap-3"><strong class="text-2xl tabular-nums">{money(selected.amountCents, selected.currency)}</strong><span class="finance-status" data-status={selected.status}>{selected.statusLabel}</span></p>{/if}
           <dl class="mt-4 grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3 rounded-lg border border-gray-200 bg-gray-50 p-3">
-            <div><dt class="text-sm text-gray-600">Team</dt><dd>{teamLabel(selected, teamNames)}</dd></div>
+            <div><dt class="text-sm text-gray-600">Team</dt><dd>{financialTeam(selected, teamNames)}</dd></div>
             {#if !participantHistory && selected.context}<div><dt class="text-sm text-gray-600">{selected.kind === 'deposit' ? 'Account' : 'For'}</dt><dd>{selected.context}</dd></div>{/if}
             {#if !participantHistory && selected.date}<div><dt class="text-sm text-gray-600">{['invoice','scheduled_payment','overdue'].includes(selected.kind) ? 'Due or last updated' : 'Date'}</dt><dd>{selected.dateLabel}</dd></div>{/if}
           </dl>
@@ -320,6 +309,10 @@
           {/if}
         </div>
         {#if activeView === 'overview'}
+          <div class="mb-4">
+            <FinancialQuickActions canExport={operations.complete} onExport={() => openExports()}
+              onReviewOverdue={() => setView('overdue')} onPaymentSetup={() => setView('payment_setup')} />
+          </div>
           <div class="grid gap-4 lg:grid-cols-[minmax(15rem,1fr)_minmax(0,1.65fr)]">
             <section class="rounded-lg border border-gray-200 p-4">
               <div class="flex flex-wrap justify-between gap-2"><h3 class="font-semibold">Payment summary</h3><span class="text-sm text-gray-600">Month to date</span></div>
@@ -342,7 +335,7 @@
               <div class="flex justify-between gap-2 border-b border-gray-200 p-4"><h3 class="font-semibold">Recent transactions</h3><button type="button" class="text-sm font-semibold text-[var(--crm-brand-link)]" on:click={() => setView('transactions')}>View all →</button></div>
               {#each recent.slice(0, 5) as row (row.key)}
                 <button type="button" class="flex w-full justify-between gap-3 border-b border-gray-100 p-3 text-left last:border-0 hover:bg-gray-50" on:click={() => openRecord(row)}>
-                  <span><strong>{row.label}</strong><span class="block text-sm text-gray-600">{[row.context, teamLabel(row, teamNames), row.dateLabel].filter(Boolean).join(' · ')}</span></span>
+                  <span><strong>{row.label}</strong><span class="block text-sm text-gray-600">{[row.context, financialTeam(row, teamNames), row.dateLabel].filter(Boolean).join(' · ')}</span></span>
                   <span class="text-right"><strong class="block tabular-nums">{money(row.amountCents, row.currency)}</strong><span class="finance-status" data-status={row.status}>{row.statusLabel}</span></span>
                 </button>
               {:else}<p class="p-4 text-sm text-gray-600">No transactions yet.</p>{/each}
@@ -356,7 +349,7 @@
               <select aria-label="Status" class="crm-ui-input" bind:value={status}><option value="">All statuses</option>{#each statusOptions as option}<option value={option}>{humanStatus(option)}</option>{/each}</select>
             {/if}
             <select aria-label="Sort by team" class="crm-ui-input md:hidden" bind:value={teamOrder}><option value={0}>Sort by team</option><option value={1}>Team A–Z</option><option value={-1}>Team Z–A</option></select>
-            <button type="button" class="crm-ui-button-secondary" disabled={!operations.complete || !filteredRows.length} on:click={exportVisibleRows}>Export</button>
+            <button type="button" class="crm-ui-button-secondary" disabled={!operations.complete || !filteredRows.length} on:click={() => openExports(true)}>Export</button>
             {#if activeView === 'invoices'}<FinancialRecordActions tenantId={$tenantIdStore} onSaved={loadOperations} />{/if}
           </div>
           {#if filteredRows.length}
@@ -370,13 +363,13 @@
               </tr></thead>
               <tbody>{#each filteredRows as row (row.key)}<tr class="border-b border-gray-200 hover:bg-gray-50">
                 <td class="p-3"><button type="button" class="text-left font-semibold text-[var(--crm-brand-link)]" on:click={() => openRecord(row)}>{row.label}</button>{#if row.context}<p class="text-xs text-gray-600">{row.context}</p>{/if}</td>
-                <td class="p-3">{teamLabel(row, teamNames)}</td><td class="p-3"><span class="finance-status" data-status={row.status}>{row.statusLabel}</span></td><td class="p-3 text-gray-600">{row.dateLabel}</td><td class="p-3 text-right font-semibold tabular-nums">{money(row.amountCents, row.currency)}</td>
+                <td class="p-3">{financialTeam(row, teamNames)}</td><td class="p-3"><span class="finance-status" data-status={row.status}>{row.statusLabel}</span></td><td class="p-3 text-gray-600">{row.dateLabel}</td><td class="p-3 text-right font-semibold tabular-nums">{money(row.amountCents, row.currency)}</td>
               </tr>{/each}</tbody>
             </table>
             </div>
             <div class="divide-y border-y border-gray-200 md:hidden">{#each filteredRows as row (row.key)}
               <button type="button" class="flex w-full justify-between gap-3 py-3 text-left" on:click={() => openRecord(row)}>
-                <span class="min-w-0"><strong>{row.label}</strong><span class="block text-sm text-gray-600">{[row.context, teamLabel(row, teamNames), row.dateLabel].filter(Boolean).join(' · ')}</span></span>
+                <span class="min-w-0"><strong>{row.label}</strong><span class="block text-sm text-gray-600">{[row.context, financialTeam(row, teamNames), row.dateLabel].filter(Boolean).join(' · ')}</span></span>
                 <span class="text-right"><strong class="block tabular-nums">{money(row.amountCents, row.currency)}</strong><span class="finance-status" data-status={row.status}>{row.statusLabel}</span></span>
               </button>
             {/each}</div>

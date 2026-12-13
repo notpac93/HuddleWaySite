@@ -92,6 +92,36 @@ describe('dedicated CRM financial operations', () => {
     expect(screen.getByRole('button', { name: 'Export' })).toBeEnabled();
   });
 
+  it('opens the exports workflow with the current report and filters', async () => {
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
+      configurable: true, value(this: HTMLDialogElement) { this.setAttribute('open', ''); },
+    });
+    try {
+      const result = overview();
+      result.operations.views.deposits.push({
+        ...result.operations.views.deposits[0], key: 'second-deposit', label: 'Card settlement',
+      });
+      mocks.financialOverview.mockResolvedValue(result);
+      render(Tested);
+      await deposits();
+      await fireEvent.input(screen.getByRole('searchbox'), { target: { value: 'Bank' } });
+      await fireEvent.click(screen.getByRole('button', { name: 'Export', exact: true }));
+      const dialog = within(await screen.findByRole('dialog', { name: 'Exports' }));
+      expect(dialog.getByLabelText('Report')).toHaveValue('deposits');
+      expect(dialog.getByRole('searchbox')).toHaveValue('Bank');
+      expect(dialog.getByText('1 record')).toBeVisible();
+      await fireEvent.click(dialog.getByRole('button', { name: 'View CSV' }));
+      expect(dialog.getByText('123.45')).toBeVisible();
+      expect(dialog.queryByText('Card settlement')).not.toBeInTheDocument();
+      expect(dialog.getByRole('button', { name: 'Download CSV' })).toBeEnabled();
+      expect(dialog.getByRole('button', { name: 'Share CSV' })).toBeEnabled();
+      await fireEvent.input(dialog.getByRole('searchbox'), { target: { value: 'unmatched' } });
+      expect(dialog.getByRole('button', { name: 'Download CSV' })).toBeDisabled();
+    } finally {
+      Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');
+    }
+  });
+
   it('updates records without resetting a search', async () => {
     render(Tested);
     const table = await deposits();
