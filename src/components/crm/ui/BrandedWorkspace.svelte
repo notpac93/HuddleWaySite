@@ -41,6 +41,9 @@
   .crm-branded-body :global(.crm-ui-empty){border:0;background:transparent;box-shadow:none}
   .crm-branded-workspace :global(button:focus-visible),.crm-branded-workspace :global(a:focus-visible){outline:3px solid var(--crm-brand-secondary);outline-offset:3px}
   .crm-branded-navigation :global(button){min-height:44px;padding:.6rem 1.1rem;border-radius:.65rem;font-size:.875rem;font-weight:600;color:#e2e8f0}
+  .crm-branded-workspace :global(.crm-workspace-tabs) { display:flex; gap:clamp(8px,2.5vw,16px); flex-wrap:wrap; }
+  .crm-branded-workspace :global(.crm-workspace-tabs button) { display:flex; align-items:center; gap:5px; min-height:44px; font-size:14px; color:#e2e8f0; border-bottom:2px solid transparent; }
+  .crm-branded-workspace :global(.crm-workspace-tabs button[aria-current]) { color:#fff; border-bottom-color:var(--crm-brand-sidebar-active,#c6a95b); font-weight:700; }
   .crm-branded-navigation :global(button[aria-pressed=true]){background:var(--crm-brand-surface);color:var(--crm-brand-link);box-shadow:inset 0 -3px var(--crm-brand-secondary)}
   @media(max-width:600px){.crm-branded-header{align-items:flex-start;flex-wrap:wrap}.crm-branded-body :global(input:not([type=checkbox]):not([type=radio]):not([type=file])),.crm-branded-body :global(select),.crm-branded-body :global(textarea){font-size:1rem}}
 </style>

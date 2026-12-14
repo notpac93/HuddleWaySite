@@ -633,7 +633,7 @@
     teams={$teamsStore.map((team) => ({ id: String(team.id || ''), name: String(team.name || 'Team name unavailable') }))}
     seasons={$seasonsStore.map((season) => ({ id: String(season.id || ''), name: String(season.name || season.title || 'Season name unavailable') }))}
   >
-    <nav slot="view" class="event-view-tabs" aria-label="Schedule views">
+    <nav slot="view" class="crm-workspace-tabs" aria-label="Schedule views">
       {#each ['Upcoming', 'Drafts', 'Past', 'Archived'] as view}
         <button type="button" aria-current={activeTab === view ? 'page' : undefined} on:click={() => { activeTab = view; eventStatusFilter = ''; selectedDate = ''; }}>{view}{#if view === 'Drafts' && (draftEvents.length || scheduleDraft)}<span class="draft-count">{draftEvents.length + Number(Boolean(scheduleDraft))}</span>{/if}</button>
       {/each}
@@ -849,9 +849,6 @@
   .events-tools-menu button { display:block; width:100%; min-height:44px; padding:10px 12px; text-align:left; font-size:14px; color:var(--crm-brand-link); }
   .events-tools-menu button:hover { background:var(--crm-brand-surface); }
   .schedule-filters { --record-toolbar-search-color:#fff; }
-  .event-view-tabs { display:flex; gap:clamp(8px,2.5vw,16px); flex-wrap:wrap; }
-  .event-view-tabs button { display:flex; align-items:center; gap:5px; min-height:44px; font-size:14px; color:#e2e8f0; border-bottom:2px solid transparent; }
-  .event-view-tabs button[aria-current] { color:#fff; border-bottom-color:var(--crm-brand-sidebar-active,#c6a95b); font-weight:700; }
   .draft-count { font-size:12px; border-radius:10px; background:var(--crm-brand-surface,#e9f2fc); color:var(--crm-on-brand-surface,#003366); padding:0 6px; }
   .crm-ui-event-card { --event-divider:var(--crm-border,#e2e8f0); --event-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(82px,1fr); background:var(--crm-surface,#fff); border-color:var(--event-divider); border-radius:16px; box-shadow:0 4px 12px #071a3726; }
   .crm-ui-event-card:hover { border-color:var(--crm-brand-border); }

@@ -92,6 +92,19 @@ describe('dedicated CRM financial operations', () => {
     expect(screen.getByRole('button', { name: 'Export' })).toBeEnabled();
   });
 
+  it('keeps the branded workspace around overview, list, and record views', async () => {
+    render(Tested);
+    await screen.findByRole('heading', { name: 'Overview' });
+    const backdrop = screen.getByRole('heading', { level: 1, name: 'Financials' }).closest('.crm-workspace-backdrop');
+    expect(backdrop).not.toBeNull();
+    expect(backdrop).toContainElement(screen.getByRole('heading', { name: 'Payment summary' }));
+
+    const table = await deposits();
+    expect(backdrop).toContainElement(table);
+    await fireEvent.click(within(table).getByRole('button', { name: 'Bank deposit' }));
+    expect(backdrop).toContainElement(screen.getByRole('heading', { name: 'Bank deposit' }));
+  });
+
   it('highlights exports and keeps invoice creation in Invoices', async () => {
     render(Tested);
     const actions = within(await screen.findByRole('region', { name: 'Quick actions' }));

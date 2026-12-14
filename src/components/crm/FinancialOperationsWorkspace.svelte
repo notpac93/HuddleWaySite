@@ -1,6 +1,7 @@
 <script lang="ts">
   import { visibleFinancialTotal } from '../../lib/services/financialAmounts';
   import { financialTeam } from '../../lib/services/financialExports';
+  import BrandedWorkspace from './ui/BrandedWorkspace.svelte';
   import FinancialQuickActions from './billing/FinancialQuickActions.svelte';
   import FinancialExportDialog from './billing/FinancialExportDialog.svelte';
   import FinancialAdministration from './billing/FinancialAdministration.svelte';
@@ -200,26 +201,25 @@
   mountRefresh(() => registerLiveRefresh(() => loadOperations()));
 </script>
 
-<section class="h-full overflow-y-auto bg-white px-4 py-4 text-gray-900 sm:px-7">
-  <div class="mx-auto max-w-6xl">
-    <header class="flex flex-wrap items-center justify-between gap-3">
-      <h1 class="text-2xl font-bold tracking-tight">Financials</h1>
-      {#if ownerAuthorized && activeView !== 'overview' && activeView !== 'payment_setup'}
-        <button type="button" class="crm-ui-button-secondary" on:click={() => setView('payment_setup')}>Payment setup</button>
-      {/if}
-    </header>
-    <nav aria-label="Financial views" class="mt-3 flex flex-wrap gap-x-5 border-b border-gray-200">
-      {#each views.filter((view) => view.id !== 'payment_setup') as view}
-        <button type="button" aria-current={activeView === view.id ? 'page' : undefined}
-          class:active-view={activeView === view.id} class="border-b-2 border-transparent py-3 text-sm font-semibold"
-          on:click={() => setView(view.id)}>{view.label}</button>
-      {/each}
-    </nav>
+<BrandedWorkspace title="Financials" headingLevel={1} panel={false}>
+  <svelte:fragment slot="actions">
+    {#if ownerAuthorized && activeView !== 'overview' && activeView !== 'payment_setup'}
+      <button type="button" class="crm-auth-button-secondary" on:click={() => setView('payment_setup')}>Payment setup</button>
+    {/if}
+  </svelte:fragment>
 
+  <nav aria-label="Financial views" class="crm-workspace-tabs">
+    {#each views.filter((view) => view.id !== 'payment_setup') as view}
+      <button type="button" aria-current={activeView === view.id ? 'page' : undefined}
+        on:click={() => setView(view.id)}>{view.label}</button>
+    {/each}
+  </nav>
+
+  <div class="finance-content">
     {#if !ownerAuthorized || !$tenantIdStore}
-      <div class="mt-5" role="alert"><strong>Owner permission required</strong><p>Financial records are available only to organization owners.</p></div>
+      <div class="finance-panel p-4" role="alert"><strong>Owner permission required</strong><p>Financial records are available only to organization owners.</p></div>
     {:else if activeView === 'payment_setup'}
-      <div class="mt-4">
+      <div class="finance-panel p-4">
         <div class="mb-4 flex flex-wrap gap-2" aria-label="Payment setup views">
           {#each [{ id: 'pricing', label: 'Payment setup' }, { id: 'providers', label: 'Payment providers' }, { id: 'plans', label: 'Subscription plans' }, { id: 'operations', label: 'Operations' }] as option}
             <button type="button" class="crm-ui-button-secondary" aria-pressed={setupSection === option.id} on:click={() => setupSection = option.id as typeof setupSection}>{option.label}</button>
@@ -231,20 +231,20 @@
         {/if}
       </div>
     {:else if loading && !operations}
-      <p class="mt-5" role="status">Loading financial activity…</p>
+      <p class="finance-panel p-4" role="status">Loading financial activity…</p>
     {:else if errorMessage && !operations}
-      <div class="mt-5" role="alert">{errorMessage} <button class="crm-ui-button-secondary" type="button" on:click={loadOperations}>Retry</button></div>
+      <div class="finance-panel p-4" role="alert">{errorMessage} <button class="crm-ui-button-secondary" type="button" on:click={loadOperations}>Retry</button></div>
     {:else if operations}
       {#if exportTenant === snapshotTenant && snapshotTenant === $tenantIdStore}
         {#key snapshotTenant}
           <FinancialExportDialog bind:this={exportDialog} {operations} onClose={() => exportTenant = ''} />
         {/key}
       {/if}
-      {#if errorMessage}<p class="mt-3 text-red-800" role="alert">{errorMessage}</p>{/if}
-      {#if !operations.complete}<p class="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-950" role="status">Some records are unavailable. Export and totals require a complete result.</p>{/if}
-      {#if !operations.reconciliation.complete}<p class="mt-3 text-sm text-amber-900" role="status">Some payments or deposits need reconciliation.</p>{/if}
+      {#if errorMessage}<p class="mb-3 crm-ui-danger" role="alert">{errorMessage}</p>{/if}
+      {#if !operations.complete}<p class="mb-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-950" role="status">Some records are unavailable. Export and totals require a complete result.</p>{/if}
+      {#if !operations.reconciliation.complete}<p class="mb-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-950" role="status">Some payments or deposits need reconciliation.</p>{/if}
       {#if selected}
-        <article class="mt-4 max-w-3xl">
+        <article class="finance-panel max-w-3xl p-4">
           <div class="flex flex-wrap items-center gap-3 text-sm">
             <button type="button" class="py-2 font-semibold text-[var(--crm-brand-link)]" on:click={() => participantHistory ? (participantHistory = false) : clearSelection()}>
               ← Back to {participantHistory ? 'record' : views.find((view) => view.id === activeView)?.label}
@@ -292,8 +292,8 @@
           {/if}
         </article>
       {:else}
-        <div class="my-4 flex flex-wrap items-center justify-between gap-3">
-          <h2 class="text-3xl font-bold tracking-tight">{views.find((view) => view.id === activeView)?.label}</h2>
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <h2 class="text-xl font-bold tracking-tight text-white">{views.find((view) => view.id === activeView)?.label}</h2>
           {#if teams.length === 1}
             <button class="crm-ui-button-secondary" type="button" aria-pressed={team === teams[0].id} on:click={() => scope(team ? '' : teams[0].id)}>{teams[0].name}</button>
           {:else if teams.length > 1}
@@ -314,7 +314,7 @@
               onReviewOverdue={() => setView('overdue')} onPaymentSetup={() => setView('payment_setup')} />
           </div>
           <div class="grid gap-4 lg:grid-cols-[minmax(15rem,1fr)_minmax(0,1.65fr)]">
-            <section class="rounded-lg border border-gray-200 p-4">
+            <section class="finance-panel p-4">
               <div class="flex flex-wrap justify-between gap-2"><h3 class="font-semibold">Payment summary</h3><span class="text-sm text-gray-600">Month to date</span></div>
               <dl class="my-4 grid grid-cols-2 gap-4 text-sm">
                 {#each [
@@ -331,7 +331,7 @@
                 <ol class="mt-2 divide-y">{#each summary.topEvents as event}<li class="flex justify-between gap-2 py-2 text-sm"><span>{event.name}</span><strong>{event.count}</strong></li>{/each}</ol>
               {:else}<p class="mt-2 text-sm text-gray-600">No registration totals available.</p>{/if}
             </section>
-            <section class="rounded-lg border border-gray-200">
+            <section class="finance-panel overflow-hidden">
               <div class="flex justify-between gap-2 border-b border-gray-200 p-4"><h3 class="font-semibold">Recent transactions</h3><button type="button" class="text-sm font-semibold text-[var(--crm-brand-link)]" on:click={() => setView('transactions')}>View all →</button></div>
               {#each recent.slice(0, 5) as row (row.key)}
                 <button type="button" class="flex w-full justify-between gap-3 border-b border-gray-100 p-3 text-left last:border-0 hover:bg-gray-50" on:click={() => openRecord(row)}>
@@ -342,53 +342,64 @@
             </section>
           </div>
         {:else}
-          <div class="mb-3 flex flex-wrap items-center gap-2">
-            <label class="sr-only" for="finance-search">Search records</label>
-            <input id="finance-search" class="crm-ui-input" type="search" bind:value={search} placeholder="Search records" />
-            {#if statusOptions.length > 1}
-              <select aria-label="Status" class="crm-ui-input" bind:value={status}><option value="">All statuses</option>{#each statusOptions as option}<option value={option}>{humanStatus(option)}</option>{/each}</select>
-            {/if}
-            <select aria-label="Sort by team" class="crm-ui-input md:hidden" bind:value={teamOrder}><option value={0}>Sort by team</option><option value={1}>Team A–Z</option><option value={-1}>Team Z–A</option></select>
-            <button type="button" class="crm-ui-button-secondary" disabled={!operations.complete || !filteredRows.length} on:click={() => openExports(true)}>Export</button>
-            {#if activeView === 'invoices'}<FinancialRecordActions tenantId={$tenantIdStore} onSaved={loadOperations} />{/if}
-          </div>
-          {#if filteredRows.length}
-            <!-- svelte-ignore a11y_no_noninteractive_tabindex (Keyboard users need to scroll the records region.) -->
-            <div class="hidden overflow-x-auto md:block" role="region" tabindex="0" aria-label="Financial records">
-            <table class="w-full border-collapse text-sm">
-              <thead class="bg-gray-50"><tr>
-                <th class="px-3 py-2 text-left" scope="col">{activeView === 'deposits' ? 'Deposit account' : 'Participant / record'}</th>
-                <th class="px-3 py-2 text-left" scope="col" aria-sort={teamOrder === 1 ? 'ascending' : teamOrder === -1 ? 'descending' : 'none'}><button type="button" on:click={() => teamOrder = teamOrder === 1 ? -1 : teamOrder === -1 ? 0 : 1}>Team {teamOrder === 1 ? '↑' : teamOrder === -1 ? '↓' : '↕'}</button></th>
-                <th class="px-3 py-2 text-left" scope="col">Status</th><th class="px-3 py-2 text-left" scope="col">Date</th><th class="px-3 py-2 text-right" scope="col">{activeView === 'deposits' ? 'Deposit total' : 'Amount'}</th>
-              </tr></thead>
-              <tbody>{#each filteredRows as row (row.key)}<tr class="border-b border-gray-200 hover:bg-gray-50">
-                <td class="p-3"><button type="button" class="text-left font-semibold text-[var(--crm-brand-link)]" on:click={() => openRecord(row)}>{row.label}</button>{#if row.context}<p class="text-xs text-gray-600">{row.context}</p>{/if}</td>
-                <td class="p-3">{financialTeam(row, teamNames)}</td><td class="p-3"><span class="finance-status" data-status={row.status}>{row.statusLabel}</span></td><td class="p-3 text-gray-600">{row.dateLabel}</td><td class="p-3 text-right font-semibold tabular-nums">{money(row.amountCents, row.currency)}</td>
-              </tr>{/each}</tbody>
-            </table>
-            </div>
-            <div class="divide-y border-y border-gray-200 md:hidden">{#each filteredRows as row (row.key)}
-              <button type="button" class="flex w-full justify-between gap-3 py-3 text-left" on:click={() => openRecord(row)}>
-                <span class="min-w-0"><strong>{row.label}</strong><span class="block text-sm text-gray-600">{[row.context, financialTeam(row, teamNames), row.dateLabel].filter(Boolean).join(' · ')}</span></span>
-                <span class="text-right"><strong class="block tabular-nums">{money(row.amountCents, row.currency)}</strong><span class="finance-status" data-status={row.status}>{row.statusLabel}</span></span>
-              </button>
-            {/each}</div>
-            <footer class="mt-3 flex flex-wrap justify-between gap-2 text-sm text-gray-600" aria-live="polite">
-              <span>{filteredRows.length} {filteredRows.length === 1 ? 'record' : 'records'}</span>
-              {#if activeView === 'deposits' && team}<span>Amounts show the full bank transfer.</span>{/if}
-              {#if ['deposits', 'scheduled', 'overdue'].includes(activeView)}
-                <span>Visible total <strong>{visibleTotal.mixedCurrency ? 'Multiple currencies' : money(operations.complete ? visibleTotal.amount : null, visibleTotal.currency)}</strong></span>
+          <div class="finance-panel p-4">
+            <div class="mb-3 flex flex-wrap items-center gap-2">
+              <label class="sr-only" for="finance-search">Search records</label>
+              <input id="finance-search" class="crm-ui-input" type="search" bind:value={search} placeholder="Search records" />
+              {#if statusOptions.length > 1}
+                <select aria-label="Status" class="crm-ui-input" bind:value={status}><option value="">All statuses</option>{#each statusOptions as option}<option value={option}>{humanStatus(option)}</option>{/each}</select>
               {/if}
-            </footer>
-          {:else}<p class="border-y py-5 text-sm text-gray-600">No records match this view.</p>{/if}
+              <select aria-label="Sort by team" class="crm-ui-input md:hidden" bind:value={teamOrder}><option value={0}>Sort by team</option><option value={1}>Team A–Z</option><option value={-1}>Team Z–A</option></select>
+              <button type="button" class="crm-ui-button-secondary" disabled={!operations.complete || !filteredRows.length} on:click={() => openExports(true)}>Export</button>
+              {#if activeView === 'invoices'}<FinancialRecordActions tenantId={$tenantIdStore} onSaved={loadOperations} />{/if}
+            </div>
+            {#if filteredRows.length}
+              <!-- svelte-ignore a11y_no_noninteractive_tabindex (Keyboard users need to scroll the records region.) -->
+              <div class="hidden overflow-x-auto md:block" role="region" tabindex="0" aria-label="Financial records">
+              <table class="w-full border-collapse text-sm">
+                <thead class="bg-gray-50"><tr>
+                  <th class="px-3 py-2 text-left" scope="col">{activeView === 'deposits' ? 'Deposit account' : 'Participant / record'}</th>
+                  <th class="px-3 py-2 text-left" scope="col" aria-sort={teamOrder === 1 ? 'ascending' : teamOrder === -1 ? 'descending' : 'none'}><button type="button" on:click={() => teamOrder = teamOrder === 1 ? -1 : teamOrder === -1 ? 0 : 1}>Team {teamOrder === 1 ? '↑' : teamOrder === -1 ? '↓' : '↕'}</button></th>
+                  <th class="px-3 py-2 text-left" scope="col">Status</th><th class="px-3 py-2 text-left" scope="col">Date</th><th class="px-3 py-2 text-right" scope="col">{activeView === 'deposits' ? 'Deposit total' : 'Amount'}</th>
+                </tr></thead>
+                <tbody>{#each filteredRows as row (row.key)}<tr class="border-b border-gray-200 hover:bg-gray-50">
+                  <td class="p-3"><button type="button" class="text-left font-semibold text-[var(--crm-brand-link)]" on:click={() => openRecord(row)}>{row.label}</button>{#if row.context}<p class="text-xs text-gray-600">{row.context}</p>{/if}</td>
+                  <td class="p-3">{financialTeam(row, teamNames)}</td><td class="p-3"><span class="finance-status" data-status={row.status}>{row.statusLabel}</span></td><td class="p-3 text-gray-600">{row.dateLabel}</td><td class="p-3 text-right font-semibold tabular-nums">{money(row.amountCents, row.currency)}</td>
+                </tr>{/each}</tbody>
+              </table>
+              </div>
+              <div class="divide-y border-y border-gray-200 md:hidden">{#each filteredRows as row (row.key)}
+                <button type="button" class="flex w-full justify-between gap-3 py-3 text-left" on:click={() => openRecord(row)}>
+                  <span class="min-w-0"><strong>{row.label}</strong><span class="block text-sm text-gray-600">{[row.context, financialTeam(row, teamNames), row.dateLabel].filter(Boolean).join(' · ')}</span></span>
+                  <span class="text-right"><strong class="block tabular-nums">{money(row.amountCents, row.currency)}</strong><span class="finance-status" data-status={row.status}>{row.statusLabel}</span></span>
+                </button>
+              {/each}</div>
+              <footer class="mt-3 flex flex-wrap justify-between gap-2 text-sm text-gray-600" aria-live="polite">
+                <span>{filteredRows.length} {filteredRows.length === 1 ? 'record' : 'records'}</span>
+                {#if activeView === 'deposits' && team}<span>Amounts show the full bank transfer.</span>{/if}
+                {#if ['deposits', 'scheduled', 'overdue'].includes(activeView)}
+                  <span>Visible total <strong>{visibleTotal.mixedCurrency ? 'Multiple currencies' : money(operations.complete ? visibleTotal.amount : null, visibleTotal.currency)}</strong></span>
+                {/if}
+              </footer>
+            {:else}<p class="border-t pt-4 text-sm text-gray-600">No records match this view.</p>{/if}
+          </div>
         {/if}
       {/if}
     {/if}
   </div>
-</section>
+</BrandedWorkspace>
 
 <style>
-  .active-view { border-color: var(--crm-brand-secondary); color: var(--crm-brand-link); }
+  .finance-content { width: 100%; max-width: 72rem; margin-inline: auto; }
+  .finance-panel {
+    min-width: 0;
+    border: 1px solid var(--crm-border, #e2e8f0);
+    border-radius: 16px;
+    background: var(--crm-surface, #fff);
+    color: var(--crm-text, #172b40);
+    box-shadow: 0 4px 12px #071a3726;
+    overflow-wrap: anywhere;
+  }
   .team-picker { margin-left: auto; }
   .finance-status { border-radius: .3rem; background: var(--crm-brand-surface); color: var(--crm-brand-link); padding: .14rem .4rem; font-size: .75rem; font-weight: 600; }
   #financial-team-picker { margin-top: .35rem; min-width: 11rem; max-height: 50vh; overflow: auto; }
