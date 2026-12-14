@@ -225,7 +225,7 @@ describe('exhaustive CRM control inventory', () => {
     );
 
     expect(actual).toEqual(reviewedControlCounts);
-    expect(Object.values(actual).reduce((sum, count) => sum + count, 0)).toBe(969);
+    expect(Object.values(actual).reduce((sum, count) => sum + count, 0)).toBe(973);
   });
 
   it('keeps every inventoried CRM component reachable from a production entry point', () => {
