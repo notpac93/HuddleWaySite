@@ -270,7 +270,11 @@ describe('dedicated CRM financial operations', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Payment setup' }));
     expect(await screen.findByRole('heading', { name: 'Payment setup' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Payment account' })).toHaveAttribute('aria-current', 'page');
-    await fireEvent.click(await screen.findByRole('button', { name: 'Stripe not connected' }));
+    const stripeTile = await screen.findByRole('button', { name: 'Stripe not connected' });
+    expect(stripeTile.querySelector('img')).toHaveAttribute('src', '/stripe-wordmark.svg');
+    expect(screen.queryByRole('region', { name: 'PayPal' })).not.toBeInTheDocument();
+    expect(mocks.financialOperation).not.toHaveBeenCalled();
+    await fireEvent.click(stripeTile);
     const setup = screen.getByRole('dialog', { name: 'Connect Stripe' });
     expect(within(setup).getByText('Demo Program')).toBeVisible();
     expect(mocks.stripeConnectAccountLink).not.toHaveBeenCalled();

@@ -14,7 +14,7 @@
   type Subscription = { id: string; payer: string; planName: string; status: string; currentPeriodEnd: string | null; cancelAtPeriodEnd: boolean; amountCents: number | null; currency: string };
   type Plan = { id: string; name: string; interval: string; amount: number; currency: string; active: boolean };
   type StripeState = Awaited<ReturnType<typeof backendClient.stripeConnectStatus>>;
-  type ProviderState = { connected?: boolean; available?: boolean; environment?: string };
+  type ProviderState = { connected?: boolean };
   const attemptsPath = '/admin/billing/registration-checkout-attempts';
   const setupPath = '/admin/installment-recovery';
   const auditReason = 'Confirmed by the program owner in Financials.';
@@ -65,14 +65,15 @@
     loading = true;
     loadError = false;
     if (section === 'providers') {
-      const [stripe, paypal] = await Promise.allSettled([
-        backendClient.stripeConnectStatus(tenantId),
-        backendClient.financialOperation(tenantId, '/paypal/connect/status', 'GET'),
-      ]);
-      if (!mounted) return;
-      stripeState = stripe.status === 'fulfilled' ? stripe.value : undefined;
-      providerState = paypal.status === 'fulfilled' ? { paypal: paypal.value } : {};
-      loadError = stripe.status === 'rejected' || paypal.status === 'rejected';
+      try {
+        const status = await backendClient.stripeConnectStatus(tenantId);
+        if (!mounted) return;
+        stripeState = status;
+      } catch {
+        if (!mounted) return;
+        stripeState = undefined;
+        loadError = true;
+      }
     } else if (section === 'plans') {
       const [result, paypal] = await Promise.allSettled([
         backendClient.financialOperation(tenantId, '/billing/plans', 'GET', { includeInactive: 'true' }),
@@ -176,21 +177,18 @@
     if (!saving) stripeGuideOpen = false;
   }
 
-  async function openProvider(provider: 'stripe' | 'paypal', dashboard = false) {
+  async function openStripe(dashboard: boolean) {
     if (saving) return;
     saving = true;
     message = '';
     stripeActionError = '';
     try {
       const key = createIdempotencyKey('finance-provider');
-      const href = provider === 'stripe' && !dashboard
-        ? (await backendClient.stripeConnectAccountLink(tenantId, key)).onboardingUrl
-        : await backendClient.financialOperation(
-            tenantId, '/' + provider + '/connect/' + (dashboard ? 'dashboard-link' : 'account-link'),
-            'POST', {}, key,
-          ).then((response) => dashboard ? response.dashboardUrl : response.onboardingUrl);
+      const href = dashboard
+        ? (await backendClient.financialOperation(tenantId, '/stripe/connect/dashboard-link', 'POST', {}, key)).dashboardUrl
+        : (await backendClient.stripeConnectAccountLink(tenantId, key)).onboardingUrl;
       const url = new URL(String(href));
-      if (url.protocol !== 'https:' || url.username || url.password || (provider === 'stripe' && url.origin !== 'https://connect.stripe.com')) {
+      if (url.username || url.password || url.origin !== 'https://connect.stripe.com') {
         throw new Error('Invalid payment provider link.');
       }
       if (mounted) {
@@ -198,7 +196,7 @@
         stripeGuideOpen = false;
       }
     } catch {
-      const error = provider === 'stripe' ? 'Stripe could not be opened. Try again.' : 'PayPal could not be opened.';
+      const error = 'Stripe could not be opened. Try again.';
       if (stripeGuideOpen) stripeActionError = error;
       else message = error;
     } finally {
@@ -228,7 +226,7 @@
         <button type="button" class="stripe-tile crm-auth-button-primary" disabled={loading || saving}
           aria-label={`Stripe ${stripeLabel.toLowerCase()}`} on:click={openStripeGuide}>
           <span class="stripe-tile-top">
-            <span class="stripe-tile-icon"><Icon name="financials" /></span>
+            <span class="stripe-wordmark"><img src="/stripe-wordmark.svg" alt="" width="48" height="20" /></span>
             <Icon name="chevronRight" size={16} />
           </span>
           <strong>{stripeLabel}</strong>
@@ -243,28 +241,10 @@
     {/if}
   </section>
 
-  {#if providerState.paypal && providerState.paypal.available !== false}
-    {@const state = providerState.paypal}
-    <section class="paypal-panel" aria-label="PayPal">
-      <div><h3 class="font-semibold">PayPal</h3><p class="text-sm text-gray-600">{state.connected ? 'Connected' : 'Not connected'}</p></div>
-      <div class="flex flex-wrap gap-2">
-        {#if state.connected}
-          <a class="crm-ui-button-secondary" href={state.environment === 'sandbox'
-            ? 'https://www.sandbox.paypal.com/businessmanage/account/aboutBusiness'
-            : 'https://www.paypal.com/businessmanage/account/aboutBusiness'} target="_blank" rel="noopener noreferrer">PayPal dashboard</a>
-          <button type="button" class="crm-ui-button-secondary"
-            on:click={() => confirm('Disconnect PayPal', '/paypal/connect/account', { auditReason }, 'DELETE')}>Disconnect PayPal</button>
-        {:else}
-          <button type="button" class="crm-ui-button-primary" disabled={saving} on:click={() => openProvider('paypal')}>Connect PayPal</button>
-        {/if}
-      </div>
-    </section>
-  {/if}
-
   {#if stripeGuideOpen}
     <AdminFormDialog title={stripeAction} titleId="finance-stripe-onboarding-title" onClose={closeStripeGuide} busy={saving} branded aboveWorkspace>
       <div class="stripe-guide">
-        <span class="stripe-tile-icon"><Icon name="financials" /></span>
+        <span class="stripe-wordmark"><img src="/stripe-wordmark.svg" alt="" width="48" height="20" /></span>
         <h3>Stripe payout account</h3>
         {#if stripeReady}
           <p>Stripe payouts for <strong>{$tenantNamesStore[tenantId] || 'your program'}</strong> use this account.</p>
@@ -275,7 +255,7 @@
       </div>
       <svelte:fragment slot="footer">
         <button type="button" class="crm-auth-button-secondary" disabled={saving} on:click={closeStripeGuide}>Cancel</button>
-        <button type="button" class="crm-auth-button-primary" disabled={saving} on:click={() => openProvider('stripe', stripeReady)}>
+        <button type="button" class="crm-auth-button-primary" disabled={saving} on:click={() => openStripe(stripeReady)}>
           {saving ? 'Opening Stripe…' : stripeReady ? 'Open Stripe dashboard' : 'Continue to Stripe'}
         </button>
       </svelte:fragment>
@@ -416,23 +396,10 @@
     overflow-wrap: anywhere;
   }
   .stripe-tile-top { display: flex; justify-content: space-between; align-items: start; gap: 6px; margin-bottom: 14px; }
-  .stripe-tile-icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: var(--crm-brand-surface); color: var(--crm-brand-link); }
+  .stripe-wordmark { display: grid; place-items: center; width: 68px; height: 42px; border-radius: 12px; background: #fff; }
   .stripe-tile strong { font-size: clamp(17px, 4vw, 21.6px); line-height: 1.25; font-weight: 650; }
   .stripe-manage { min-height: 44px; padding-inline: 3px; color: #fff; font-size: 14px; font-weight: 650; }
   .stripe-manage:hover { text-decoration: underline; }
-  .paypal-panel {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px 12px;
-    margin-top: 14px;
-    padding: 12px 16px;
-    border: 1px solid var(--crm-border, #e2e8f0);
-    border-radius: 16px;
-    background: var(--crm-surface, #fff);
-    color: var(--crm-text, #172536);
-  }
   .stripe-guide { display: grid; gap: 8px; }
   .stripe-guide h3 { font-size: 17px; font-weight: 700; }
   .stripe-guide p { font-size: 14px; }
