@@ -50,7 +50,8 @@
   $: stripeReady = Boolean(stripeState?.connected && stripeState.detailsSubmitted && stripeState.chargesEnabled && stripeState.payoutsEnabled);
   $: stripeAction = stripeReady ? 'Stripe dashboard' : stripeState?.connected ? 'Finish Stripe setup'
     : stripeState?.reconnectRequired ? 'Reconnect Stripe' : 'Connect Stripe';
-  $: stripeLabel = stripeReady ? 'Payout account connected' : stripeState?.connected ? 'Setup incomplete' : 'No Stripe account connected';
+  $: stripeLabel = stripeReady ? 'Connected' : 'Not connected';
+  $: stripeRemoveLabel = stripeReady ? 'Disconnect Stripe' : 'Remove Stripe setup';
   $: period = { startDate, endDate, label: startDate + ' through ' + endDate };
   $: dateRangeValid = Boolean(startDate && endDate && startDate <= endDate);
   $: matchingPreview = preview && preview.startDate === startDate && preview.endDate === endDate;
@@ -224,19 +225,20 @@
     <h2 id="stripe-payment-setup-title">Payment setup</h2>
     {#if stripeState}
       <div class="stripe-setup-grid">
-        <button type="button" class="stripe-tile" disabled={loading || saving}
-          on:click={openStripeGuide}>
+        <button type="button" class="stripe-tile crm-auth-button-primary" disabled={loading || saving}
+          aria-label={`Stripe ${stripeLabel.toLowerCase()}`} on:click={openStripeGuide}>
           <span class="stripe-tile-top">
             <span class="stripe-tile-icon"><Icon name="financials" /></span>
             <Icon name="chevronRight" size={16} />
           </span>
-          <strong>{stripeAction}</strong>
-          <span class="stripe-tile-status">{stripeLabel}</span>
+          <strong>{stripeLabel}</strong>
         </button>
       </div>
       {#if stripeState.connected}
         <button type="button" class="stripe-manage" disabled={loading || saving}
-          on:click={() => confirm('Disconnect Stripe', '/stripe/connect/account', { auditReason }, 'DELETE')}>Disconnect Stripe</button>
+          on:click={() => confirm(stripeRemoveLabel, '/stripe/connect/account', { auditReason }, 'DELETE')}>
+          {stripeRemoveLabel}
+        </button>
       {/if}
     {/if}
   </section>
@@ -405,20 +407,17 @@
   .stripe-tile {
     display: grid;
     align-content: start;
+    justify-content: stretch;
     min-width: 0;
+    min-height: 144px;
     padding: 18px;
-    border: 1px solid #e5e7eb;
     border-radius: 20px;
-    background: rgb(255 255 255 / 97%);
-    color: #172536;
     text-align: start;
     overflow-wrap: anywhere;
   }
-  .stripe-tile-top { display: flex; justify-content: space-between; align-items: start; gap: 6px; margin-bottom: 14px; color: var(--crm-brand-link); }
+  .stripe-tile-top { display: flex; justify-content: space-between; align-items: start; gap: 6px; margin-bottom: 14px; }
   .stripe-tile-icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: var(--crm-brand-surface); color: var(--crm-brand-link); }
   .stripe-tile strong { font-size: clamp(17px, 4vw, 21.6px); line-height: 1.25; font-weight: 650; }
-  .stripe-tile-status { margin-top: 4px; color: #4b5563; font-size: 14px; }
-  .stripe-tile:hover:not(:disabled) { background: #fff; border-color: var(--crm-brand-border); }
   .stripe-manage { min-height: 44px; padding-inline: 3px; color: #fff; font-size: 14px; font-weight: 650; }
   .stripe-manage:hover { text-decoration: underline; }
   .paypal-panel {
