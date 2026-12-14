@@ -2,6 +2,9 @@
   import { visibleFinancialTotal } from '../../lib/services/financialAmounts';
   import { financialTeam } from '../../lib/services/financialExports';
   import BrandedWorkspace from './ui/BrandedWorkspace.svelte';
+  import FinancialPaymentSummary from './billing/FinancialPaymentSummary.svelte';
+  import FinancialSummaryBreakdown from './billing/FinancialSummaryBreakdown.svelte';
+  import { financialSummaryTopicLabel, type FinancialSummaryTopic } from './billing/financialSummaryTopics';
   import FinancialQuickActions from './billing/FinancialQuickActions.svelte';
   import FinancialExportDialog from './billing/FinancialExportDialog.svelte';
   import FinancialAdministration from './billing/FinancialAdministration.svelte';
@@ -37,6 +40,9 @@
   let teamMenuOpen = false;
   let teamOrder = 0;
   let selectedKey = '';
+  let summaryTopic: FinancialSummaryTopic | null = null;
+  let summaryHeading: HTMLHeadingElement;
+  let breakdownHeading: HTMLHeadingElement;
   let participantHistory = false;
   let ledger: Awaited<ReturnType<typeof backendClient.directInvoiceLedger>> | null = null;
   let ledgerError = false;
@@ -83,6 +89,7 @@
   $: visibleTotal = visibleFinancialTotal(filteredRows);
   $: if ($tenantIdStore && $tenantIdStore !== loadedTenantId && ownerAuthorized) {
     loadedTenantId = $tenantIdStore;
+    summaryTopic = null;
     team = '';
     clearSelection();
     void loadOperations();
@@ -97,6 +104,7 @@
 
   function setView(view: WorkspaceView) {
     activeView = view;
+    summaryTopic = null;
     clearSelection();
     search = '';
     status = '';
@@ -120,6 +128,25 @@
     team = value;
     teamMenuOpen = false;
     clearSelection();
+  }
+
+  async function openSummaryTopic(topic: FinancialSummaryTopic) {
+    summaryTopic = topic;
+    await tick();
+    breakdownHeading?.focus();
+  }
+
+  async function closeSummaryTopic() {
+    summaryTopic = null;
+    await tick();
+    summaryHeading?.focus();
+  }
+
+  async function backToFinancialList() {
+    clearSelection();
+    if (!summaryTopic) return;
+    await tick();
+    breakdownHeading?.focus();
   }
 
   async function openRecord(row: FinancialOperationRow) {
@@ -246,8 +273,8 @@
       {#if selected}
         <article class="finance-panel max-w-3xl p-4">
           <div class="flex flex-wrap items-center gap-3 text-sm">
-            <button type="button" class="py-2 font-semibold text-[var(--crm-brand-link)]" on:click={() => participantHistory ? (participantHistory = false) : clearSelection()}>
-              ← Back to {participantHistory ? 'record' : views.find((view) => view.id === activeView)?.label}
+            <button type="button" class="py-2 font-semibold text-[var(--crm-brand-link)]" on:click={() => participantHistory ? (participantHistory = false) : backToFinancialList()}>
+              ← Back to {participantHistory ? 'record' : summaryTopic ? financialSummaryTopicLabel(summaryTopic) : views.find((view) => view.id === activeView)?.label}
             </button>
             <span class="border-l pl-3 text-gray-600">{participantHistory ? 'Participant financials' : humanStatus(selected.kind)}</span>
           </div>
@@ -291,9 +318,13 @@
             {:else}<p class="text-sm text-gray-600">No linked payment activity available.</p>{/if}
           {/if}
         </article>
+      {:else if summaryTopic}
+        <FinancialSummaryBreakdown topic={summaryTopic} summary={operations.complete ? summary : undefined}
+          transactions={recent} teamLabel={teamNames.get(team) || 'All teams'} {money}
+          bind:heading={breakdownHeading} back={closeSummaryTopic} {openRecord} />
       {:else}
         <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <h2 class="text-xl font-bold tracking-tight text-white">{views.find((view) => view.id === activeView)?.label}</h2>
+          <h2 class="text-xl font-bold tracking-tight text-white" tabindex="-1" bind:this={summaryHeading}>{views.find((view) => view.id === activeView)?.label}</h2>
           {#if teams.length === 1}
             <button class="crm-ui-button-secondary" type="button" aria-pressed={team === teams[0].id} on:click={() => scope(team ? '' : teams[0].id)}>{teams[0].name}</button>
           {:else if teams.length > 1}
@@ -313,24 +344,8 @@
             <FinancialQuickActions canExport={operations.complete} onExport={() => openExports()}
               onReviewOverdue={() => setView('overdue')} onPaymentSetup={() => setView('payment_setup')} />
           </div>
-          <div class="grid gap-4 lg:grid-cols-[minmax(15rem,1fr)_minmax(0,1.65fr)]">
-            <section class="finance-panel p-4">
-              <div class="flex flex-wrap justify-between gap-2"><h3 class="font-semibold">Payment summary</h3><span class="text-sm text-gray-600">Month to date</span></div>
-              <dl class="my-4 grid grid-cols-2 gap-4 text-sm">
-                {#each [
-                  ['Gross income', operations.complete && summary && summary.grossAvailable !== false ? summary.grossIncome.map((value) => money(value.amountCents, value.currency)).join(' · ') || 'No payments' : '—'],
-                  ['Successful payments', operations.complete ? summary?.successfulPayments ?? '—' : '—'],
-                  ['Customers', operations.complete ? summary?.customers ?? '—' : '—'],
-                  ['All payments', operations.complete ? summary?.allPayments ?? '—' : '—'],
-                ] as [label, value]}
-                  <div><dt class="text-gray-600">{label}</dt><dd class="mt-1 text-xl font-semibold tabular-nums">{value}</dd></div>
-                {/each}
-              </dl>
-              <h3 class="border-t border-gray-200 pt-3 font-semibold">Top registration events</h3>
-              {#if operations.complete && summary?.topEvents.length}
-                <ol class="mt-2 divide-y">{#each summary.topEvents as event}<li class="flex justify-between gap-2 py-2 text-sm"><span>{event.name}</span><strong>{event.count}</strong></li>{/each}</ol>
-              {:else}<p class="mt-2 text-sm text-gray-600">No registration totals available.</p>{/if}
-            </section>
+          <div class="grid gap-4 lg:grid-cols-2 lg:items-start">
+            <FinancialPaymentSummary summary={operations.complete ? summary : undefined} {money} openTopic={openSummaryTopic} />
             <section class="finance-panel overflow-hidden">
               <div class="flex justify-between gap-2 border-b border-gray-200 p-4"><h3 class="font-semibold">Recent transactions</h3><button type="button" class="text-sm font-semibold text-[var(--crm-brand-link)]" on:click={() => setView('transactions')}>View all →</button></div>
               {#each recent.slice(0, 5) as row (row.key)}

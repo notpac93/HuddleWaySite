@@ -105,6 +105,76 @@ describe('dedicated CRM financial operations', () => {
     expect(backdrop).toContainElement(screen.getByRole('heading', { name: 'Bank deposit' }));
   });
 
+  it('opens focused month-to-date breakdowns with payment, customer, and event scopes', async () => {
+    const fixture = overview();
+    const deposit = fixture.operations.views.deposits[0];
+    const payment = {
+      ...deposit, key: 'current', kind: 'transaction', label: 'Current payment',
+      status: 'succeeded', statusLabel: 'Succeeded',
+    };
+    mocks.financialOverview.mockResolvedValue({
+      operations: {
+        ...fixture.operations,
+        summaries: [{
+          teamId: '', allPayments: 2, successfulPayments: 1, customers: 1,
+          grossIncome: [{ currency: 'USD', amountCents: 12345 }],
+          paymentKeys: ['current', 'failed'], successfulPaymentKeys: ['current'],
+          customersByPaymentCount: [{ payments: 2, customers: 1 }],
+          topEvents: [{
+            key: 'event', name: 'Family Play Day', count: 2,
+            byDate: [{ date: '2026-08-26', count: 2 }],
+          }],
+        }],
+        views: {
+          ...fixture.operations.views,
+          transactions: [
+            payment,
+            { ...payment, key: 'failed', label: 'Failed payment', status: 'failed', statusLabel: 'Failed' },
+            { ...payment, key: 'previous', label: 'Prior payment' },
+          ],
+        },
+      },
+    });
+    render(Tested);
+    async function open(label: RegExp) {
+      await fireEvent.click(await screen.findByRole('button', { name: label }));
+    }
+    async function back() {
+      await open(/back to overview/i);
+      expect(screen.getByRole('heading', { name: 'Overview' })).toHaveFocus();
+    }
+
+    await open(/^gross income/i);
+    expect(screen.getByRole('heading', { name: 'Gross income' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: /current payment/i })).toBeVisible();
+    expect(screen.queryByText('Prior payment')).not.toBeInTheDocument();
+    expect(screen.queryByText('Failed payment')).not.toBeInTheDocument();
+    await open(/current payment/i);
+    expect(screen.getByRole('heading', { name: 'Current payment' })).toBeVisible();
+    await open(/back to gross income/i);
+    await back();
+
+    await open(/^successful payments/i);
+    expect(screen.getByRole('button', { name: /current payment/i })).toBeVisible();
+    expect(screen.queryByText('Failed payment')).not.toBeInTheDocument();
+    await back();
+
+    await open(/^all payments/i);
+    expect(screen.getByRole('button', { name: /failed payment/i })).toBeVisible();
+    expect(screen.queryByText('Prior payment')).not.toBeInTheDocument();
+    await back();
+
+    await open(/^customers/i);
+    expect(screen.getByText('2 payments')).toBeVisible();
+    expect(screen.getByText('1 customer')).toBeVisible();
+    await back();
+
+    await open(/^family play day/i);
+    expect(screen.getByRole('heading', { name: 'Family Play Day' })).toBeVisible();
+    expect(screen.getByText('Aug 26, 2026')).toBeVisible();
+    expect(screen.queryByText('Current payment')).not.toBeInTheDocument();
+  });
+
   it('highlights exports and keeps invoice creation in Invoices', async () => {
     render(Tested);
     const actions = within(await screen.findByRole('region', { name: 'Quick actions' }));

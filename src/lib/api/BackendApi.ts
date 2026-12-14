@@ -741,6 +741,13 @@ export interface FinancialOperationRow {
   providerLinked?: boolean;
 }
 
+export interface FinancialSummaryEvent {
+  name: string;
+  count: number;
+  key?: string;
+  byDate?: Array<{ date: string; count: number }>;
+}
+
 export interface FinancialSummary {
   teamId: string;
   allPayments: number;
@@ -748,7 +755,10 @@ export interface FinancialSummary {
   customers: number;
   grossAvailable?: boolean;
   grossIncome: Array<{ currency: string; amountCents: number }>;
-  topEvents: Array<{ name: string; count: number }>;
+  topEvents: FinancialSummaryEvent[];
+  paymentKeys?: string[];
+  successfulPaymentKeys?: string[];
+  customersByPaymentCount?: Array<{ payments: number; customers: number }>;
 }
 
 export interface FinancialOperations {

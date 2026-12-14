@@ -57,6 +57,8 @@ const reviewedControlCounts: Record<string, number> = {
   "billing/FinancialExportDialog.svelte": 9,
   "billing/FinancialInstallmentActions.svelte": 7,
   "billing/FinancialQuickActions.svelte": 1,
+  "billing/FinancialPaymentSummary.svelte": 2,
+  "billing/FinancialSummaryBreakdown.svelte": 2,
   "billing/FinancialRecordActions.svelte": 20,
   "documents/DocumentEditor.svelte": 11,
   "events/CreateEventForm.svelte": 13,
