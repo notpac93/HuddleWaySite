@@ -51,7 +51,7 @@ const reviewedControlCounts: Record<string, number> = {
   "app-studio/VersionHistoryPanel.svelte": 2,
   "app/AppPreviewFrame.svelte": 1,
   "app/AppPublishReview.svelte": 3,
-  "billing/BillingPackagesWorkspace.svelte": 21,
+  "billing/BillingPackagesWorkspace.svelte": 20,
   "billing/EventPaymentTermsEditor.svelte": 5,
   "billing/FinancialAdministration.svelte": 30,
   "billing/FinancialExportDialog.svelte": 9,
@@ -225,7 +225,7 @@ describe('exhaustive CRM control inventory', () => {
     );
 
     expect(actual).toEqual(reviewedControlCounts);
-    expect(Object.values(actual).reduce((sum, count) => sum + count, 0)).toBe(973);
+    expect(Object.values(actual).reduce((sum, count) => sum + count, 0)).toBe(972);
   });
 
   it('keeps every inventoried CRM component reachable from a production entry point', () => {
