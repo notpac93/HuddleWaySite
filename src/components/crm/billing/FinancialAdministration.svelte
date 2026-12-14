@@ -1,5 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import AdminFormDialog from '../ui/AdminFormDialog.svelte';
+  import Icon from '../ui/Icon.svelte';
+  import { tenantNamesStore } from '../../../lib/authStore';
   import { backendClient } from '../../../lib/api/backendClient';
   import { createIdempotencyKey, type FinancialPeriodRecord, type FinancialPeriodPreview } from '../../../lib/api/BackendApi';
 
@@ -10,6 +13,7 @@
   type Recovery = { recoveryKey: string; title: string; detail: string; canRetry: boolean };
   type Subscription = { id: string; payer: string; planName: string; status: string; currentPeriodEnd: string | null; cancelAtPeriodEnd: boolean; amountCents: number | null; currency: string };
   type Plan = { id: string; name: string; interval: string; amount: number; currency: string; active: boolean };
+  type StripeState = Awaited<ReturnType<typeof backendClient.stripeConnectStatus>>;
   type ProviderState = { connected?: boolean; available?: boolean; environment?: string };
   const attemptsPath = '/admin/billing/registration-checkout-attempts';
   const setupPath = '/admin/installment-recovery';
@@ -27,6 +31,9 @@
   let planActive = true;
   let recoveries: Recovery[] = [];
   let periods: FinancialPeriodRecord[] = [];
+  let stripeState: StripeState | undefined;
+  let stripeGuideOpen = false;
+  let stripeActionError = '';
   let providerState: Record<string, ProviderState> = {};
   let loadError = false;
   let loading = true;
@@ -40,6 +47,10 @@
   let message = '';
   let dialog: HTMLDialogElement;
   let mounted = true;
+  $: stripeReady = Boolean(stripeState?.connected && stripeState.detailsSubmitted && stripeState.chargesEnabled && stripeState.payoutsEnabled);
+  $: stripeAction = stripeReady ? 'Stripe dashboard' : stripeState?.connected ? 'Finish Stripe setup'
+    : stripeState?.reconnectRequired ? 'Reconnect Stripe' : 'Connect Stripe';
+  $: stripeLabel = stripeReady ? 'Payout account connected' : stripeState?.connected ? 'Setup incomplete' : 'No Stripe account connected';
   $: period = { startDate, endDate, label: startDate + ' through ' + endDate };
   $: dateRangeValid = Boolean(startDate && endDate && startDate <= endDate);
   $: matchingPreview = preview && preview.startDate === startDate && preview.endDate === endDate;
@@ -53,13 +64,14 @@
     loading = true;
     loadError = false;
     if (section === 'providers') {
-      const results = await Promise.allSettled(['stripe', 'paypal'].map(async (provider) => [
-        provider,
-        await backendClient.financialOperation(tenantId, '/' + provider + '/connect/status', 'GET'),
-      ] as const));
+      const [stripe, paypal] = await Promise.allSettled([
+        backendClient.stripeConnectStatus(tenantId),
+        backendClient.financialOperation(tenantId, '/paypal/connect/status', 'GET'),
+      ]);
       if (!mounted) return;
-      providerState = Object.fromEntries(results.flatMap((result) => result.status === 'fulfilled' ? [result.value] : []));
-      loadError = results.some((result) => result.status === 'rejected');
+      stripeState = stripe.status === 'fulfilled' ? stripe.value : undefined;
+      providerState = paypal.status === 'fulfilled' ? { paypal: paypal.value } : {};
+      loadError = stripe.status === 'rejected' || paypal.status === 'rejected';
     } else if (section === 'plans') {
       const [result, paypal] = await Promise.allSettled([
         backendClient.financialOperation(tenantId, '/billing/plans', 'GET', { includeInactive: 'true' }),
@@ -154,52 +166,119 @@
     return cents == null || !/^[a-z]{3}$/i.test(currency) ? '' : new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(cents / 100);
   }
 
-  async function openProvider(provider: string, dashboard = false) {
+  function openStripeGuide() {
+    stripeActionError = '';
+    stripeGuideOpen = true;
+  }
+
+  function closeStripeGuide() {
+    if (!saving) stripeGuideOpen = false;
+  }
+
+  async function openProvider(provider: 'stripe' | 'paypal', dashboard = false) {
     if (saving) return;
     saving = true;
     message = '';
+    stripeActionError = '';
     try {
-      const response = await backendClient.financialOperation(
-        tenantId, '/' + provider + '/connect/' + (dashboard ? 'dashboard-link' : 'account-link'),
-        'POST', {}, createIdempotencyKey('finance-provider'),
-      );
-      const url = new URL(String(dashboard ? response.dashboardUrl : response.onboardingUrl));
-      if (mounted && url.protocol === 'https:') window.location.assign(url.href);
+      const key = createIdempotencyKey('finance-provider');
+      const href = provider === 'stripe' && !dashboard
+        ? (await backendClient.stripeConnectAccountLink(tenantId, key)).onboardingUrl
+        : await backendClient.financialOperation(
+            tenantId, '/' + provider + '/connect/' + (dashboard ? 'dashboard-link' : 'account-link'),
+            'POST', {}, key,
+          ).then((response) => dashboard ? response.dashboardUrl : response.onboardingUrl);
+      const url = new URL(String(href));
+      if (url.protocol !== 'https:' || url.username || url.password || (provider === 'stripe' && url.origin !== 'https://connect.stripe.com')) {
+        throw new Error('Invalid payment provider link.');
+      }
+      if (mounted) {
+        window.location.assign(url.href);
+        stripeGuideOpen = false;
+      }
     } catch {
-      message = 'The provider could not be opened.';
+      const error = provider === 'stripe' ? 'Stripe could not be opened. Try again.' : 'PayPal could not be opened.';
+      if (stripeGuideOpen) stripeActionError = error;
+      else message = error;
     } finally {
       saving = false;
     }
   }
+
+  function refreshPaymentAccount() {
+    if (section !== 'providers' || document.visibilityState !== 'visible' || loading || saving || stripeGuideOpen || dialog?.open) return;
+    void load();
+  }
 </script>
 
-{#if loading}<p role="status">Loading {section === 'providers' ? 'payment providers' : 'operations'}…</p>{/if}
+<svelte:window on:focus={refreshPaymentAccount} />
+<svelte:document on:visibilitychange={refreshPaymentAccount} />
+
+{#if loading}<p class:provider-note={section === 'providers'} role="status">Loading {section === 'providers' ? 'payment account' : 'operations'}…</p>{/if}
 {#if loadError}
-  <p role="alert">Some records could not be loaded. <button type="button" class="crm-ui-button-secondary" disabled={loading} on:click={load}>Retry</button></p>
+  <p class:provider-note={section === 'providers'} role="alert">Some records could not be loaded. <button type="button" class="crm-ui-button-secondary" disabled={loading} on:click={load}>Retry</button></p>
 {/if}
-{#if message}<p class="my-2 text-sm" role="status">{message}</p>{/if}
+{#if message}<p class="my-2 text-sm" class:provider-note={section === 'providers'} role="status">{message}</p>{/if}
 {#if section === 'providers'}
-  <ul class="divide-y border-y">
-    {#each ['stripe', 'paypal'] as provider}
-      {@const state = providerState[provider]}
-      {#if state && state.available !== false}
-        <li class="flex flex-wrap items-center justify-between gap-3 py-3">
-          <div><strong>{provider === 'stripe' ? 'Stripe' : 'PayPal'}</strong><p class="text-sm text-gray-600">{state.connected ? 'Connected' : 'Not connected'}</p></div>
-          <div class="flex flex-wrap gap-2">
-            {#if state.connected}
-              {#if provider === 'stripe'}<button type="button" class="crm-ui-button-secondary" disabled={saving} on:click={() => openProvider(provider, true)}>Stripe dashboard</button>
-              {:else}<a class="crm-ui-button-secondary" href={state.environment === 'sandbox'
-                ? 'https://www.sandbox.paypal.com/businessmanage/account/aboutBusiness'
-                : 'https://www.paypal.com/businessmanage/account/aboutBusiness'} target="_blank" rel="noopener noreferrer">PayPal dashboard</a>{/if}
-              <button type="button" class="crm-ui-button-secondary" on:click={() => confirm('Disconnect ' + (provider === 'stripe' ? 'Stripe' : 'PayPal'), '/' + provider + '/connect/account', { auditReason }, 'DELETE')}>Disconnect</button>
-            {:else}
-              <button type="button" class="crm-ui-button-primary" disabled={saving} on:click={() => openProvider(provider)}>Connect</button>
-            {/if}
-          </div>
-        </li>
+  <section class="stripe-setup" aria-labelledby="stripe-payment-setup-title">
+    <h2 id="stripe-payment-setup-title">Payment setup</h2>
+    {#if stripeState}
+      <div class="stripe-setup-grid">
+        <button type="button" class="stripe-tile" disabled={loading || saving}
+          on:click={openStripeGuide}>
+          <span class="stripe-tile-top">
+            <span class="stripe-tile-icon"><Icon name="financials" /></span>
+            <Icon name="chevronRight" size={16} />
+          </span>
+          <strong>{stripeAction}</strong>
+          <span class="stripe-tile-status">{stripeLabel}</span>
+        </button>
+      </div>
+      {#if stripeState.connected}
+        <button type="button" class="stripe-manage" disabled={loading || saving}
+          on:click={() => confirm('Disconnect Stripe', '/stripe/connect/account', { auditReason }, 'DELETE')}>Disconnect Stripe</button>
       {/if}
-    {/each}
-  </ul>
+    {/if}
+  </section>
+
+  {#if providerState.paypal && providerState.paypal.available !== false}
+    {@const state = providerState.paypal}
+    <section class="paypal-panel" aria-label="PayPal">
+      <div><h3 class="font-semibold">PayPal</h3><p class="text-sm text-gray-600">{state.connected ? 'Connected' : 'Not connected'}</p></div>
+      <div class="flex flex-wrap gap-2">
+        {#if state.connected}
+          <a class="crm-ui-button-secondary" href={state.environment === 'sandbox'
+            ? 'https://www.sandbox.paypal.com/businessmanage/account/aboutBusiness'
+            : 'https://www.paypal.com/businessmanage/account/aboutBusiness'} target="_blank" rel="noopener noreferrer">PayPal dashboard</a>
+          <button type="button" class="crm-ui-button-secondary"
+            on:click={() => confirm('Disconnect PayPal', '/paypal/connect/account', { auditReason }, 'DELETE')}>Disconnect PayPal</button>
+        {:else}
+          <button type="button" class="crm-ui-button-primary" disabled={saving} on:click={() => openProvider('paypal')}>Connect PayPal</button>
+        {/if}
+      </div>
+    </section>
+  {/if}
+
+  {#if stripeGuideOpen}
+    <AdminFormDialog title={stripeAction} titleId="finance-stripe-onboarding-title" onClose={closeStripeGuide} busy={saving} branded aboveWorkspace>
+      <div class="stripe-guide">
+        <span class="stripe-tile-icon"><Icon name="financials" /></span>
+        <h3>Stripe payout account</h3>
+        {#if stripeReady}
+          <p>Stripe payouts for <strong>{$tenantNamesStore[tenantId] || 'your program'}</strong> use this account.</p>
+        {:else}
+          <p>Connect the account that receives Stripe payouts for <strong>{$tenantNamesStore[tenantId] || 'your program'}</strong>.</p>
+        {/if}
+        {#if stripeActionError}<p class="crm-ui-danger" role="alert">{stripeActionError}</p>{/if}
+      </div>
+      <svelte:fragment slot="footer">
+        <button type="button" class="crm-auth-button-secondary" disabled={saving} on:click={closeStripeGuide}>Cancel</button>
+        <button type="button" class="crm-auth-button-primary" disabled={saving} on:click={() => openProvider('stripe', stripeReady)}>
+          {saving ? 'Opening Stripe…' : stripeReady ? 'Open Stripe dashboard' : 'Continue to Stripe'}
+        </button>
+      </svelte:fragment>
+    </AdminFormDialog>
+  {/if}
 {:else if section === 'plans'}
   <section>
     <div class="flex flex-wrap justify-between gap-2"><h3 class="font-semibold">Subscription plans</h3><button type="button" class="crm-ui-button-primary" on:click={() => editPlan(null)}>New subscription plan</button></div>
@@ -312,3 +391,55 @@
     <button type="button" class="crm-ui-button-primary" disabled={saving} on:click={submit}>{saving ? 'Submitting…' : 'Confirm'}</button>
   </div>
 </dialog>
+
+<style>
+  .provider-note {
+    margin-block: 8px;
+    padding: 10px 14px;
+    border-radius: var(--crm-button-radius, 10px);
+    background: var(--crm-surface, #fff);
+    color: var(--crm-text, #172536);
+  }
+  .stripe-setup h2 { margin-bottom: 10px; color: #fff; font-size: 18px; font-weight: 700; }
+  .stripe-setup-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .stripe-tile {
+    display: grid;
+    align-content: start;
+    min-width: 0;
+    padding: 18px;
+    border: 1px solid #e5e7eb;
+    border-radius: 20px;
+    background: rgb(255 255 255 / 97%);
+    color: #172536;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+  .stripe-tile-top { display: flex; justify-content: space-between; align-items: start; gap: 6px; margin-bottom: 14px; color: var(--crm-brand-link); }
+  .stripe-tile-icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: var(--crm-brand-surface); color: var(--crm-brand-link); }
+  .stripe-tile strong { font-size: clamp(17px, 4vw, 21.6px); line-height: 1.25; font-weight: 650; }
+  .stripe-tile-status { margin-top: 4px; color: #4b5563; font-size: 14px; }
+  .stripe-tile:hover:not(:disabled) { background: #fff; border-color: var(--crm-brand-border); }
+  .stripe-manage { min-height: 44px; padding-inline: 3px; color: #fff; font-size: 14px; font-weight: 650; }
+  .stripe-manage:hover { text-decoration: underline; }
+  .paypal-panel {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    margin-top: 14px;
+    padding: 12px 16px;
+    border: 1px solid var(--crm-border, #e2e8f0);
+    border-radius: 16px;
+    background: var(--crm-surface, #fff);
+    color: var(--crm-text, #172536);
+  }
+  .stripe-guide { display: grid; gap: 8px; }
+  .stripe-guide h3 { font-size: 17px; font-weight: 700; }
+  .stripe-guide p { font-size: 14px; }
+  @media (min-width: 900px) { .stripe-setup-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  @media (prefers-reduced-motion: no-preference) {
+    .stripe-tile { transition: transform 120ms ease; }
+    .stripe-tile:active:not(:disabled) { transform: scale(.98); }
+  }
+</style>

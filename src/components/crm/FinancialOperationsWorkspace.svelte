@@ -37,12 +37,12 @@
 
   let activeView: WorkspaceView = 'overview';
   const setupSections = [
+    { id: 'providers', label: 'Payment account', icon: 'financials' },
     { id: 'pricing', label: 'Season & team pricing', icon: 'teams' },
-    { id: 'providers', label: 'Payment providers', icon: 'financials' },
     { id: 'plans', label: 'Subscription plans', icon: 'documents' },
     { id: 'operations', label: 'Operations', icon: 'activity' },
   ] as const;
-  let setupSection: (typeof setupSections)[number]['id'] = 'pricing';
+  let setupSection: (typeof setupSections)[number]['id'] = 'providers';
   let team = '';
   let teamMenuOpen = false;
   let teamOrder = 0;
@@ -111,6 +111,7 @@
 
   function setView(view: WorkspaceView) {
     activeView = view;
+    if (view === 'payment_setup') setupSection = 'providers';
     summaryTopic = null;
     clearSelection();
     search = '';
@@ -263,6 +264,8 @@
         {/each}
       </nav>
       {#if setupSection === 'pricing'}<BillingPackagesWorkspace />
+      {:else if setupSection === 'providers'}
+        {#key $tenantIdStore}<FinancialAdministration tenantId={$tenantIdStore} section="providers" />{/key}
       {:else}
         <div class="finance-panel p-4">
           {#key $tenantIdStore + setupSection}<FinancialAdministration tenantId={$tenantIdStore} section={setupSection} />{/key}

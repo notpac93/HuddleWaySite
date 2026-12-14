@@ -25,7 +25,7 @@ import BillingPackagesWorkspace from "../../src/components/crm/billing/BillingPa
 
 const Tested = BillingPackagesWorkspace as unknown as Component;
 
-describe("CRM payment setup", () => {
+describe("CRM season and team pricing", () => {
   beforeEach(() => {
     mocks.billingPackages.mockReset().mockResolvedValue([]);
     mocks.saveBillingPackage
@@ -35,13 +35,13 @@ describe("CRM payment setup", () => {
 
   it("shows validation in the branded dialog and returns focus on close", async () => {
     render(Tested);
-    const add = screen.getByRole("button", { name: "Add payment setup" });
+    const add = screen.getByRole("button", { name: "Add pricing" });
     add.focus();
     await fireEvent.click(add);
-    const dialog = screen.getByRole("dialog", { name: "Add payment setup" });
-    const title = screen.getByRole("heading", { name: "Add payment setup" });
+    const dialog = screen.getByRole("dialog", { name: "Add pricing" });
+    const title = screen.getByRole("heading", { name: "Add pricing" });
     await waitFor(() => expect(title).toHaveFocus());
-    await fireEvent.click(screen.getByRole("button", { name: "Save payment setup" }));
+    await fireEvent.click(screen.getByRole("button", { name: "Save pricing" }));
     expect(screen.getByRole("alert")).toHaveTextContent("Add a clear name and a valid amount.");
     expect(mocks.saveBillingPackage).not.toHaveBeenCalled();
     await fireEvent.keyDown(title, { key: "Escape" });
@@ -51,9 +51,9 @@ describe("CRM payment setup", () => {
 
   it("saves an explicit season split-payment choice with exact terms and no visible IDs", async () => {
     render(Tested);
-    await screen.findByText("No season or team payment setup has been added.");
+    await screen.findByText("No pricing has been added.");
     await fireEvent.click(
-      screen.getByRole("button", { name: "Add payment setup" }),
+      screen.getByRole("button", { name: "Add pricing" }),
     );
     await fireEvent.input(screen.getByLabelText("Name"), {
       target: { value: "Fall registration" },
@@ -75,7 +75,7 @@ describe("CRM payment setup", () => {
     expect(screen.getByText(/Payment 3: \$333\.34 · due 2 months after enrollment \(final payment\)/)).toBeVisible();
     expect(screen.queryByText("season-secret")).toBeNull();
     await fireEvent.click(
-      screen.getByRole("button", { name: "Save payment setup" }),
+      screen.getByRole("button", { name: "Save pricing" }),
     );
     await waitFor(() =>
       expect(mocks.saveBillingPackage).toHaveBeenCalledTimes(1),

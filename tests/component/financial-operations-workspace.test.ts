@@ -4,6 +4,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   financialOverview: vi.fn(),
+  financialOperation: vi.fn(),
+  stripeConnectStatus: vi.fn(),
+  stripeConnectAccountLink: vi.fn(),
   refundTransaction: vi.fn(),
   billingPackages: vi.fn().mockResolvedValue([]),
 }));
@@ -11,6 +14,7 @@ vi.mock('../../src/lib/authStore', async () => {
   const { writable } = await import('svelte/store');
   return {
     tenantIdStore: writable('tenant-a'),
+    tenantNamesStore: writable({ 'tenant-a': 'Demo Program' }),
     activeTenantRole: writable('owner'),
   };
 });
@@ -69,6 +73,9 @@ function overview(complete = true) {
 describe('dedicated CRM financial operations', () => {
   beforeEach(() => {
     window.history.replaceState({}, '', '/');
+    mocks.stripeConnectStatus.mockReset().mockResolvedValue({ connected: false });
+    mocks.stripeConnectAccountLink.mockReset().mockResolvedValue({ onboardingUrl: 'https://example.test/stripe' });
+    mocks.financialOperation.mockReset().mockResolvedValue({ available: false });
     mocks.financialOverview.mockReset().mockResolvedValue(overview());
     mocks.billingPackages.mockResolvedValue([]);
     mocks.refundTransaction.mockReset().mockResolvedValue({ success: true });
@@ -257,12 +264,39 @@ describe('dedicated CRM financial operations', () => {
     await waitFor(() => expect(mocks.financialOverview).not.toHaveBeenCalled());
   });
 
-  it('switches to payment setup without mixing it into ledger rows', async () => {
+  it('opens tenant Stripe setup and only requests an account link when the owner continues', async () => {
     render(Tested);
     await screen.findByRole('heading', { name: 'Overview' });
     await fireEvent.click(screen.getByRole('button', { name: 'Payment setup' }));
     expect(await screen.findByRole('heading', { name: 'Payment setup' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Add payment setup' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Payment account' })).toHaveAttribute('aria-current', 'page');
+    await fireEvent.click(await screen.findByRole('button', { name: /^Connect Stripe/ }));
+    const setup = screen.getByRole('dialog', { name: 'Connect Stripe' });
+    expect(within(setup).getByText('Demo Program')).toBeVisible();
+    expect(mocks.stripeConnectAccountLink).not.toHaveBeenCalled();
+    await fireEvent.click(within(setup).getByRole('button', { name: 'Continue to Stripe' }));
+    expect(mocks.stripeConnectAccountLink).toHaveBeenCalledTimes(1);
+    expect(mocks.stripeConnectAccountLink).toHaveBeenCalledWith('tenant-a', expect.any(String));
+    expect(await within(setup).findByRole('alert')).toHaveTextContent('Stripe could not be opened.');
+    await fireEvent.click(within(setup).getByRole('button', { name: 'Cancel' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Season & team pricing' }));
+    expect(await screen.findByRole('heading', { name: 'Season & team pricing' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Add pricing' })).toBeVisible();
+  });
+
+  it('rechecks the linked Stripe account on return and offers setup or dashboard by status', async () => {
+    window.history.replaceState({}, '', '/?financeView=payment_setup');
+    mocks.stripeConnectStatus.mockResolvedValueOnce({ connected: true, chargesEnabled: true, payoutsEnabled: false });
+    render(Tested);
+    expect(await screen.findByRole('button', { name: /^Finish Stripe setup/ })).toBeVisible();
+    mocks.stripeConnectStatus.mockResolvedValue({
+      connected: true, detailsSubmitted: true, chargesEnabled: true, payoutsEnabled: true,
+    });
+    await fireEvent.focus(window);
+    await fireEvent.click(await screen.findByRole('button', { name: /^Stripe dashboard/ }));
+    const connected = screen.getByRole('dialog', { name: 'Stripe dashboard' });
+    expect(within(connected).getByRole('button', { name: 'Open Stripe dashboard' })).toBeVisible();
+    expect(mocks.stripeConnectAccountLink).not.toHaveBeenCalled();
   });
 
   it('opens a full record and preserves the list search when going back', async () => {

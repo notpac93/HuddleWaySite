@@ -2979,11 +2979,12 @@ export class BackendApi {
   stripeConnectStatus(tenantId: string) {
     return this.send<{
       connected: boolean;
-      stripeAccountId: string | null;
-      detailsSubmitted: boolean;
-      chargesEnabled: boolean;
-      payoutsEnabled: boolean;
-      requirementsDueCount: number;
+      stripeAccountId?: string | null;
+      detailsSubmitted?: boolean;
+      chargesEnabled?: boolean;
+      payoutsEnabled?: boolean;
+      requirementsDueCount?: number;
+      reconnectRequired?: boolean;
     }>("/stripe/connect/status", { query: { tenantId } });
   }
 

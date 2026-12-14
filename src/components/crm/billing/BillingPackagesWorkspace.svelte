@@ -109,7 +109,7 @@
       packages = result;
     } catch {
       if ($tenantIdStore !== tenantId || generation !== loadGeneration) return;
-      loadError = 'Payment setup could not be loaded.';
+      loadError = 'Pricing could not be loaded.';
     } finally {
       if ($tenantIdStore === tenantId && generation === loadGeneration) loading = false;
     }
@@ -221,7 +221,7 @@
     } catch (error) {
       saveError = error instanceof BackendApiError
         ? error.message
-        : 'Payment setup could not be saved.';
+        : 'Pricing could not be saved.';
     } finally {
       saving = false;
     }
@@ -232,15 +232,15 @@
 
 <section class="payment-package-panel" aria-labelledby="payment-setup-title">
   <header class="payment-package-toolbar">
-    <h2 id="payment-setup-title">Payment setup</h2>
+    <h2 id="payment-setup-title">Season &amp; team pricing</h2>
     <button type="button" class="crm-auth-button-primary package-add"
       disabled={$seasonsStore.length === 0 && $teamsStore.length === 0}
       on:click={() => openEditor()}>
-      <Icon name="plus" size={16} /> Add payment setup
+      <Icon name="plus" size={16} /> Add pricing
     </button>
   </header>
   {#if loading}
-    <p class="payment-package-status" role="status">Loading payment setup…</p>
+    <p class="payment-package-status" role="status">Loading pricing…</p>
   {:else if loadError}
     <div class="payment-package-status crm-ui-danger" role="alert">
       {loadError}
@@ -248,7 +248,7 @@
     </div>
   {:else if packages.length === 0}
     <p class="payment-package-status">{$seasonsStore.length || $teamsStore.length
-      ? 'No season or team payment setup has been added.'
+      ? 'No pricing has been added.'
       : 'Create a season or team first.'}</p>
   {:else}
     <div>
@@ -272,7 +272,7 @@
 {/snippet}
 
 {#if editorOpen}
-  <AdminFormDialog title={editing ? 'Edit payment setup' : 'Add payment setup'}
+  <AdminFormDialog title={editing ? 'Edit pricing' : 'Add pricing'}
     titleId="package-editor-title" onClose={closeEditor} busy={saving} branded aboveWorkspace wide>
     <form id="payment-package-form" class="admin-form-fields package-fields" aria-busy={saving} on:submit|preventDefault={savePackage}>
       <label class="admin-form-field">
@@ -408,7 +408,7 @@
         {#if saveError}<p class="crm-ui-danger" role="alert">{saveError}</p>{/if}
         <div class="payment-form-actions">
           <button type="button" class="crm-auth-button-secondary" disabled={saving} on:click={closeEditor}>Cancel</button>
-          <button type="submit" class="crm-auth-button-primary" form="payment-package-form" disabled={saving}>{saving ? 'Saving…' : 'Save payment setup'}</button>
+          <button type="submit" class="crm-auth-button-primary" form="payment-package-form" disabled={saving}>{saving ? 'Saving…' : 'Save pricing'}</button>
         </div>
       </div>
     </svelte:fragment>
