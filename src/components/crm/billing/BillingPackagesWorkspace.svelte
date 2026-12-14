@@ -9,13 +9,24 @@
     type BillingPackageRecord,
   } from '../../../lib/api/BackendApi';
   import { seasonsStore, teamsStore } from '../../../lib/services/DataStore';
+  import AdminFormDialog from '../ui/AdminFormDialog.svelte';
+  import Icon from '../ui/Icon.svelte';
+
+  const scopeOptions = [
+    { value: 'season', label: 'Season' },
+    { value: 'team', label: 'Team' },
+    { value: 'combined', label: 'Season + team' },
+  ] as const;
+  const paymentOptions = [
+    { value: 'pay_in_full', label: 'Pay in full only' },
+    { value: 'installments', label: 'Allow split payments' },
+  ] as const;
 
   let loadGeneration = 0;
   onDestroy(() => { loadGeneration += 1; });
   let packages: BillingPackageRecord[] = [];
   let loading = true;
   let loadError = '';
-  let requestId = '';
   let editorOpen = false;
   let editing: BillingPackageRecord | null = null;
   let saving = false;
@@ -92,15 +103,13 @@
     if (!tenantId) { loading = false; return; }
     if (!silent) loading = true;
     loadError = '';
-    requestId = '';
     try {
       const result = await billingOperationsApi.billingPackages(tenantId);
       if ($tenantIdStore !== tenantId || generation !== loadGeneration) return;
       packages = result;
-    } catch (error) {
+    } catch {
       if ($tenantIdStore !== tenantId || generation !== loadGeneration) return;
       loadError = 'Payment setup could not be loaded.';
-      requestId = error instanceof BackendApiError ? error.requestId || '' : '';
     } finally {
       if ($tenantIdStore === tenantId && generation === loadGeneration) loading = false;
     }
@@ -132,6 +141,10 @@
     active = record?.active !== false;
     saveError = '';
     editorOpen = true;
+  }
+
+  function closeEditor() {
+    if (!saving) editorOpen = false;
   }
 
   function sourceName(kind: 'season' | 'team', id: string) {
@@ -217,60 +230,267 @@
   onMount(() => registerLiveRefresh(() => !loading && !editorOpen && !saving ? loadPackages(true) : undefined));
 </script>
 
-<section class="rounded-xl border border-gray-200 bg-white shadow-sm" aria-labelledby="payment-setup-title">
-  <header class="flex flex-col gap-3 border-b border-gray-200 p-4 sm:flex-row sm:items-center sm:justify-between">
-    <div>
-      <h2 id="payment-setup-title" class="text-lg font-semibold text-gray-950">Payment setup</h2>
-      <p class="mt-1 text-sm text-gray-600">Set season and team costs, then choose whether families may pay in full or split the total.</p>
-    </div>
-    <button type="button" class="crm-ui-button-primary" disabled={$seasonsStore.length === 0 && $teamsStore.length === 0} title={$seasonsStore.length === 0 && $teamsStore.length === 0 ? 'Create a season or team before adding payment setup.' : undefined} on:click={() => openEditor()}>Add payment setup</button>
+<section class="payment-package-panel" aria-labelledby="payment-setup-title">
+  <header class="payment-package-toolbar">
+    <h2 id="payment-setup-title">Payment setup</h2>
+    <button type="button" class="crm-auth-button-primary package-add"
+      disabled={$seasonsStore.length === 0 && $teamsStore.length === 0}
+      on:click={() => openEditor()}>
+      <Icon name="plus" size={16} /> Add payment setup
+    </button>
   </header>
   {#if loading}
-    <p class="p-6 text-sm text-gray-600" role="status">Loading payment setup…</p>
+    <p class="payment-package-status" role="status">Loading payment setup…</p>
   {:else if loadError}
-    <div class="m-4 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800" role="alert">
+    <div class="payment-package-status crm-ui-danger" role="alert">
       {loadError}
-      <button type="button" class="mt-3 crm-ui-button-secondary bg-white" on:click={() => loadPackages()}>Retry</button>
+      <button type="button" class="crm-ui-button-secondary" on:click={() => loadPackages()}>Retry</button>
     </div>
   {:else if packages.length === 0}
-    <div class="p-6 text-sm text-gray-600"><p>No season or team payment setup has been added.</p>{#if $seasonsStore.length === 0 && $teamsStore.length === 0}<p class="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900">Create a season or team first so every payment setup has a valid offering scope.</p>{:else if $seasonsStore.length === 0}<p class="mt-2 rounded-lg border border-blue-200 bg-blue-50 p-3 text-blue-900">Season pricing remains unavailable until a season exists. You can still create team-scoped pricing.</p>{/if}</div>
+    <p class="payment-package-status">{$seasonsStore.length || $teamsStore.length
+      ? 'No season or team payment setup has been added.'
+      : 'Create a season or team first.'}</p>
   {:else}
-    <div class="divide-y divide-gray-100">
+    <div>
       {#each packages as record (record.id)}
-        <article class="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <article class="payment-package-toolbar">
           <div>
-            <h3 class="font-semibold text-gray-950">{record.name}</h3>
+            <h3 class="font-semibold">{record.name}</h3>
             <p class="mt-1 text-sm text-gray-600">
               {money(record.totalCents)} · {record.paymentTerms?.mode === 'installments' ? `${record.paymentTerms.installmentCount} payments` : 'Pay in full only'} · {record.active ? 'Active' : 'Inactive'}
             </p>
           </div>
-          <button type="button" class="crm-ui-button-secondary bg-white" on:click={() => openEditor(record)}>Edit</button>
+          <button type="button" class="crm-ui-button-secondary" on:click={() => openEditor(record)}>Edit</button>
         </article>
       {/each}
     </div>
   {/if}
 </section>
 
+{#snippet selectArrow()}
+  <Icon name="chevronDown" size={16} />
+{/snippet}
+
 {#if editorOpen}
-  <div class="fixed inset-0 z-50 flex items-center justify-center crm-modal-scrim p-3" role="presentation">
-    <div class="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-xl crm-modal-surface shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="package-editor-title">
-      <header class="border-b border-gray-200 p-5">
-        <h2 id="package-editor-title" class="text-xl font-semibold text-gray-950">{editing ? 'Edit payment setup' : 'Add payment setup'}</h2>
-        <p class="mt-1 text-sm text-gray-600">Only information families and program staff need is shown here.</p>
-      </header>
-      <div class="space-y-5 p-5">
-        <label class="block"><span class="crm-ui-label">Name</span><input class="crm-ui-input mt-1" bind:value={name} maxlength="120" placeholder="Fall season and team fee" /></label>
-        <fieldset><legend class="crm-ui-label">Cost applies to</legend><div class="mt-2 grid gap-2 sm:grid-cols-3">{#each [['season','Season'],['team','Team'],['combined','Season + team']] as option}<label class="rounded-lg border border-gray-200 p-3 text-sm"><input type="radio" bind:group={packageKind} value={option[0]} /> <span class="ml-1">{option[1]}</span></label>{/each}</div></fieldset>
-        {#if ['season', 'combined'].includes(packageKind)}<div class="grid gap-3 sm:grid-cols-2"><label><span class="crm-ui-label">Season</span><select class="crm-ui-input mt-1" bind:value={seasonId}><option value="">Choose season</option>{#each $seasonsStore as season}<option value={season.id}>{season.name || season.title || 'Unnamed season'}</option>{/each}</select></label><label><span class="crm-ui-label">Season amount</span><input class="crm-ui-input mt-1" inputmode="decimal" bind:value={seasonAmount} placeholder="1000.00" /></label></div>{/if}
-        {#if ['team', 'combined'].includes(packageKind)}<div class="grid gap-3 sm:grid-cols-2"><label><span class="crm-ui-label">Team</span><select class="crm-ui-input mt-1" bind:value={teamId}><option value="">Choose team</option>{#each $teamsStore as team}<option value={team.id}>{team.name || team.title || 'Unnamed team'}</option>{/each}</select></label><label><span class="crm-ui-label">Team amount</span><input class="crm-ui-input mt-1" inputmode="decimal" bind:value={teamAmount} placeholder="250.00" /></label></div>{/if}
-        <fieldset><legend class="crm-ui-label">How families may pay</legend><div class="mt-2 grid gap-2 sm:grid-cols-2"><label class="rounded-lg border border-gray-200 p-3 text-sm"><input type="radio" bind:group={paymentMode} value="pay_in_full" /> <span class="ml-1 font-medium">Pay in full only</span></label><label class="rounded-lg border border-gray-200 p-3 text-sm"><input type="radio" bind:group={paymentMode} value="installments" /> <span class="ml-1 font-medium">Allow split payments</span></label></div></fieldset>
-        {#if paymentMode === 'installments'}<div class="grid gap-3 sm:grid-cols-2"><label><span class="crm-ui-label">Number of payments</span><select class="crm-ui-input mt-1" bind:value={installmentCount}>{#each Array.from({length: 11}, (_, i) => i + 2) as count}<option value={count}>{count}</option>{/each}</select></label><label><span class="crm-ui-label">Frequency</span><select class="crm-ui-input mt-1" bind:value={cadence}><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></label></div>{/if}
-        {#if installmentAmounts.length > 0}<div class="rounded-lg border border-[var(--crm-brand-border)] bg-[var(--crm-brand-surface)] p-4 text-[var(--crm-on-brand-surface)]"><p class="font-semibold">Family payment preview · {money(totalCents)} total</p><p class="mt-1 text-xs">Dates are calculated from each family’s enrollment date.</p><ol class="mt-2 grid gap-1 text-sm">{#each installmentAmounts as amount, index}<li>Payment {index + 1}: {money(amount)} · {paymentMode === 'pay_in_full' ? 'due at enrollment' : installmentTiming(index, installmentAmounts.length)}</li>{/each}</ol></div>{/if}
-        <div class="grid gap-3 sm:grid-cols-2"><label><span class="crm-ui-label">Cancellation information</span><textarea class="crm-ui-input mt-1 min-h-24" bind:value={cancellationPolicy} maxlength="4000"></textarea></label><label><span class="crm-ui-label">Refund information</span><textarea class="crm-ui-input mt-1 min-h-24" bind:value={refundPolicy} maxlength="4000"></textarea></label></div>
-        <details class="rounded-lg border border-gray-200 p-4"><summary class="cursor-pointer font-medium text-gray-900">More payment options</summary><div class="mt-4 space-y-3"><label class="block"><span class="crm-ui-label">Processing fees</span><select class="crm-ui-input mt-1" bind:value={feeHandling}><option value="organization_pays">Organization pays</option><option value="registrant_pays">Registrant pays</option></select></label><label class="flex gap-2 text-sm"><input type="checkbox" bind:checked={cashAccepted} /> Accept cash payments</label><label class="flex gap-2 text-sm"><input type="checkbox" bind:checked={discountsEnabled} /> Allow discounts</label><label class="flex gap-2 text-sm"><input type="checkbox" bind:checked={active} /> Available for new offers</label></div></details>
-        {#if saveError}<p class="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800" role="alert">{saveError}</p>{/if}
+  <AdminFormDialog title={editing ? 'Edit payment setup' : 'Add payment setup'}
+    titleId="package-editor-title" onClose={closeEditor} busy={saving} branded aboveWorkspace wide>
+    <form id="payment-package-form" class="admin-form-fields package-fields" aria-busy={saving} on:submit|preventDefault={savePackage}>
+      <label class="admin-form-field">
+        <span>Name</span>
+        <input bind:value={name} maxlength="120" placeholder="Fall season and team fee" />
+      </label>
+
+      <fieldset>
+        <legend class="crm-ui-label">Cost applies to</legend>
+        <div class="payment-options scope-options">
+          {#each scopeOptions as option (option.value)}
+            <label class="payment-choice">
+              <input type="radio" bind:group={packageKind} value={option.value} />
+              <span>{option.label}</span>
+            </label>
+          {/each}
+        </div>
+      </fieldset>
+
+      {#if ['season', 'combined'].includes(packageKind)}
+        <div class="admin-form-pair payment-amount-pair">
+          <label class="admin-form-field">
+            <span>Season</span>
+            <span class="payment-select">
+              <select bind:value={seasonId}>
+                <option value="">Choose season</option>
+                {#each $seasonsStore as season}<option value={season.id}>{season.name || season.title || 'Unnamed season'}</option>{/each}
+              </select>
+              {@render selectArrow()}
+            </span>
+          </label>
+          <label class="admin-form-field">
+            <span>Season amount</span>
+            <input inputmode="decimal" bind:value={seasonAmount} placeholder="1,000.00" />
+          </label>
+        </div>
+      {/if}
+      {#if ['team', 'combined'].includes(packageKind)}
+        <div class="admin-form-pair payment-amount-pair">
+          <label class="admin-form-field">
+            <span>Team</span>
+            <span class="payment-select">
+              <select bind:value={teamId}>
+                <option value="">Choose team</option>
+                {#each $teamsStore as team}<option value={team.id}>{team.name || team.title || 'Unnamed team'}</option>{/each}
+              </select>
+              {@render selectArrow()}
+            </span>
+          </label>
+          <label class="admin-form-field">
+            <span>Team amount</span>
+            <input inputmode="decimal" bind:value={teamAmount} placeholder="250.00" />
+          </label>
+        </div>
+      {/if}
+
+      <fieldset>
+        <legend class="crm-ui-label">How families may pay</legend>
+        <div class="payment-options">
+          {#each paymentOptions as option (option.value)}
+            <label class="payment-choice">
+              <input type="radio" bind:group={paymentMode} value={option.value} />
+              <span>{option.label}</span>
+            </label>
+          {/each}
+        </div>
+      </fieldset>
+
+      {#if paymentMode === 'installments'}
+        <div class="admin-form-pair">
+          <label class="admin-form-field">
+            <span>Number of payments</span>
+            <span class="payment-select">
+              <select bind:value={installmentCount}>
+                {#each Array.from({length: 11}, (_, i) => i + 2) as count}<option value={count}>{count}</option>{/each}
+              </select>
+              {@render selectArrow()}
+            </span>
+          </label>
+          <label class="admin-form-field">
+            <span>Frequency</span>
+            <span class="payment-select">
+              <select bind:value={cadence}><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select>
+              {@render selectArrow()}
+            </span>
+          </label>
+        </div>
+      {/if}
+
+      {#if installmentAmounts.length > 0}
+        <div class="payment-preview">
+          <h3>Family payment preview <span>{money(totalCents)} total</span></h3>
+          <ol>
+            {#each installmentAmounts as amount, index}
+              <li>Payment {index + 1}: {money(amount)} · {paymentMode === 'pay_in_full' ? 'due at enrollment' : installmentTiming(index, installmentAmounts.length)}</li>
+            {/each}
+          </ol>
+        </div>
+      {/if}
+
+      <div class="admin-form-pair payment-policy-pair">
+        <label class="admin-form-field">
+          <span>Cancellation information</span>
+          <textarea rows="2" bind:value={cancellationPolicy} maxlength="4000"></textarea>
+        </label>
+        <label class="admin-form-field">
+          <span>Refund information</span>
+          <textarea rows="2" bind:value={refundPolicy} maxlength="4000"></textarea>
+        </label>
       </div>
-      <footer class="flex justify-end gap-2 border-t border-gray-200 p-4"><button type="button" class="crm-ui-button-secondary bg-white" disabled={saving} on:click={() => editorOpen = false}>Cancel</button><button type="button" class="crm-ui-button-primary" disabled={saving} on:click={savePackage}>{saving ? 'Saving…' : 'Save payment setup'}</button></footer>
-    </div>
-  </div>
+
+      <details class="payment-more">
+        <summary>More payment options <Icon name="chevronDown" size={16} /></summary>
+        <div class="admin-form-fields payment-more-fields">
+          <label class="admin-form-field">
+            <span>Processing fees</span>
+            <span class="payment-select">
+              <select bind:value={feeHandling}>
+                <option value="organization_pays">Organization pays</option>
+                <option value="registrant_pays">Registrant pays</option>
+              </select>
+              {@render selectArrow()}
+            </span>
+          </label>
+          <label><input type="checkbox" bind:checked={cashAccepted} /> Accept cash payments</label>
+          <label><input type="checkbox" bind:checked={discountsEnabled} /> Allow discounts</label>
+          <label><input type="checkbox" bind:checked={active} /> Available for new offers</label>
+        </div>
+      </details>
+    </form>
+    <svelte:fragment slot="footer">
+      <div class="payment-form-footer">
+        {#if saveError}<p class="crm-ui-danger" role="alert">{saveError}</p>{/if}
+        <div class="payment-form-actions">
+          <button type="button" class="crm-auth-button-secondary" disabled={saving} on:click={closeEditor}>Cancel</button>
+          <button type="submit" class="crm-auth-button-primary" form="payment-package-form" disabled={saving}>{saving ? 'Saving…' : 'Save payment setup'}</button>
+        </div>
+      </div>
+    </svelte:fragment>
+  </AdminFormDialog>
 {/if}
+
+<style>
+  .payment-package-panel {
+    border: 1px solid var(--crm-border, #e2e8f0);
+    border-radius: 16px;
+    background: var(--crm-surface, #fff);
+    color: var(--crm-text, #172536);
+    box-shadow: 0 4px 12px #071a3726;
+    overflow-wrap: anywhere;
+  }
+  .payment-package-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 16px;
+  }
+  .payment-package-toolbar h2 { font-size: 18px; font-weight: 700; }
+  article.payment-package-toolbar, .payment-package-status {
+    border-top: 1px solid var(--crm-border, #e2e8f0);
+  }
+  .payment-package-status { padding: 12px 16px; color: #4b5563; font-size: 14px; }
+  .payment-package-status[role="alert"] { color: var(--portal-color-danger-text, #991b1b); }
+  .package-add { width: auto; gap: 6px; }
+  .package-fields { gap: 14px; }
+  .payment-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 6px; }
+  .scope-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .payment-choice {
+    display: grid;
+    place-items: center;
+    position: relative;
+    min-height: 44px;
+    padding: 6px;
+    border: 1px solid color-mix(in srgb, var(--crm-brand-primary) 22%, white);
+    border-radius: var(--crm-button-radius, 10px);
+    font-size: 14px;
+    font-weight: 600;
+    text-align: center;
+    cursor: pointer;
+  }
+  .payment-choice:has(:checked) { border-color: var(--crm-brand-link); background: var(--crm-brand-surface); color: var(--crm-on-brand-surface); }
+  .payment-choice:has(:focus-visible) { outline: 2px solid var(--crm-brand-focus); outline-offset: 2px; }
+  .payment-choice input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  .payment-amount-pair { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 10px; }
+  .payment-select { display: grid; align-items: center; min-width: 0; }
+  .payment-select select { grid-area: 1 / 1; appearance: none; padding-inline-end: 32px; }
+  .payment-select :global(svg) { grid-area: 1 / 1; justify-self: end; margin-inline-end: 12px; color: var(--crm-brand-link); pointer-events: none; }
+  textarea { resize: vertical; }
+  .payment-preview {
+    border-radius: var(--crm-button-radius, 10px);
+    padding: 10px 12px;
+    background: var(--crm-brand-surface);
+    color: var(--crm-on-brand-surface);
+    font-size: 14px;
+  }
+  .payment-preview h3 { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; font-weight: 700; }
+  .payment-preview ol { margin-top: 5px; }
+  .payment-preview li { padding-block: 3px; }
+  .payment-more { border-top: 1px solid var(--crm-border, #e2e8f0); }
+  .payment-more summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 44px;
+    color: var(--crm-brand-link);
+    font-size: 14px;
+    font-weight: 650;
+    cursor: pointer;
+  }
+  .payment-more summary::-webkit-details-marker { display: none; }
+  .payment-more[open] summary :global(svg) { transform: rotate(180deg); }
+  .payment-more-fields { gap: 10px; font-size: 14px; }
+  .payment-form-footer { display: grid; gap: 8px; width: 100%; }
+  .payment-form-actions { display: flex; justify-content: flex-end; gap: 10px; }
+  .payment-form-actions button { width: auto; }
+  @media (max-width: 600px) { .payment-form-actions button { flex: 1; } }
+  @media (max-width: 420px) { .payment-policy-pair { grid-template-columns: minmax(0, 1fr); } }
+</style>

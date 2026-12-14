@@ -2,6 +2,7 @@
   import { visibleFinancialTotal } from '../../lib/services/financialAmounts';
   import { financialTeam } from '../../lib/services/financialExports';
   import BrandedWorkspace from './ui/BrandedWorkspace.svelte';
+  import Icon from './ui/Icon.svelte';
   import FinancialPaymentSummary from './billing/FinancialPaymentSummary.svelte';
   import FinancialSummaryBreakdown from './billing/FinancialSummaryBreakdown.svelte';
   import { financialSummaryTopicLabel, type FinancialSummaryTopic } from './billing/financialSummaryTopics';
@@ -35,7 +36,13 @@
   ];
 
   let activeView: WorkspaceView = 'overview';
-  let setupSection: 'pricing' | 'providers' | 'operations' | 'plans' = 'pricing';
+  const setupSections = [
+    { id: 'pricing', label: 'Season & team pricing', icon: 'teams' },
+    { id: 'providers', label: 'Payment providers', icon: 'financials' },
+    { id: 'plans', label: 'Subscription plans', icon: 'documents' },
+    { id: 'operations', label: 'Operations', icon: 'activity' },
+  ] as const;
+  let setupSection: (typeof setupSections)[number]['id'] = 'pricing';
   let team = '';
   let teamMenuOpen = false;
   let teamOrder = 0;
@@ -246,17 +253,21 @@
     {#if !ownerAuthorized || !$tenantIdStore}
       <div class="finance-panel p-4" role="alert"><strong>Owner permission required</strong><p>Financial records are available only to organization owners.</p></div>
     {:else if activeView === 'payment_setup'}
-      <div class="finance-panel p-4">
-        <div class="mb-4 flex flex-wrap gap-2" aria-label="Payment setup views">
-          {#each [{ id: 'pricing', label: 'Payment setup' }, { id: 'providers', label: 'Payment providers' }, { id: 'plans', label: 'Subscription plans' }, { id: 'operations', label: 'Operations' }] as option}
-            <button type="button" class="crm-ui-button-secondary" aria-pressed={setupSection === option.id} on:click={() => setupSection = option.id as typeof setupSection}>{option.label}</button>
-          {/each}
-        </div>
-        {#if setupSection === 'pricing'}<BillingPackagesWorkspace />
-        {:else}
+      <nav class="setup-navigation" aria-label="Payment setup views">
+        {#each setupSections as option (option.id)}
+          <button type="button" aria-current={setupSection === option.id ? 'page' : undefined}
+            on:click={() => setupSection = option.id}>
+            <Icon name={option.icon} size={20} />
+            <span>{option.label}</span>
+          </button>
+        {/each}
+      </nav>
+      {#if setupSection === 'pricing'}<BillingPackagesWorkspace />
+      {:else}
+        <div class="finance-panel p-4">
           {#key $tenantIdStore + setupSection}<FinancialAdministration tenantId={$tenantIdStore} section={setupSection} />{/key}
-        {/if}
-      </div>
+        </div>
+      {/if}
     {:else if loading && !operations}
       <p class="finance-panel p-4" role="status">Loading financial activity…</p>
     {:else if errorMessage && !operations}
@@ -414,6 +425,38 @@
     color: var(--crm-text, #172b40);
     box-shadow: 0 4px 12px #071a3726;
     overflow-wrap: anywhere;
+  }
+  .setup-navigation {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .setup-navigation button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 48px;
+    min-width: 0;
+    padding: 8px 10px;
+    border: 1px solid #ffffff65;
+    border-radius: var(--crm-button-radius, 10px);
+    background: color-mix(in srgb, var(--crm-workspace-background, #17386c) 70%, #000 30%);
+    color: #fff;
+    text-align: start;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .setup-navigation :global(svg) { flex: none; }
+  .setup-navigation button:hover { border-color: #fff; }
+  .setup-navigation button[aria-current] {
+    background: var(--crm-brand-surface);
+    border-color: var(--crm-brand-sidebar-active);
+    color: var(--crm-on-brand-surface);
+  }
+  .setup-navigation span { overflow-wrap: anywhere; }
+  @media (min-width: 900px) {
+    .setup-navigation { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   }
   .team-picker { margin-left: auto; }
   .finance-status { border-radius: .3rem; background: var(--crm-brand-surface); color: var(--crm-brand-link); padding: .14rem .4rem; font-size: .75rem; font-weight: 600; }

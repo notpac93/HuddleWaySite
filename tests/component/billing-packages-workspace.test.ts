@@ -33,6 +33,22 @@ describe("CRM payment setup", () => {
       .mockResolvedValue({ id: "package-secret" });
   });
 
+  it("shows validation in the branded dialog and returns focus on close", async () => {
+    render(Tested);
+    const add = screen.getByRole("button", { name: "Add payment setup" });
+    add.focus();
+    await fireEvent.click(add);
+    const dialog = screen.getByRole("dialog", { name: "Add payment setup" });
+    const title = screen.getByRole("heading", { name: "Add payment setup" });
+    await waitFor(() => expect(title).toHaveFocus());
+    await fireEvent.click(screen.getByRole("button", { name: "Save payment setup" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Add a clear name and a valid amount.");
+    expect(mocks.saveBillingPackage).not.toHaveBeenCalled();
+    await fireEvent.keyDown(title, { key: "Escape" });
+    expect(dialog).not.toBeInTheDocument();
+    await waitFor(() => expect(add).toHaveFocus());
+  });
+
   it("saves an explicit season split-payment choice with exact terms and no visible IDs", async () => {
     render(Tested);
     await screen.findByText("No season or team payment setup has been added.");

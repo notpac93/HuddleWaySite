@@ -46,10 +46,6 @@ const semanticUtilityExceptions = new Map<string, {
     reason: 'blue labels distinguish development from red production environments',
     utilities: new Set(['bg-blue-100', 'text-blue-700', 'text-blue-800']),
   }],
-  ['src/components/crm/billing/BillingPackagesWorkspace.svelte', {
-    reason: 'blue panel is an informational package configuration notice',
-    utilities: new Set(['border-blue-200', 'bg-blue-50', 'text-blue-900']),
-  }],
   ['src/components/crm/events/CreateEventForm.svelte', {
     reason: 'blue panel is an informational recurrence notice',
     utilities: new Set(['border-blue-100', 'bg-blue-50', 'text-blue-900']),
