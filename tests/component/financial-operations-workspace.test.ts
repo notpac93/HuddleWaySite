@@ -270,7 +270,7 @@ describe('dedicated CRM financial operations', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Payment setup' }));
     expect(await screen.findByRole('heading', { name: 'Payment setup' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Payment account' })).toHaveAttribute('aria-current', 'page');
-    await fireEvent.click(await screen.findByRole('button', { name: 'Stripe not connected', exact: true }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Stripe not connected' }));
     const setup = screen.getByRole('dialog', { name: 'Connect Stripe' });
     expect(within(setup).getByText('Demo Program')).toBeVisible();
     expect(mocks.stripeConnectAccountLink).not.toHaveBeenCalled();
@@ -288,7 +288,7 @@ describe('dedicated CRM financial operations', () => {
     window.history.replaceState({}, '', '/?financeView=payment_setup');
     mocks.stripeConnectStatus.mockResolvedValueOnce({ connected: true, chargesEnabled: true, payoutsEnabled: false });
     render(Tested);
-    await fireEvent.click(await screen.findByRole('button', { name: 'Stripe not connected', exact: true }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Stripe not connected' }));
     const incomplete = screen.getByRole('dialog', { name: 'Finish Stripe setup' });
     expect(within(incomplete).getByRole('button', { name: 'Continue to Stripe' })).toBeVisible();
     await fireEvent.click(within(incomplete).getByRole('button', { name: 'Cancel' }));
@@ -296,7 +296,7 @@ describe('dedicated CRM financial operations', () => {
       connected: true, detailsSubmitted: true, chargesEnabled: true, payoutsEnabled: true,
     });
     await fireEvent.focus(window);
-    await fireEvent.click(await screen.findByRole('button', { name: 'Stripe connected', exact: true }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Stripe connected' }));
     const connected = screen.getByRole('dialog', { name: 'Stripe dashboard' });
     expect(within(connected).getByRole('button', { name: 'Open Stripe dashboard' })).toBeVisible();
     expect(mocks.stripeConnectAccountLink).not.toHaveBeenCalled();
