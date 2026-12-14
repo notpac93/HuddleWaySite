@@ -15,7 +15,7 @@
 {/if}
 
 <style>
-  .section-eyebrow{display:flex;align-items:center;gap:.4rem;margin:0;color:var(--crm-brand-secondary);font-family:inherit;font-size:.65rem;font-weight:700;line-height:1.5;letter-spacing:.14em;text-transform:uppercase}
+  .section-eyebrow{display:flex;align-items:center;gap:.4rem;margin:0;color:var(--crm-workspace-eyebrow,var(--crm-brand-secondary));font-family:inherit;font-size:.65rem;font-weight:700;line-height:1.5;letter-spacing:.14em;text-transform:uppercase}
   button.section-eyebrow{position:relative;padding:0;border:0;background:transparent;cursor:pointer}
   /* Keep the compact label while providing a full touch target. */
   button.section-eyebrow::after{content:'';position:absolute;inset:-14px -8px}

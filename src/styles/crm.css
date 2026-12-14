@@ -55,6 +55,7 @@
 }
 
 .crm-workspace-backdrop {
+  --crm-workspace-eyebrow: #f1f5f9;
   background:
     radial-gradient(ellipse at 14% 12%, var(--crm-workspace-glow, #535548), transparent 45%),
     linear-gradient(135deg, var(--crm-workspace-shade, #203D59), var(--crm-workspace-background, #003366));
@@ -66,10 +67,6 @@
 
 .crm-workspace-backdrop > .crm-auth-watermark {
   filter: grayscale(1);
-}
-
-.crm-workspace-backdrop .section-eyebrow {
-  color: #f1f5f9;
 }
 
 .crm-auth-shell::before {
