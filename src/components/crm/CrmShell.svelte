@@ -277,6 +277,19 @@
     draftResolutionError = '';
   }
 
+  function handleAndroidBack() {
+    if (
+      activeTab === 'Documents'
+      && !showMore
+      && !showMobileMenu
+      && !pendingDraftAction
+      && !document.querySelector('[aria-modal="true"]')
+      && tabs.some((tab) => tab.name === 'Dashboard')
+    ) {
+      setActiveTab('Dashboard');
+    }
+  }
+
   function stayWithDraft() {
     if (draftResolutionState === 'loading') return;
     pendingDraftAction = null;
@@ -429,8 +442,10 @@
   onMount(() => {
     window.huddlewayCanCaptureIssueReport = canCaptureIssueReport;
     window.addEventListener('huddleway:open-issue-report', handleNativeIssueReport);
+    window.addEventListener('huddleway:android-back', handleAndroidBack);
     return () => {
       window.removeEventListener('huddleway:open-issue-report', handleNativeIssueReport);
+      window.removeEventListener('huddleway:android-back', handleAndroidBack);
       if (window.huddlewayCanCaptureIssueReport === canCaptureIssueReport) delete window.huddlewayCanCaptureIssueReport;
     };
   });

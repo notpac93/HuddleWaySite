@@ -28,6 +28,7 @@ vi.mock('firebase/auth', () => ({ signOut: vi.fn() }));
 import { tenantIdStore } from '../../src/lib/authStore';
 import { publicEnvironment, resolveBackendUrl } from '../../src/lib/config/publicEnvironment';
 import CrmShellSearchHarness from '../fixtures/CrmShellSearchHarness.svelte';
+import CrmShell from '../../src/components/crm/CrmShell.svelte';
 
 const TestedHarness = CrmShellSearchHarness as unknown as Component;
 const tenants = tenantIdStore as Writable<string | null>;
@@ -54,6 +55,18 @@ function themeRoot(container: HTMLElement) {
   if (!root) throw new Error('CRM theme root was not rendered.');
   return root;
 }
+
+it('returns from Documents to Dashboard on Android Back', async () => {
+  tenants.set(null);
+  const { container } = render(CrmShell as unknown as Component, {
+    activeTab: 'Documents',
+    tabs: [{ name: 'Dashboard', icon: 'dashboard' }, { name: 'Documents', icon: 'document' }],
+  });
+  const heading = container.querySelector('h1');
+  expect(heading).toHaveTextContent('Documents');
+  await act(() => window.dispatchEvent(new Event('huddleway:android-back')));
+  expect(heading).toHaveTextContent('Dashboard');
+});
 
 describe('CRM shell tenant theme lifecycle', () => {
   beforeEach(() => {

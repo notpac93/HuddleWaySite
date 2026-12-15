@@ -1,4 +1,5 @@
 import { type Auth, signOut } from 'firebase/auth';
+import { readCrmContext, writeCrmContext } from './crmContextPersistence';
 import { isNativeWorkspace, notifyNativeWorkspace } from './nativeWorkspaceContext';
 /** A requested program is navigation context, never proof of access. */
 export function requestedAdminProgram(location?: Pick<Location, 'search'>): string | null {
@@ -27,10 +28,15 @@ export function returnToAppEntry(hasFirebaseSession: boolean) {
 
 // Explicit sign-out, including the required sign-in after a password change.
 export async function endAdminSession(auth: Auth) {
+  const userId = auth.currentUser?.uid;
   signingOut = true;
   try {
     await signOut(auth);
-    if (isNativeWorkspace) notifyNativeWorkspace('signedOut');
+    if (isNativeWorkspace) {
+      const context = readCrmContext(userId);
+      if (context) writeCrmContext(userId, { ...context, page: 'Dashboard' });
+      notifyNativeWorkspace('signedOut');
+    }
   } catch (error) {
     signingOut = false;
     throw error;

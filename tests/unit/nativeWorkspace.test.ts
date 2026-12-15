@@ -223,3 +223,19 @@ test("only an intentional web sign-out requests native sign-out", async () => {
   expect(mocks.signOut).toHaveBeenCalledWith(auth);
   expect(messages).toEqual([{ type: "signedOut", nonce }]);
 });
+
+test("explicit native sign-out resets Documents to Dashboard for the same program", async () => {
+  const { endAdminSession } = await import("../../src/lib/crm/adminEntryContext");
+  const { readCrmContext, writeCrmContext } = await import("../../src/lib/crm/crmContextPersistence");
+  const { auth } = await import("../../src/lib/firebase");
+  const storage = new Map<string, string>();
+  Object.defineProperty(window, "localStorage", {
+    value: {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => storage.set(key, value),
+    },
+  });
+  writeCrmContext("owner", { tenantId: "program", page: "Documents" });
+  await endAdminSession({ ...auth, currentUser: { uid: "owner" } } as typeof auth);
+  expect(readCrmContext("owner")).toEqual({ tenantId: "program", page: "Dashboard" });
+});
