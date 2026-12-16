@@ -111,7 +111,7 @@ const reviewedControlCounts: Record<string, number> = {
   "roster/ParticipantDetailPanel.svelte": 16,
   "roster/PlayerTable.svelte": 13,
   "roster/RosterDetailDisclosure.svelte": 1,
-  "roster/RosterManager.svelte": 3,
+  "roster/RosterManager.svelte": 4,
   "roster/RosterParticipantEntry.svelte": 8,
   "roster/RosterPlayerEditor.svelte": 17,
   "roster/RosterPlayerOverview.svelte": 2,
@@ -225,7 +225,7 @@ describe('exhaustive CRM control inventory', () => {
     );
 
     expect(actual).toEqual(reviewedControlCounts);
-    expect(Object.values(actual).reduce((sum, count) => sum + count, 0)).toBe(973);
+    expect(Object.values(actual).reduce((sum, count) => sum + count, 0)).toBe(974);
   });
 
   it('keeps every inventoried CRM component reachable from a production entry point', () => {

@@ -91,6 +91,7 @@
           generation !== playerSubscriptionGeneration
           || $tenantIdStore !== tenantId
         ) return;
+        playersError = '';
         rawData = Array.isArray(players) ? players : [];
         playersTruncated = scope.truncated;
         playersLoading = false;
@@ -144,6 +145,9 @@
   {#if entrySuccess}<p use:toast={{dismiss: () => entrySuccess = ''}} class="rounded border border-green-200 bg-green-50 p-3 text-sm text-green-800" role="status">{entrySuccess}</p>{/if}
 
   {#if activeTab === 'Players'}
+    {#if playersError}
+      <button type="button" class="crm-ui-button-primary min-h-11 self-start" on:click={refreshPlayers}>Retry roster</button>
+    {/if}
     <PlayerTable
       players={rawData}
       allTeams={$teamsStore}

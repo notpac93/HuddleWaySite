@@ -156,6 +156,25 @@ describe('RosterManager projection and navigation controls', () => {
     expect(screen.getByText(/limited projection/i)).toBeVisible();
   });
 
+  it.each(['live refresh', 'manual retry'])('clears a failed roster after %s succeeds', async (mode) => {
+    render(TestedRosterManager);
+    await act(() => subscriptions[0].error(new Error('temporary failure')));
+    expect(screen.getByRole('alert')).toBeVisible();
+    if (mode === 'manual retry') {
+      await fireEvent.click(screen.getByRole('button', { name: 'Retry roster' }));
+      expect(subscriptions[0].unsubscribe).toHaveBeenCalledOnce();
+      await act(() => subscriptions[0].error(new Error('late failure')));
+      expect(screen.queryByRole('alert')).toBeNull();
+    }
+    await act(() => subscriptions[mode === 'manual retry' ? 1 : 0].success(
+      [{ id: 'restored', name: 'Restored Player', role: 'Player', status: 'Active' }],
+      { truncated: { registrations: false, memberships: false, teams: false }, requestId: 'retry' },
+    ));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Retry roster' })).toBeNull();
+    expect(screen.getAllByText('Restored Player')[0]).toBeVisible();
+  });
+
   it('shows safe correlated errors and wires every roster tab', async () => {
     projectedTeams.set([
       { id: 'child-1', name: 'Owls', parentTeamId: 'parent-1' },
