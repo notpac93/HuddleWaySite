@@ -10,6 +10,7 @@ describe('post-login admin quick access', () => {
     render(AdminQuickAccess, {
       tabs: [
         { name: 'My App', icon: 'myApp' },
+        { name: 'Roster', icon: 'roster' },
         { name: 'Staff', icon: 'staff' },
         { name: 'Messages', icon: 'messages' },
         { name: 'Events', icon: 'events' },
@@ -19,10 +20,10 @@ describe('post-login admin quick access', () => {
     });
     const nav = within(screen.getByRole('navigation', { name: 'Admin quick access' }));
     expect(nav.getAllByRole('button').map((button) => button.textContent?.trim()))
-      .toEqual(['Dashboard', 'Events', 'Messages', 'My App', 'More']);
+      .toEqual(['Dashboard', 'Events', 'Messages', 'Roster', 'More']);
     expect(nav.getByRole('button', { name: 'Events' })).toHaveAttribute('aria-current', 'page');
-    await fireEvent.click(nav.getByRole('button', { name: 'My App' }));
-    expect(onNavigate).toHaveBeenCalledWith('My App');
+    await fireEvent.click(nav.getByRole('button', { name: 'Roster' }));
+    expect(onNavigate).toHaveBeenCalledWith('Roster');
     const more = nav.getByRole('button', { name: 'More' });
     await fireEvent.click(more);
     expect(onMore).toHaveBeenCalledWith(more);

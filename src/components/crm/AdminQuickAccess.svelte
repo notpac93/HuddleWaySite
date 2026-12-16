@@ -1,3 +1,7 @@
+<script module lang="ts">
+  export const primaryNames = ['Dashboard', 'Events', 'Messages', 'Roster'];
+</script>
+
 <script lang="ts">
   import type { PortalIconName } from '../../lib/ui/portalIcons';
   import Icon from './ui/Icon.svelte';
@@ -10,7 +14,6 @@
   export let onMore: (trigger: HTMLButtonElement) => void;
   export let moreSelected = false;
 
-  const primaryNames = ['Dashboard', 'Events', 'Messages', 'My App'];
   $: primaryTabs = primaryNames.flatMap((name) => tabs.filter((tab) => tab.name === name));
   $: moreActive = moreSelected || tabs.some((tab) => tab.name === activeTab) && !primaryNames.includes(activeTab);
 </script>

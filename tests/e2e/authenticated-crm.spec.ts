@@ -458,7 +458,7 @@ async function openCrmTab(page: Page, tab: string, mobile: boolean) {
   const appNavigation = page.locator('#app-admin-navigation.app-navigation-overlay');
   if (mobile || await appNavigation.isVisible()) {
     const quickAccess = page.getByRole('navigation', { name: 'Admin quick access' });
-    if (['Dashboard', 'Events', 'Messages', 'My App'].includes(tab)) {
+    if (['Dashboard', 'Events', 'Messages', 'Roster'].includes(tab)) {
       await quickAccess.getByRole('button', { name: visibleLabel, exact: true }).click();
     } else {
       await quickAccess.getByRole('button', { name: /^More/ }).click();

@@ -9,6 +9,8 @@
     { name: 'Roster', icon: '' },
     { name: 'Teams', icon: '' },
     { name: 'Events', icon: '' },
+    { name: 'Documents', icon: 'documents' },
+    { name: 'Staff', icon: 'staff' },
     { name: 'My App', icon: 'myApp' },
   ];
 </script>

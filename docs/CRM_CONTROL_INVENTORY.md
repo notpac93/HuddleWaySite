@@ -70,7 +70,7 @@ counts are maintained by `tests/unit/crm-control-inventory.test.ts`.
 | `InviteStaffModal.svelte` | 6 | Submit uses the authenticated, idempotent invite API; role/team inputs, cancellation, validation, and progress are wired. |
 | `Login.svelte` | 13 | Sign-in, sign-up, email verification, reset, view changes, validation, loading, and error/success states are wired to Firebase Auth. |
 | `MediaManager.svelte` | 2 | Category filters and search are wired to a bounded tenant projection; subscription failure uses accessible inline status instead of browser alerts. |
-| `MyAppStudio.svelte` | 9 | Configuration tabs, named/stateful module toggles, colors, logo boundary, and publish operate on tenant branding/runtime configuration. |
+| `MyAppStudio.svelte` | 9 | Mobile admins edit the app name, logo, colors and tabs. Preview the app opens the current draft and Back to editing closes it. Only the publish review can apply changes. The web portal retains the full editor and live preview. |
 | `SettingsManager.svelte` | 2 | Profile inputs and guarded save submit persist the authenticated profile. |
 | `SetupWorkflow.svelte` | 11 | Five-step navigation and onboarding bootstrap are wired. Free setup explicitly skips payment activation; the command is auth/App-Check protected, stable-idempotent, strict about its response tenant/readiness envelope, single-submit, and correlated on failure. |
 | `StaffManager.svelte` | 14 | Directory/invite tabs, search, role filter, retry, invite launch, and membership/invite lifecycle confirmations use backend data and operations; legacy edit stubs are gone. |

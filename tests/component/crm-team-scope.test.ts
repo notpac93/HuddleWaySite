@@ -57,8 +57,7 @@ describe('small-screen team scope recovery', () => {
     expect(screen.queryByRole('group', { name: 'Current team scope' })).toBeNull();
     expect(screen.getByRole('heading', { name: 'Organization teams' })).toBeVisible();
     expect(subscriptions[0].unsubscribe).toHaveBeenCalledTimes(1);
-    await fireEvent.click(within(screen.getByRole('navigation', { name: 'Admin quick access' })).getByRole('button', { name: /More/ }));
-    await fireEvent.click(within(screen.getByRole('region', { name: 'More' })).getByRole('button', { name: 'Roster' }));
+    await fireEvent.click(within(screen.getByRole('navigation', { name: 'Admin quick access' })).getByRole('button', { name: 'Roster' }));
     expect(roster.subscribeToPlayers).toHaveBeenLastCalledWith('tenant-a', null, expect.any(Function), expect.any(Function));
     await act(() => {
       subscriptions[0].success([{ id: 'old', name: 'Stale team row', role: 'Player', status: 'Active' }], complete);

@@ -354,6 +354,57 @@ describe('MyAppStudio tenant preview isolation', () => {
     });
   });
 
+  it('opens mobile settings first and keeps edits through preview and Android Back', async () => {
+    vi.stubGlobal('URL', class extends URL {
+      static createObjectURL() { return 'blob:mobile-logo'; }
+      static revokeObjectURL() {}
+    });
+    const view = render(TestedMyAppStudio, { mobileEditor: true });
+    const name = await screen.findByLabelText('App Name');
+    expect(view.container.querySelector('iframe')).toBeNull();
+    expect(screen.queryByText('Components')).toBeNull();
+    expect(screen.queryByText('Version history')).toBeNull();
+    expect(screen.getByLabelText('Secondary brand color')).toBeVisible();
+    await fireEvent.change(screen.getByLabelText('Change logo'), {
+      target: { files: [new File(['logo'], 'updated.png', { type: 'image/png' })] },
+    });
+    await fireEvent.input(name, { target: { value: 'Alpha edited' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Tabs' }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Options for Schedule' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
+    await fireEvent.input(screen.getByLabelText('Tab name'), { target: { value: 'Calendar' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Preview the app' }));
+    expect(await screen.findByTitle('Alpha edited mobile app preview')).toBeVisible();
+    await fireEvent.click(screen.getByRole('button', { name: 'Back to editing' }));
+    expect(screen.getByRole('button', { name: 'Options for Calendar' })).toBeVisible();
+    await fireEvent.click(screen.getByRole('button', { name: 'Branding' }));
+    expect(screen.getByAltText('Logo preview')).toHaveAttribute('src', 'blob:mobile-logo');
+    expect(screen.getByLabelText('App Name')).toHaveValue('Alpha edited');
+    await fireEvent.click(screen.getByRole('button', { name: 'Preview the app' }));
+    await fireEvent(window, new Event('huddleway:android-back'));
+    expect(view.container.querySelector('iframe')).toBeNull();
+    expect(screen.getByLabelText('App Name')).toHaveValue('Alpha edited');
+    expect(appMocks.publishAppConfiguration).not.toHaveBeenCalled();
+  });
+
+  it('closes mobile previews on exit and on a change of program', async () => {
+    const view = render(TestedMyAppStudio, { mobileEditor: true });
+    await screen.findByLabelText('App Name');
+    await fireEvent.click(screen.getByRole('button', { name: 'Preview the app' }));
+    await screen.findByTitle('Alpha League mobile app preview');
+    await view.rerender({ active: false });
+    await view.rerender({ active: true });
+    expect(view.container.querySelector('iframe')).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: 'Preview the app' }));
+    await screen.findByTitle('Alpha League mobile app preview');
+    tenants.set('tenant-b');
+    expect(await screen.findByLabelText('App Name')).toHaveValue('Beta League');
+    expect(view.container.querySelector('iframe')).toBeNull();
+    expect(appMocks.componentStudio).not.toHaveBeenCalled();
+    expect(appMocks.appConfigurationHistory).not.toHaveBeenCalled();
+  });
+
   it.each(['browser', 'native workspace'])('edits on the same interactive canvas in the %s', async (surface) => {
     const postMessage = vi.fn();
     if (surface === 'native workspace') {
@@ -970,7 +1021,7 @@ describe('MyAppStudio tenant preview isolation', () => {
     }), expect.any(String), expect.any(String));
   });
 
-  it('previews the published tabs in the Admin app workspace without allowing tab edits', async () => {
+  it('previews published tabs when navigation editing is explicitly disabled', async () => {
     const scores = { key: 'scores', pageId: 'scores_page', route: '/scores', label: 'Scores', enabled: true };
     const published = configurationSnapshot('tenant-a').configuration.navigationTabs
       .filter(tab => tab.route !== '/events').concat(scores);

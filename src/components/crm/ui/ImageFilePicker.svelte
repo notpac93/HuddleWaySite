@@ -31,13 +31,17 @@
   function handleFileChange(event: Event) {
     const input = event.currentTarget as HTMLInputElement;
     const file = input.files?.[0] || null;
-    releasePreview();
     validationMessage = validateImageFile(file);
     selectedFile = file;
+    if (validationMessage) input.value = '';
+  }
+
+  // A retained draft can remount the picker with a file already selected.
+  $: {
+    releasePreview();
     if (!validationMessage && selectedFile && typeof URL.createObjectURL === 'function') {
       selectedPreviewUrl = URL.createObjectURL(selectedFile);
     }
-    if (validationMessage) input.value = '';
   }
 
   $: safeCurrentUrl =

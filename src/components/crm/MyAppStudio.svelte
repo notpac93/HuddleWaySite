@@ -1,6 +1,6 @@
 <script lang="ts">
   import { toast } from './ui/toast';
-  import { getContext, onDestroy } from 'svelte';
+  import { getContext, onDestroy, onMount } from 'svelte';
   import { readable } from 'svelte/store';
   import { MY_APP_NAVIGATION, type MyAppNavigation } from '../../lib/crm/myAppNavigation';
   const navigation = getContext<MyAppNavigation | undefined>(MY_APP_NAVIGATION);
@@ -9,6 +9,21 @@
 
   export let active = true;
   export let suspendInactivePreviews = false;
+  export let mobileEditor = false;
+  let mobilePreview = false;
+  function closeMobilePreview() {
+    if (!mobileEditor) return;
+    mobilePreview = false;
+    layoutPreviewSynced = false;
+  }
+  function handleAndroidBack() {
+    if (active && mobilePreview && !document.querySelector('[aria-modal="true"]')) closeMobilePreview();
+  }
+  onMount(() => {
+    if (!mobileEditor) return;
+    window.addEventListener('huddleway:android-back', handleAndroidBack);
+    return () => window.removeEventListener('huddleway:android-back', handleAndroidBack);
+  });
   export let allowNavigationEditing = true;
   let showTools = false;
   let toolsMounted = false;
@@ -48,7 +63,7 @@
     if (activeTab === 'Components' && !canvasEditing) editOnCanvas();
   }
   $: syncDesktopLayout($desktopDashboard, active);
-  $: if (!active) { showTools = false; canvasEditing = false; }
+  $: if (!active) { closeMobilePreview(); showTools = false; canvasEditing = false; }
   import { tenantIdStore, tenantNamesStore } from '../../lib/authStore';
   import {
     publicEnvironment,
@@ -292,14 +307,17 @@
   }
 
   let activeTab = 'Branding';
-  $: tabs = ['Branding', ...(allowNavigationEditing ? ['Pages'] : []), 'Components', 'Version history'];
+  $: tabs = ['Branding', ...(allowNavigationEditing ? ['Pages'] : []), ...(mobileEditor ? [] : ['Components', 'Version history'])];
   $: if (!allowNavigationEditing && activeTab === 'Pages') activeTab = 'Branding';
-  $: settingsOpen = $desktopDashboard ? active && activeTab !== 'Components' : showTools;
+  $: settingsOpen = mobileEditor ? active : $desktopDashboard ? active && activeTab !== 'Components' : showTools;
   $: editingComponents = $desktopDashboard ? active && activeTab === 'Components' : canvasEditing && !showTools;
 
   $: if (String($tenantIdStore || '') !== activeTenantId) {
     activeTenantId = String($tenantIdStore || '');
     canvasEditing = false;
+    closeMobilePreview();
+    if (mobileEditor) activeTab = 'Branding';
+    brandingUndoSnapshot = null;
     controller.selectTenant(activeTenantId);
     primaryColor = '';
     secondaryColor = '';
@@ -404,7 +422,7 @@
       secondaryColor = loadedConfiguration.secondaryColor;
       tertiaryColor = loadedConfiguration.tertiaryColor;
       logoUrl = loadedConfiguration.logoUrl;
-      tabsConfig = allowNavigationEditing
+      tabsConfig = allowNavigationEditing && !mobileEditor
         ? completeFiveTabSlots(loadedConfiguration.navigationTabs)
         : loadedConfiguration.navigationTabs.map((tab) => ({ ...tab }));
     }
@@ -429,7 +447,7 @@
   }
 
   function editableNavigation(tabs: NavigationTabDraft[]) {
-    return allowNavigationEditing
+    return allowNavigationEditing && !mobileEditor
       ? useSingleTeamsTab(portalNavigationTabs(activeTenantId, tabs))
       : tabs.map((tab) => ({ ...tab }));
   }
@@ -503,12 +521,12 @@
         appStyle = configuration.appStyle || 'system';
         glassAppearance = normalizeGlassAppearance(configuration.glassAppearance);
         logoUrl = configuration.logoUrl;
-        tabsConfig = allowNavigationEditing
+        tabsConfig = allowNavigationEditing && !mobileEditor
           ? portalNavigationTabs(tenantId, configuration.navigationTabs)
           : editableNavigation(configuration.navigationTabs);
         loadedConfigSignature = buildConfigSignature();
         loadedConfiguration = currentConfiguration();
-        if (allowNavigationEditing) {
+        if (allowNavigationEditing && !mobileEditor) {
           tabsConfig = useSingleTeamsTab(tabsConfig);
           const configuredKeys = new Set(tabsConfig.map((tab) => tab.key));
           tabsConfig = completeFiveTabSlots(tabsConfig);
@@ -529,7 +547,7 @@
       }
       configLoadState = 'ready';
       savedDraft = controller.readDraft(tenantId);
-      void loadVersionHistory(tenantId);
+      if (!mobileEditor) void loadVersionHistory(tenantId);
     } else {
       console.error('App configuration load failed.');
       configLoadState = result.loadState;
@@ -667,7 +685,7 @@
 {#snippet studioSections()}
   <nav aria-label="My App sections" class="flex shrink-0 gap-1 overflow-x-auto border-b border-gray-200 px-4 sm:px-6">
       {#each tabs as tab}
-        <button type="button" disabled={submitState === 'loading'} aria-pressed={activeTab === tab} class="whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-medium transition-colors {activeTab !== tab ? 'border-transparent text-gray-500 hover:text-gray-800' : 'border-[var(--crm-brand-border)] text-[var(--crm-brand-link)]'}" on:click={() => selectStudioSection(tab)}>{tab}</button>
+        <button type="button" disabled={submitState === 'loading'} aria-pressed={activeTab === tab} class="whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-medium transition-colors {activeTab !== tab ? 'border-transparent text-gray-500 hover:text-gray-800' : 'border-[var(--crm-brand-border)] text-[var(--crm-brand-link)]'}" on:click={() => selectStudioSection(tab)}>{mobileEditor && tab === 'Pages' ? 'Tabs' : tab}</button>
       {/each}
     </nav>
 {/snippet}
@@ -678,6 +696,10 @@
       {@render studioSections()}
     </header>
   {/if}
+{#snippet previewFrame()}
+  <AppPreviewFrame immersive {pageDraft} {onCanvasAction} onSyncedChange={setPreviewSynced} onInteract={() => navigation?.dismiss()} previewOrigin={previewBaseUrl} tenantId={String($tenantIdStore || '')} environment={previewEnvironment} configuration={previewConfiguration} configurationReady={configLoadState === 'ready'} title={`${appName.trim() || 'Program'} mobile app preview`} expectedSourceCommit={publicEnvironment.PUBLIC_APP_PREVIEW_COMMIT || ''} expectedReleaseId={publicEnvironment.PUBLIC_APP_PREVIEW_RELEASE_ID || ''} />
+{/snippet}
+{#if !mobileEditor}
 <div class="my-app-canvas" class:section-editing={editingComponents} class:tools-open={showTools} aria-label="My App canvas">
   {#if !$desktopDashboard && !editingComponents}
     <div class="canvas-top-space">
@@ -691,7 +713,7 @@
   <div class="studio-preview" aria-label="Consumer app preview">
   {#if $desktopDashboard}<h3>{activeTab === 'Pages' && isDirty ? 'Draft app preview' : 'Consumer app preview'}</h3>{/if}
   {#if !suspendInactivePreviews || active}
-  <AppPreviewFrame immersive {pageDraft} {onCanvasAction} onSyncedChange={setPreviewSynced} onInteract={() => navigation?.dismiss()} previewOrigin={previewBaseUrl} tenantId={String($tenantIdStore || '')} environment={previewEnvironment} configuration={previewConfiguration} configurationReady={configLoadState === 'ready'} title={`${appName.trim() || 'Program'} mobile app preview`} expectedSourceCommit={publicEnvironment.PUBLIC_APP_PREVIEW_COMMIT || ''} expectedReleaseId={publicEnvironment.PUBLIC_APP_PREVIEW_RELEASE_ID || ''} />
+  {@render previewFrame()}
   {/if}
   {#if configLoadState === 'error' || configLoadState === 'permission'}
     <div class="canvas-error" role="alert"><p>{configLoadMessage}</p>{#if configLoadState === 'error'}<button type="button" on:click={() => loadTenantConfig(activeTenantId)}>Retry</button>{/if}</div>
@@ -701,15 +723,21 @@
     <ComponentsStudio bind:this={canvasEditor} canvasOnly externalCanvas {editSessionId} canvasEditing={editingComponents} previewSynced={layoutPreviewSynced} active={active} previewActive={false} organizationName={selectedOrganizationName} onSettings={openTools} onDone={() => $desktopDashboard ? selectStudioSection('Branding') : canvasEditing = false} onPageDraftChange={setPageDraft} tenantId={String($tenantIdStore || '')} configuration={previewConfiguration} configurationReady={configLoadState === 'ready'} previewOrigin={previewBaseUrl} {previewEnvironment} expectedSourceCommit={publicEnvironment.PUBLIC_APP_PREVIEW_COMMIT || ''} expectedReleaseId={publicEnvironment.PUBLIC_APP_PREVIEW_RELEASE_ID || ''} />
   </div>{/if}
 </div>
-{#if toolsMounted || $desktopDashboard}
-<AppStudioTools open={settingsOpen} embedded={$desktopDashboard} focusEnabled={!showPublishReview}>
+{/if}
+{#if mobileEditor || toolsMounted || $desktopDashboard}
+<AppStudioTools open={settingsOpen} embedded={mobileEditor || $desktopDashboard} focusEnabled={!showPublishReview}>
 <div class="crm-ui-studio-root">
   <div class="crm-ui-studio-editor">
     <header class="flex flex-wrap items-center justify-between gap-4 border-b border-gray-200 px-5 py-3 sm:px-6">
       <div class="min-w-0">
-        <h2 class="text-xl font-semibold text-gray-950">{$desktopDashboard ? activeTab : 'Edit app'}</h2>
+        <h2 class="text-xl font-semibold text-gray-950">{mobileEditor ? 'My App' : $desktopDashboard ? activeTab : 'Edit app'}</h2>
       </div>
-      {#if !$desktopDashboard}<button type="button" class="app-tools-done" on:click={() => showTools = false}>Back to app</button>{/if}
+      {#if mobileEditor}
+        <button type="button" class="crm-ui-button-primary min-h-11" disabled={configLoadState !== 'ready' || submitState === 'loading'} on:click={() => mobilePreview ? closeMobilePreview() : mobilePreview = true}>{mobilePreview ? 'Back to editing' : 'Preview the app'}</button>
+      {:else if !$desktopDashboard}<button type="button" class="app-tools-done" on:click={() => showTools = false}>Back to app</button>{/if}
+        {#if mobileEditor && !mobilePreview && reviewBlocker && isDirty}
+          <p class="text-sm text-gray-600">Preview the app to review your tab changes.</p>
+        {:else if !mobileEditor || isDirty || publicationPending}
         <div class="flex items-center gap-3">
           <span class="hidden max-w-64 text-right text-xs text-gray-500 md:block">
             {#if configLoadState !== 'ready'}Loading authoritative configuration…
@@ -720,9 +748,10 @@
           </span>
           <StatusButton type="button" state={submitState} on:click={requestPublishReview} disabled={!canReview} idleText="Review changes" loadingText="Publishing…" successText="Published" errorText="Review changes" class="crm-ui-studio-publish" />
         </div>
+        {/if}
     </header>
 
-    {#if !$desktopDashboard}{@render studioSections()}{/if}
+    {#if !mobilePreview && !$desktopDashboard}{@render studioSections()}{/if}
 
     {#if configLoadState === 'loading'}
       <p class="crm-ui-studio-loading" role="status">Loading authoritative app configuration…</p>
@@ -741,6 +770,12 @@
       </div>
     {/if}
 
+    {#if !mobileEditor || configLoadState === 'ready'}
+    {#if mobilePreview}
+      <div class="studio-preview relative" aria-label="Consumer app preview">
+        {@render previewFrame()}
+      </div>
+    {:else}
     <div class="min-h-0 flex-1 overflow-y-auto bg-gray-50 lg:overflow-hidden">
       {#if activeTab === 'Version history'}
         <div class="mx-auto h-full max-w-4xl overflow-y-auto p-5 sm:p-6">
@@ -751,6 +786,7 @@
           <aside aria-label={`${activeTab} settings`} class="min-w-0 overflow-y-auto border-r border-gray-200 bg-white p-5 sm:p-6 lg:h-full">
             {#if activeTab === 'Branding'}
               <div class="space-y-6">
+                {#if !mobileEditor}
                 <div><h3 class="text-base font-semibold text-gray-950">Brand identity</h3><p class="mt-1 text-sm text-gray-600">Keep the essentials together. The preview updates as you type.</p></div>
                 <div class="rounded-xl border border-gray-200 p-4">
                   <label for="app-appearance" class="block font-semibold">App appearance</label>
@@ -762,12 +798,13 @@
                   </select>
                 </div>
                 <GlassAppearanceControls bind:value={glassAppearance} accent={tertiaryColor} disabled={submitState === 'loading'} onCaptureUndo={captureBrandingUndo} />
+                {/if}
                 <BrandingPanel bind:appName disabled={submitState === 'loading'} onCaptureUndo={captureBrandingUndo} />
-                <BrandingControls bind:primaryColor bind:secondaryColor bind:tertiaryColor bind:logoFile bind:logoValidationMessage {safeLogoPreviewUrl} disabled={submitState === 'loading'} canUndo={Boolean(brandingUndoSnapshot)} onCaptureUndo={captureBrandingUndo} onUndo={undoBrandingChange} />
+                <BrandingControls {mobileEditor} bind:primaryColor bind:secondaryColor bind:tertiaryColor bind:logoFile bind:logoValidationMessage {safeLogoPreviewUrl} disabled={submitState === 'loading'} canUndo={Boolean(brandingUndoSnapshot)} onCaptureUndo={captureBrandingUndo} onUndo={undoBrandingChange} />
               </div>
             {:else if allowNavigationEditing && active && settingsOpen && configLoadState === 'ready'}
               {#key activeTenantId}
-                <NavigationPanel tenantId={activeTenantId} bind:tabsConfig disabled={submitState === 'loading'} duplicateLabels={hasDuplicateTabLabels(currentConfiguration())} />
+                <NavigationPanel {mobileEditor} tenantId={activeTenantId} bind:tabsConfig disabled={submitState === 'loading'} duplicateLabels={hasDuplicateTabLabels(currentConfiguration())} />
               {/key}
             {/if}
           </aside>
@@ -775,6 +812,8 @@
         </div>
       {/if}
     </div>
+    {/if}
+    {/if}
   </div>
 </div>
 

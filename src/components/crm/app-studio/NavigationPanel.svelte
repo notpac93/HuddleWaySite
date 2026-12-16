@@ -8,6 +8,7 @@
 
   export let tenantId: string;
   export let tabsConfig: NavigationTabDraft[] = [];
+  export let mobileEditor = false;
   export let disabled = false;
   export let duplicateLabels = false;
 
@@ -210,7 +211,7 @@
   <header class="navigation-heading">
     <div>
       <h3>App tabs</h3>
-      <p>Drag to reorder. Drop a tab in Available pages to hide it from the draft.</p>
+      <p>{mobileEditor ? 'Tap ⋯ to rename, move or hide a tab.' : 'Drag to reorder. Drop a tab in Available pages to hide it from the draft.'}</p>
     </div>
     <span class="navigation-count" aria-live="polite">{current.length} of {maxActiveTabs} active</span>
   </header>

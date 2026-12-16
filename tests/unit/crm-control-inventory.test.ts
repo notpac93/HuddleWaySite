@@ -27,7 +27,7 @@ const reviewedControlCounts: Record<string, number> = {
   "LiveScoresWorkspace.svelte": 11,
   "Login.svelte": 15,
   "MediaManager.svelte": 28,
-  "MyAppStudio.svelte": 8,
+  "MyAppStudio.svelte": 9,
   "SettingsManager.svelte": 13,
   "SetupWorkflow.svelte": 11,
   "StaffManager.svelte": 19,
@@ -225,7 +225,7 @@ describe('exhaustive CRM control inventory', () => {
     );
 
     expect(actual).toEqual(reviewedControlCounts);
-    expect(Object.values(actual).reduce((sum, count) => sum + count, 0)).toBe(972);
+    expect(Object.values(actual).reduce((sum, count) => sum + count, 0)).toBe(973);
   });
 
   it('keeps every inventoried CRM component reachable from a production entry point', () => {

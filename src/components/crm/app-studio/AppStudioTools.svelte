@@ -21,7 +21,7 @@
   .app-tools-overlay.embedded { position: static; width: 100%; min-width: 0; min-height: 0; grid-area: editor; z-index: auto; }
   .embedded .app-tools-dialog { border: 1px solid #dce2eb; border-radius: 12px; box-shadow: none; }
   @media (max-width: 767px) {
-    .app-tools-overlay { inset: auto 0 0; width: 100%; height: 62dvh; }
+    .app-tools-overlay:not(.embedded) { inset: auto 0 0; width: 100%; height: 62dvh; }
     .app-tools-dialog { border-left: 0; border-top: 1px solid #dce2eb; border-radius: 16px 16px 0 0; }
   }
 </style>

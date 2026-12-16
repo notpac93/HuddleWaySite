@@ -27,7 +27,7 @@
   import CrmBreadcrumbs from './CrmBreadcrumbs.svelte';
   import CrmPortalScope from './CrmPortalScope.svelte';
   import Icon from './ui/Icon.svelte';
-  import AdminQuickAccess from './AdminQuickAccess.svelte';
+  import AdminQuickAccess, { primaryNames } from './AdminQuickAccess.svelte';
   import { MY_APP_NAVIGATION, type MyAppNavigation } from '../../lib/crm/myAppNavigation';
   import AdminMoreScreen from './AdminMoreScreen.svelte';
   import { isTrustedNativeWorkspaceContext } from '../../lib/crm/nativeWorkspaceContext';
@@ -57,16 +57,25 @@
   setContext<MyAppNavigation>(MY_APP_NAVIGATION, { dismiss: () => showAdminTabs = false, desktopDashboard });
   $: useDesktopDashboard = viewportReady && desktopMyApp && !isMobileViewport;
   $: desktopDashboard.set(useDesktopDashboard);
-  $: immersiveApp = activeTab === 'My App' && !showMore && !useDesktopDashboard;
+  $: immersiveApp = desktopMyApp && activeTab === 'My App' && !showMore && !useDesktopDashboard;
   let mobileMenuOpener: HTMLButtonElement | null = null;
   let isMobileViewport = false;
   let viewportReady = false;
-  const quickAccessNames = new Set(['Dashboard', 'Events', 'Messages', 'My App']);
+  const quickAccessNames = new Set(primaryNames);
   const sectionNavigationAvailable = writable(false);
   const logo = writable<string | null>(null);
   setContext<CrmWorkspaceContext>(CRM_WORKSPACE, { available: sectionNavigationAvailable, openMore, logo });
   $: sectionNavigationAvailable.set(!quickAccessNames.has(activeTab));
-  $: moreTabs = tabs.filter((tab) => !quickAccessNames.has(tab.name));
+  let moreTabs: typeof tabs = [];
+  $: {
+    const sections = tabs.filter((tab) => !quickAccessNames.has(tab.name));
+    const app = sections.find((tab) => tab.name === 'My App');
+    if (app && sections.some((tab) => tab.name === 'Documents')) {
+      sections.splice(sections.indexOf(app), 1);
+      sections.splice(sections.findIndex((tab) => tab.name === 'Documents') + 1, 0, app);
+    }
+    moreTabs = sections;
+  }
   let mobileMenuTrigger: HTMLButtonElement | null = null;
   let globalSearchTrigger: HTMLButtonElement | null = null;
   let GlobalSearchComponent: Component<any> | null = null;
@@ -721,7 +730,7 @@
         />
       {/if}
       <div hidden={showMore} style:display={showMore ? 'none' : 'flex'} class="min-h-0 flex-1 flex-col">
-        <slot />
+        <slot {showMore} />
       </div>
     </div>
   </main>

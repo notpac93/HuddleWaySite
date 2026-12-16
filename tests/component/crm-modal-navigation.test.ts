@@ -163,7 +163,12 @@ describe("CRM modal stacking and navigation", () => {
   it('reveals Admin tabs over My App without leaving or resolving its draft', async () => {
     vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
     render(TestedCrmShellSearchHarness);
-    await fireEvent.click(within(screen.getByRole('navigation', { name: 'Admin quick access' })).getByRole('button', { name: 'My App' }));
+    await fireEvent.click(within(screen.getByRole('navigation', { name: 'Admin quick access' })).getByRole('button', { name: /^More/ }));
+    const menu = within(screen.getByRole('navigation', { name: 'More sections' }));
+    const labels = menu.getAllByRole('button').map(button => button.textContent?.trim());
+    expect(labels.slice(labels.indexOf('Documents'), labels.indexOf('Documents') + 3)).toEqual(['Documents', 'My App', 'Staff']);
+    expect(labels).not.toContain('Roster');
+    await fireEvent.click(menu.getByRole('button', { name: 'My App' }));
     expect(screen.getByRole('status', { name: 'current tab' })).toHaveTextContent('My App');
     expect(screen.queryByRole('navigation', { name: 'Admin quick access' })).toBeNull();
     const discard = vi.fn();
@@ -225,14 +230,14 @@ describe("CRM modal stacking and navigation", () => {
     const more = screen.getByRole('region', { name: 'More' });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(within(more).queryByRole('button', { name: 'Schedule' })).toBeNull();
-    expect(within(more).getByRole('button', { name: 'Roster' })).toBeVisible();
+    expect(within(more).getByRole('button', { name: 'Documents' })).toBeVisible();
     expect(nav.getByRole('button', { name: 'More' })).toHaveAttribute('aria-current', 'page');
     expect(nav.getByRole('button', { name: 'Schedule' })).not.toHaveAttribute('aria-current');
     expect(screen.queryByRole('status', { name: 'current tab' })).toBeNull();
 
-    await fireEvent.click(within(more).getByRole('button', { name: 'Roster' }));
-    await waitFor(() => expect(nav.getByRole('button', { name: 'More, current section: Roster' })).toBeVisible());
-    expect(screen.getByRole('status', { name: 'current tab' })).toHaveTextContent('Roster');
+    await fireEvent.click(within(more).getByRole('button', { name: 'Documents' }));
+    await waitFor(() => expect(nav.getByRole('button', { name: 'More, current section: Documents' })).toBeVisible());
+    expect(screen.getByRole('status', { name: 'current tab' })).toHaveTextContent('Documents');
     await fireEvent.click(screen.getByRole('button', { name: 'Back to More' }));
     expect(screen.getByRole('region', { name: 'More' })).toBeVisible();
     await fireEvent.click(nav.getByRole('button', { name: 'Schedule' }));

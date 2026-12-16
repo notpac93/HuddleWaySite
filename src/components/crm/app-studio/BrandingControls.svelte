@@ -1,6 +1,7 @@
 <script lang="ts">
   import ImageFilePicker from '../ui/ImageFilePicker.svelte';
 
+  export let mobileEditor = false;
   export let primaryColor = '';
   export let secondaryColor = '';
   export let tertiaryColor = '';
@@ -40,7 +41,7 @@
       <h3 id="brand-colors-heading" class="text-sm font-semibold text-gray-900">Brand colors</h3>
       <button type="button" class="crm-theme-link text-xs font-semibold disabled:text-gray-400" disabled={!canUndo || disabled} on:click={onUndo}>Undo</button>
     </div>
-    <div class="grid grid-cols-3 gap-2">
+    <div class="grid gap-2 {mobileEditor ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-3'}">
       <label class="rounded-lg border border-gray-200 bg-white p-2 text-xs font-medium text-gray-700">
           <span class="mb-2 block">Primary</span>
           <span class="flex items-center gap-2">
