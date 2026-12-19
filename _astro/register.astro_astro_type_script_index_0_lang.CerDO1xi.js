@@ -1,1 +1,0 @@
-import{n as e}from"./rolldown-runtime.BgaNhQyE.js";e((()=>{(function(){var e=new URLSearchParams(window.location.search);(e.get(`eventId`)||``).trim()&&(window.location.href=`huddleway://register?`+e.toString())})()}))();

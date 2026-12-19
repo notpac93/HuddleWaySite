@@ -1,1 +1,0 @@
-import{n as e}from"./rolldown-runtime.BgaNhQyE.js";e((()=>{(function(){var e=new URLSearchParams(window.location.search);e.toString()&&(window.location.href=`huddleway:///account/verify?`+e.toString())})()}))();
