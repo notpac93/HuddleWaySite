@@ -1,0 +1,111 @@
+---
+import { programExamples } from '../data/programExamples';
+
+import StepCards from './StepCards.astro';
+
+interface Props {
+  title?: string;
+}
+
+const { title = 'How different programs use HuddleWay' } = Astro.props;
+---
+
+<section class="content-section examples" id="program-examples" aria-labelledby="examples-title">
+  <header class="section-intro">
+    <p class="section-intro__eyebrow">Program examples</p>
+    <h2 id="examples-title">{title}</h2>
+  </header>
+  {programExamples.map(({ id, audience, benefits }) => (
+    <article id={id} class="example">
+      <h3>
+        <img src={`/programs/${id}.webp`} alt="" loading="lazy" decoding="async" />
+        <span>{audience}</span>
+      </h3>
+      <StepCards heading="h4" steps={benefits} variant="benefits" />
+    </article>
+  ))}
+</section>
+
+<style>
+  .examples, .example {
+    scroll-margin-top: 6rem;
+  }
+
+  .example {
+    --inset: clamp(1rem, 2.5vw, 2rem);
+    padding-inline: var(--inset);
+  }
+
+  .example + .example {
+    margin-top: clamp(2.25rem, 4vw, 4rem);
+  }
+
+  .example h3 {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    min-height: clamp(12rem, 19vw, 15rem);
+    margin: 0 calc(-1 * var(--inset)) -3rem;
+    padding: 1.5rem var(--inset) 4.5rem;
+    border-radius: var(--radius-lg);
+    background: var(--brand-deep);
+    color: white;
+    font-size: clamp(1.65rem, 2.6vw, 2.25rem);
+    line-height: 1.12;
+    text-wrap: balance;
+  }
+
+  .example h3 span { max-width: 40%; }
+
+  .example img, .example h3::after {
+    position: absolute;
+    inset: 0 0 0 auto;
+    z-index: -1;
+    height: 100%;
+  }
+
+  .example img {
+    width: 72%;
+    object-fit: cover;
+    object-position: 50% var(--focus, 45%);
+    opacity: 0.85;
+  }
+
+  .example h3::after {
+    content: '';
+    width: 100%;
+    background:
+      linear-gradient(90deg, var(--brand-deep) 28%, transparent 67%),
+      linear-gradient(0deg, #002c58bb, transparent 45%);
+  }
+
+  #club-sports { --focus: 44%; }
+  #esports { --focus: 45%; }
+  #leagues { --focus: 30%; }
+
+  @media (min-width: 761px) {
+    #leagues img { width: 60%; }
+    #leagues h3::after { width: 83.33%; }
+  }
+  #personal-training { --focus: 25%; }
+  #camps { --focus: 65%; }
+
+  @media (max-width: 760px) {
+    .example { --inset: 0.75rem; }
+
+    .example h3 {
+      align-items: end;
+      min-height: 13rem;
+      margin-bottom: -1.5rem;
+      padding: 3rem 1rem 2.5rem;
+    }
+
+    .example h3 span { max-width: 100%; }
+    .example img { width: 100%; }
+    .example h3::after {
+      background: linear-gradient(0deg, var(--brand-deep) 0%, #002c58cf 28%, transparent 75%);
+    }
+  }
+</style>

@@ -262,18 +262,21 @@ export const homePage = {
     body: 'Set the brand, set the payment and registration flow, then share one app.',
     items: [
       {
+        icon: 'brand',
         title: 'Add your brand and program basics',
         body: 'Upload your logo, colors, dates, fees, and locations.',
       },
       {
+        icon: 'phone',
         title: 'Set registration, payments, and updates',
         body: 'Decide what families need to pay, read, and do next.',
       },
       {
+        icon: 'invite',
         title: 'Invite families and clients',
         body: 'Once your program is ready, invite families to register, pay, check schedules, and get updates.',
       },
-    ] satisfies Step[],
+    ] satisfies (Step & { icon: 'brand' | 'phone' | 'invite' })[],
   },
   stepsVisual: {
     label: 'Registration preview',

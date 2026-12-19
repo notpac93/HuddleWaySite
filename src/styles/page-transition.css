@@ -1,0 +1,28 @@
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 280ms;
+    animation-timing-function: ease-in-out;
+  }
+}
+
+/* Keep the return trip smooth when the browser skips a document transition.
+   The portal already animates its sign-in card when authentication resolves. */
+@media (prefers-reduced-motion: no-preference) {
+  .site-shell {
+    animation: website-enter 240ms ease-out;
+  }
+
+  :active-view-transition .site-shell {
+    animation: none;
+  }
+}
+
+@keyframes website-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}

@@ -183,11 +183,7 @@ async function signIn(page: Page, email: string) {
   await expect(
     page.getByRole('heading', { name: 'Operations Portal' }),
   ).toBeVisible();
-  await expect(
-    page.getByText(
-      'Creating and administering a program is free. Stripe is optional and only needed if your program chooses to collect payments.',
-    ),
-  ).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Back to website' })).toHaveAttribute('href', '/');
   await page.getByLabel('Email address').fill(email);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();

@@ -4,6 +4,8 @@ import CtaBanner from '../components/CtaBanner.astro';
 import BrandTransition from '../components/BrandTransition.astro';
 import CtaCluster from '../components/CtaCluster.astro';
 import PhoneMockup from '../components/PhoneMockup.astro';
+import StepCards from '../components/StepCards.astro';
+import ProgramExamples from '../components/ProgramExamples.astro';
 import SectionIntro from '../components/SectionIntro.astro';
 import { homePage, primaryCta, secondaryCta } from '../data/site';
 
@@ -96,40 +98,14 @@ const homeSecondaryCta = { label: 'See How It Works', href: '#how-it-works' };
   <section class="content-section content-section--tint" id="how-it-works">
     <SectionIntro eyebrow="How It Works" title={steps.title} body={steps.body} align="center" />
     <div class="process-showcase">
-      <div class="process-grid">
-        {steps.items.map((step, index) => (
-          <article class="process-card">
-            <span class="process-card__number">0{index + 1}</span>
-            <span class="process-card__icon" aria-hidden="true">
-              {index === 0 && (
-                <svg viewBox="0 0 24 24" role="presentation">
-                  <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
-                  <path d="M19 8h4M21 6v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
-                </svg>
-              )}
-              {index === 1 && (
-                <svg viewBox="0 0 24 24" role="presentation">
-                  <rect x="7" y="3" width="10" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="2"></rect>
-                  <path d="M10 7h4M9 17h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
-                </svg>
-              )}
-              {index === 2 && (
-                <svg viewBox="0 0 24 24" role="presentation">
-                  <path d="M4 12h16M12 4l8 8-8 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
-                </svg>
-              )}
-            </span>
-            <h3>{step.title}</h3>
-            <p>{step.body}</p>
-          </article>
-        ))}
-      </div>
-
+      <StepCards heading="h3" steps={steps.items} />
       <div class="process-showcase__visual">
         <PhoneMockup {...stepsVisual} />
       </div>
     </div>
   </section>
+
+  <ProgramExamples title="What would you run with HuddleWay?" />
 
   <section class="content-section">
     <div class="showcase-layout">

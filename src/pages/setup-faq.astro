@@ -4,6 +4,7 @@ import CtaBanner from '../components/CtaBanner.astro';
 import CtaCluster from '../components/CtaCluster.astro';
 import FaqList from '../components/FaqList.astro';
 import PhoneMockup from '../components/PhoneMockup.astro';
+import ProgramExamples from '../components/ProgramExamples.astro';
 import SectionIntro from '../components/SectionIntro.astro';
 import { primaryCta, secondaryCta, setupFaqPage } from '../data/site';
 
@@ -30,6 +31,7 @@ const faqSchema = {
         <h1>{hero.title}</h1>
         <p class="hero__lede">{hero.body}</p>
         <CtaCluster primary={primaryCta} secondary={secondaryCta} />
+        <a href="#program-examples" class="examples-link">See benefits by program type ↓</a>
       </div>
     </div>
   </section>
@@ -96,6 +98,8 @@ const faqSchema = {
     </div>
   </section>
 
+  <ProgramExamples />
+
   <section class="content-section">
     <SectionIntro eyebrow="Two Perspectives" title={experience.title} body={experience.body} align="center" />
     <div class="persona-grid">
@@ -153,3 +157,13 @@ const faqSchema = {
 
   <CtaBanner eyebrow={cta.eyebrow} title={cta.title} body={cta.body} primary={primaryCta} secondary={secondaryCta} />
 </BaseLayout>
+
+<style>
+  .examples-link {
+    justify-self: start;
+    color: white;
+    text-decoration: underline;
+    text-decoration-color: var(--gold);
+    text-underline-offset: 0.25rem;
+  }
+</style>

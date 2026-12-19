@@ -1,4 +1,5 @@
 ---
+import '../styles/page-transition.css';
 import { createHash } from 'node:crypto';
 import '../styles/global.css';
 import { appStorePrompt, navigation, primaryCta, siteMeta, trustLinks } from '../data/site';
@@ -130,7 +131,7 @@ const cspDirectives = [
     <div class="site-shell">
       <header class="site-header">
         <div class="site-header__inner">
-          <a class="brand" href={homeHref}>
+          <a class="brand" aria-label={siteMeta.name} href={homeHref}>
             <span class="brand__mark" aria-hidden="true"><img src="/logo-mark.png" alt="" /></span>
             <span class="brand__text">{siteMeta.name}</span>
           </a>
@@ -141,11 +142,12 @@ const cspDirectives = [
             ))}
           </nav>
 
-          {primaryCta.prompt === 'app-store-choice' ? (
-            <a class="button button--primary site-header__cta" href={primaryCta.href} data-app-store-choice="true" aria-haspopup="dialog">{primaryCta.label}</a>
-          ) : (
-            <a class="button button--primary site-header__cta" href={primaryCta.href}>{primaryCta.label}</a>
-          )}
+          <div class="site-header__actions">
+            <a class="button button--secondary site-header__cta" href="/admin/login/">Log In</a>
+            <a class="button button--primary site-header__cta" href={primaryCta.href}
+              data-app-store-choice={primaryCta.prompt === 'app-store-choice' ? 'true' : undefined}
+              aria-haspopup={primaryCta.prompt === 'app-store-choice' ? 'dialog' : undefined}>{primaryCta.label}</a>
+          </div>
 
           <details class="site-header__menu">
             <summary aria-label="Site menu">
