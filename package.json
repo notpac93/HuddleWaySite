@@ -56,7 +56,7 @@
     "@fontsource-variable/sora": "^5.1.0",
     "@fontsource/fraunces": "^5.1.0",
     "@tailwindcss/vite": "^4.3.3",
-    "astro": "^7.4.7",
+    "astro": "^7.4.14",
     "firebase": "^12.16.0",
     "papaparse": "^5.5.4",
     "svelte": "^5.56.4",
