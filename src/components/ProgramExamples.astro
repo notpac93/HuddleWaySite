@@ -1,42 +1,28 @@
 ---
 import { programExamples } from '../data/programExamples';
-import SectionIntro from './SectionIntro.astro';
 
 interface Props {
-  preview?: boolean;
+  title?: string;
 }
 
-const { preview = false } = Astro.props;
-const examples = preview ? programExamples.filter((example) => example.preview) : programExamples;
+const { title = 'How to set up your program' } = Astro.props;
 ---
 
 <section class="content-section examples" id="program-examples" aria-labelledby="examples-title">
-  <div id="examples-title">
-    <SectionIntro
-      eyebrow="Program examples"
-      title={preview ? 'What would you run with HuddleWay?' : 'How to set up your program'}
-      align="center"
-    />
-  </div>
-  <div class="card-grid card-grid--three">
-    {examples.map(({ id, audience, title, steps, preview: story }) => (
-      <article id={preview ? undefined : id} class="example">
+  <header class="section-intro">
+    <p class="section-intro__eyebrow">Program examples</p>
+    <h2 id="examples-title">{title}</h2>
+  </header>
+  {programExamples.map(({ id, audience, title, benefit, steps }) => (
+    <article id={id} class="example">
+      <header>
         <p class="audience">{audience}</p>
         <h3>{title}</h3>
-        {preview ? (
-          <>
-            <p class="story">{story}</p>
-            <a href={`/setup-faq/#${id}`} aria-label={`See setup steps for ${audience.toLowerCase()}`}>
-              See setup steps <span aria-hidden="true">→</span>
-            </a>
-          </>
-        ) : (
-          <ol>{steps.map((step) => <li>{step}</li>)}</ol>
-        )}
-      </article>
-    ))}
-  </div>
-  {preview && <a class="button button--secondary" href="/setup-faq/#program-examples">Explore all six examples</a>}
+        <p class="benefit">{benefit}</p>
+      </header>
+      <ol>{steps.map((step) => <li>{step}</li>)}</ol>
+    </article>
+  ))}
 </section>
 
 <style>
@@ -44,64 +30,52 @@ const examples = preview ? programExamples.filter((example) => example.preview) 
     scroll-margin-top: 6rem;
   }
 
+  .examples {
+    max-width: 68rem;
+  }
+
   .example {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-top: 3px solid var(--gold);
-    border-radius: var(--radius-lg);
-    padding: clamp(1.25rem, 2vw, 1.75rem);
-    box-shadow: var(--shadow-card);
+    display: grid;
+    grid-template-columns: 2fr 3fr;
+    gap: clamp(2rem, 6vw, 5rem);
+    padding-block: 2rem;
+    border-top: 1px solid var(--line-strong);
   }
 
-  .example:target {
-    outline: 2px solid var(--brand);
-    outline-offset: 3px;
-  }
-
-  .example p, .example ol {
-    margin: 0;
+  .example:first-of-type {
+    border-color: var(--gold);
   }
 
   .audience {
+    margin: 0 0 0.35rem;
     color: var(--brand);
     font-weight: 700;
-    font-size: 0.82rem;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
   }
 
   .example h3 {
-    line-height: 1.18;
+    font-size: clamp(1.4rem, 2vw, 1.75rem);
+    line-height: 1.16;
     text-wrap: balance;
   }
 
-  .example a {
-    color: var(--brand);
-    font-weight: 700;
-    margin-top: auto;
-    padding-top: 0.5rem;
-    align-self: flex-start;
-    text-underline-offset: 0.2em;
-  }
-
-  .example a:hover {
-    text-decoration: underline;
+  .benefit {
+    margin: 0.75rem 0 0;
+    max-width: 42ch;
   }
 
   .example ol {
-    padding-left: 1.15rem;
+    margin: 0;
+    padding-left: 1.4rem;
   }
 
   .example li {
-    padding-left: 0.25rem;
-    line-height: 1.45;
+    color: var(--ink);
+    padding-left: 0.45rem;
+    line-height: 1.5;
   }
 
   .example li + li {
-    margin-top: 0.8rem;
+    margin-top: 0.65rem;
   }
 
   .example li::marker {
@@ -109,9 +83,11 @@ const examples = preview ? programExamples.filter((example) => example.preview) 
     font-weight: 700;
   }
 
-  .examples > .button {
-    display: flex;
-    width: fit-content;
-    margin: 2rem auto 0;
+  @media (max-width: 760px) {
+    .example {
+      grid-template-columns: 1fr;
+      gap: 1rem;
+      padding-block: 1.5rem;
+    }
   }
 </style>
