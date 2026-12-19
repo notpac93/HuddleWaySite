@@ -1,0 +1,117 @@
+---
+import { programExamples } from '../data/programExamples';
+import SectionIntro from './SectionIntro.astro';
+
+interface Props {
+  preview?: boolean;
+}
+
+const { preview = false } = Astro.props;
+const examples = preview ? programExamples.filter((example) => example.preview) : programExamples;
+---
+
+<section class="content-section examples" id="program-examples" aria-labelledby="examples-title">
+  <div id="examples-title">
+    <SectionIntro
+      eyebrow="Program examples"
+      title={preview ? 'What would you run with HuddleWay?' : 'How to set up your program'}
+      align="center"
+    />
+  </div>
+  <div class="card-grid card-grid--three">
+    {examples.map(({ id, audience, title, steps, preview: story }) => (
+      <article id={preview ? undefined : id} class="example">
+        <p class="audience">{audience}</p>
+        <h3>{title}</h3>
+        {preview ? (
+          <>
+            <p class="story">{story}</p>
+            <a href={`/setup-faq/#${id}`} aria-label={`See setup steps for ${audience.toLowerCase()}`}>
+              See setup steps <span aria-hidden="true">→</span>
+            </a>
+          </>
+        ) : (
+          <ol>{steps.map((step) => <li>{step}</li>)}</ol>
+        )}
+      </article>
+    ))}
+  </div>
+  {preview && <a class="button button--secondary" href="/setup-faq/#program-examples">Explore all six examples</a>}
+</section>
+
+<style>
+  .examples, .example {
+    scroll-margin-top: 6rem;
+  }
+
+  .example {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--gold);
+    border-radius: var(--radius-lg);
+    padding: clamp(1.25rem, 2vw, 1.75rem);
+    box-shadow: var(--shadow-card);
+  }
+
+  .example:target {
+    outline: 2px solid var(--brand);
+    outline-offset: 3px;
+  }
+
+  .example p, .example ol {
+    margin: 0;
+  }
+
+  .audience {
+    color: var(--brand);
+    font-weight: 700;
+    font-size: 0.82rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  .example h3 {
+    line-height: 1.18;
+    text-wrap: balance;
+  }
+
+  .example a {
+    color: var(--brand);
+    font-weight: 700;
+    margin-top: auto;
+    padding-top: 0.5rem;
+    align-self: flex-start;
+    text-underline-offset: 0.2em;
+  }
+
+  .example a:hover {
+    text-decoration: underline;
+  }
+
+  .example ol {
+    padding-left: 1.15rem;
+  }
+
+  .example li {
+    padding-left: 0.25rem;
+    line-height: 1.45;
+  }
+
+  .example li + li {
+    margin-top: 0.8rem;
+  }
+
+  .example li::marker {
+    color: var(--brand);
+    font-weight: 700;
+  }
+
+  .examples > .button {
+    display: flex;
+    width: fit-content;
+    margin: 2rem auto 0;
+  }
+</style>
