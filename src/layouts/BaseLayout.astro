@@ -96,7 +96,7 @@ const cspDirectives = [
   "frame-src 'none'",
   "object-src 'none'",
   "worker-src 'none'",
-  'upgrade-insecure-requests',
+  ...(import.meta.env.PROD ? ['upgrade-insecure-requests'] : []),
 ].join('; ');
 ---
 
