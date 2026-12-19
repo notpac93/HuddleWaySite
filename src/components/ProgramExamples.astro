@@ -17,7 +17,10 @@ const { title = 'How different programs use HuddleWay' } = Astro.props;
   </header>
   {programExamples.map(({ id, audience, benefits }) => (
     <article id={id} class="example">
-      <h3>{audience}</h3>
+      <h3>
+        <img src={`/programs/${id}.webp`} alt="" loading="lazy" decoding="async" />
+        <span>{audience}</span>
+      </h3>
       <StepCards heading="h4" steps={benefits} variant="benefits" />
     </article>
   ))}
@@ -28,16 +31,74 @@ const { title = 'How different programs use HuddleWay' } = Astro.props;
     scroll-margin-top: 6rem;
   }
 
+  .example {
+    --inset: clamp(1rem, 2.5vw, 2rem);
+    padding-inline: var(--inset);
+  }
+
   .example + .example {
     margin-top: clamp(2.25rem, 4vw, 4rem);
-    padding-top: clamp(2rem, 3vw, 3rem);
-    border-top: 1px solid var(--line-strong);
   }
 
   .example h3 {
-    margin-bottom: 1.25rem;
-    color: var(--brand);
-    font-size: clamp(1.5rem, 2vw, 1.875rem);
-    line-height: 1.16;
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    min-height: clamp(12rem, 19vw, 15rem);
+    margin: 0 calc(-1 * var(--inset)) -3rem;
+    padding: 1.5rem var(--inset) 4.5rem;
+    border-radius: var(--radius-lg);
+    background: var(--brand-deep);
+    color: white;
+    font-size: clamp(1.65rem, 2.6vw, 2.25rem);
+    line-height: 1.12;
+    text-wrap: balance;
+  }
+
+  .example h3 span { max-width: 40%; }
+
+  .example img, .example h3::after {
+    position: absolute;
+    inset: 0 0 0 auto;
+    z-index: -1;
+    height: 100%;
+  }
+
+  .example img {
+    width: 72%;
+    object-fit: cover;
+    object-position: 50% var(--focus, 45%);
+    opacity: 0.85;
+  }
+
+  .example h3::after {
+    content: '';
+    width: 100%;
+    background:
+      linear-gradient(90deg, var(--brand-deep) 28%, transparent 67%),
+      linear-gradient(0deg, #002c58bb, transparent 45%);
+  }
+
+  #club-sports { --focus: 29%; }
+  #personal-training { --focus: 25%; }
+  #camps { --focus: 65%; }
+
+  @media (max-width: 760px) {
+    .example { --inset: 0.75rem; }
+
+    .example h3 {
+      align-items: end;
+      min-height: 13rem;
+      margin-bottom: -1.5rem;
+      padding: 3rem 1rem 2.5rem;
+    }
+
+    .example h3 span { max-width: 100%; }
+    .example img { width: 100%; }
+    .example h3::after {
+      background: linear-gradient(0deg, var(--brand-deep) 0%, #002c58cf 28%, transparent 75%);
+    }
   }
 </style>
