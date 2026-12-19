@@ -107,8 +107,11 @@
   }
 </script>
 
-<div class="crm-auth-shell min-h-screen flex flex-col justify-center px-4 py-12 sm:px-6 lg:px-8">
+<div class="crm-auth-shell min-h-screen flex flex-col justify-center px-4 pt-16 pb-12 sm:px-6 lg:px-8">
   <div class="crm-auth-watermark crm-platform-watermark" data-testid="huddleway-background-logo" aria-hidden="true"></div>
+  <a href="/" class="absolute left-4 top-3 z-20 inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm font-semibold text-white hover:bg-white/10 focus-visible:outline-2">
+    <span aria-hidden="true">←</span> Back to website
+  </a>
   <div class="relative z-10 sm:mx-auto sm:w-full sm:max-w-md">
     <div class="flex justify-center">
       <div class="crm-auth-brand-mark">
@@ -118,19 +121,15 @@
     <h2 class="mt-6 text-center text-3xl font-extrabold text-white">
       Operations Portal
     </h2>
-    <p class="mt-2 text-center text-sm font-medium text-[var(--crm-on-sidebar-muted)]">
-      {#if view === 'login'}
-        Sign in to manage your organization
-      {:else if view === 'signup'}
-        Create a free administrator account
-      {:else}
-        Reset your password
-      {/if}
-    </p>
+    {#if view !== 'login'}
+      <p class="mt-2 text-center text-sm font-medium text-[var(--crm-on-sidebar-muted)]">
+        {view === 'signup' ? 'Create a free administrator account' : 'Reset your password'}
+      </p>
+    {/if}
   </div>
 
   <div class="relative z-10 mt-8 sm:mx-auto sm:w-full sm:max-w-md">
-    <div class="crm-auth-card bg-white px-4 py-8 shadow-2xl sm:rounded-2xl sm:px-10">
+    <div class="crm-auth-card portal-motion-enter bg-white px-4 py-8 shadow-2xl sm:rounded-2xl sm:px-10">
       {#if view === 'login'}
         <form class="space-y-6" on:submit|preventDefault={handleLogin}>
           <div>
@@ -157,10 +156,9 @@
               </div>
             </div>
             <div class="mt-1">
-              <input id="password" name="password" type={showPassword ? 'text' : 'password'} autocomplete="current-password" required minlength="6" bind:value={password} aria-describedby="login-password-help"
+              <input id="password" name="password" type={showPassword ? 'text' : 'password'} autocomplete="current-password" required minlength="6" bind:value={password}
                 class="crm-ui-auth-input">
               <button type="button" class="crm-auth-link mt-2" aria-pressed={showPassword} on:click={() => showPassword = !showPassword}>{showPassword ? 'Hide password' : 'Show password'}</button>
-              <p id="login-password-help" class="crm-ui-hint">Use your existing account password (minimum 6 characters).</p>
             </div>
           </div>
 
@@ -205,10 +203,6 @@
             </button>
           </div>
 
-          <p class="text-center text-sm text-gray-600">
-            Creating and administering a program is free. Stripe is optional and only needed if your program chooses to collect payments.
-          </p>
-          <p class="text-center text-xs text-gray-500">After sign-in, your last authorized organization and portal page will reopen.</p>
           <button
             type="button"
             class="crm-auth-button-secondary"

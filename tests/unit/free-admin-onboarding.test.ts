@@ -15,7 +15,7 @@ describe('free administrator onboarding contract', () => {
     expect(login).toContain('Create free administrator account');
     expect(login).toContain('createUserWithEmailAndPassword');
     expect(login).toContain('sendEmailVerification');
-    expect(login).toContain('Creating and administering a program is free.');
+    expect(login).not.toContain('Creating and administering a program is free.');
     expect(login).not.toMatch(/activation entitlement|activation contact|\$99/i);
   });
 
