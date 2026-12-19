@@ -81,7 +81,14 @@ const { title = 'How different programs use HuddleWay' } = Astro.props;
       linear-gradient(0deg, #002c58bb, transparent 45%);
   }
 
-  #club-sports { --focus: 29%; }
+  #club-sports { --focus: 20%; }
+  #esports { --focus: 14%; }
+  #leagues { --focus: 47%; }
+
+  @media (min-width: 761px) {
+    #leagues img { width: 60%; }
+    #leagues h3::after { width: 83.33%; }
+  }
   #personal-training { --focus: 25%; }
   #camps { --focus: 65%; }
 
