@@ -179,7 +179,9 @@ async function seedVerifiedOwner(projectName: string) {
 }
 
 async function signIn(page: Page, email: string) {
-  await page.goto('/admin', { waitUntil: 'domcontentloaded' });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.locator('header.site-header').getByRole('link', { name: 'Log In' }).click();
+  await expect(page).toHaveURL(/\/admin\/login\/?$/);
   await expect(
     page.getByRole('heading', { name: 'Operations Portal' }),
   ).toBeVisible();
