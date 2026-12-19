@@ -16,7 +16,10 @@ test('initial styles preserve cascade and relative assets without consuming lazy
     await writeFile(join(root, '_astro/lazy.css'), '.lazy{color:green}');
     await writeFile(join(root, '_astro/LiveScoresWorkspace.hash.css'), '.score{color:green}');
     await writeFile(join(root, '_astro/CommunicationsManager.hash.css'), '.message{color:green}');
+    await writeFile(join(root, '_astro/RosterManager.hash.css'), '.roster{color:green}');
+    await writeFile(join(root, '_astro/RosterManager.shared.css'), '.shared{color:red}');
     await writeFile(join(root, '_astro/CrmApp.hash.js'), [
+      'preload(() => import("./RosterManager.hash.js"), ["_astro/RosterManager.hash.css"])',
       'preload(() => import("./LiveScoresWorkspace.hash.js"), ["_astro/LiveScoresWorkspace.hash.css"])',
       'preload(() => import("./CommunicationsManager.hash.js"), ["_astro/CommunicationsManager.hash.css"])',
     ].join(';'));
@@ -25,6 +28,8 @@ test('initial styles preserve cascade and relative assets without consuming lazy
       '<link rel="stylesheet" href="/_astro/b.css">',
       '<link rel="stylesheet" href="/_astro/LiveScoresWorkspace.hash.css">',
       '<link rel="stylesheet" href="/_astro/CommunicationsManager.hash.css">',
+      '<link rel="stylesheet" href="/_astro/RosterManager.hash.css">',
+      '<link rel="stylesheet" href="/_astro/RosterManager.shared.css">',
       '<main>Admin</main><astro-island component-url="/_astro/CrmApp.hash.js"></astro-island>',
     ].join('');
     await writeFile(join(root, 'admin/index.html'), html);
@@ -33,7 +38,7 @@ test('initial styles preserve cascade and relative assets without consuming lazy
     const asset = output.match(/href="([^"]+)"/)![1];
     expect(output.match(/rel="stylesheet"/g)).toHaveLength(1);
     expect(output).toContain('<main>Admin</main>');
-    expect(await readFile(join(root, asset.slice(1)), 'utf8')).toBe(`${first}\n${last}`);
+    expect(await readFile(join(root, asset.slice(1)), 'utf8')).toBe(`${first}\n${last}\n.shared{color:red}`);
     expect(await readFile(join(root, '_astro/a.css'), 'utf8')).toBe(first);
     expect(await readFile(join(root, '_astro/LiveScoresWorkspace.hash.css'), 'utf8')).toBe('.score{color:green}');
     expect(await readFile(join(root, '_astro/CommunicationsManager.hash.css'), 'utf8')).toBe('.message{color:green}');

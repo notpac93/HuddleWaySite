@@ -13,7 +13,6 @@ import {
   initializeAuth,
   type Auth,
 } from 'firebase/auth';
-import { getFirestore, connectFirestoreEmulator } from 'firebase/firestore';
 import { isNativeWorkspace } from './crm/nativeWorkspaceContext';
 import {
   publicEnvironment,
@@ -58,7 +57,6 @@ function resolveAuth(): Auth {
 }
 
 export const auth = resolveAuth();
-export const db = getFirestore(firebaseApp);
 
 const emulatorMarker = '__huddlewayFirebaseEmulatorsConnected';
 const globalMarker = globalThis as typeof globalThis & {
@@ -72,10 +70,5 @@ if (
   connectAuthEmulator(auth, firebaseEnvironment.emulators.authUrl, {
     disableWarnings: true,
   });
-  connectFirestoreEmulator(
-    db,
-    firebaseEnvironment.emulators.firestoreHost,
-    firebaseEnvironment.emulators.firestorePort,
-  );
   globalMarker[emulatorMarker] = true;
 }

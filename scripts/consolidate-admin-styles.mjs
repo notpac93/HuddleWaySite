@@ -17,7 +17,7 @@ export async function consolidateAdminStyles(directory) {
   // Leave them out of the startup cascade when the dynamic import names the asset.
   const deferred = new Set(links
     .map((link) => link[1])
-    .filter((url) => /\/(?:LiveScoresWorkspace|CommunicationsManager)\.[^/]+\.css$/.test(url)
+    .filter((url) => /\/(?:LiveScoresWorkspace|CommunicationsManager|EventScheduler|FinancialOperationsWorkspace|RosterManager|MyAppStudio|CreateRegistrationForm)\.[^/]+\.css$/.test(url)
       && entry.includes(JSON.stringify(url.slice(1)))));
   const startupLinks = links.filter((link) => !deferred.has(link[1]));
   if (startupLinks.length < 2) {
