@@ -72,7 +72,7 @@ describe('DocumentsManager server-derived controls', () => {
     (activeTenantRole as Writable<string>).set('owner');
   });
 
-  it('disables unsupported deletion and gives a popup-blocked secure-link fallback', async () => {
+  it('disables unsupported deletion and offers a secure fallback when the new tab cannot be confirmed', async () => {
     vi.spyOn(window, 'open').mockReturnValue(null);
     render(TestedDocumentsManager);
 
@@ -96,7 +96,8 @@ describe('DocumentsManager server-derived controls', () => {
       'href',
       'https://files.example.test/document?signature=temporary',
     );
-    expect(screen.getByText(/browser blocked the secure document tab/)).toBeVisible();
+    expect(screen.getByText(/If the document did not open/)).toBeVisible();
+    expect(screen.queryByText(/browser blocked/i)).not.toBeInTheDocument();
   });
 
   it('keeps deletion unavailable for a viewer even when the server record is eligible', async () => {
