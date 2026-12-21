@@ -46,7 +46,8 @@ const description = 'Browser fallback for HuddleWay registration links.';
         if (team) details.push('team=' + team);
         if (eventId) details.push('eventId=' + eventId);
 
-        var appUrl = 'huddleway://register';
+        // Android routes on the host. Flutter cold starts also require a path.
+        var appUrl = eventId ? 'huddleway://register/register' : 'huddleway://register';
         if (params.toString()) appUrl += '?' + params.toString();
 
         var openApp = document.getElementById('open-app');
