@@ -12,14 +12,6 @@ const description = 'Browser fallback for HuddleWay registration links.';
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="icon" href="/favicon.png" sizes="any" type="image/png" />
-    <script>
-      (function () {
-        var params = new URLSearchParams(window.location.search);
-        var eventId = (params.get('eventId') || '').trim();
-        if (!eventId) return;
-        window.location.href = 'huddleway://register?' + params.toString();
-      })();
-    </script>
   </head>
   <body>
     <main>
@@ -65,6 +57,9 @@ const description = 'Browser fallback for HuddleWay registration links.';
             ? details.join(' | ')
             : 'No registration details were included in this link.';
         }
+        // A custom scheme can interrupt later scripts in Chromium. Prepare the
+        // manual link and context before attempting to open the installed app.
+        if (eventId) window.location.href = appUrl;
       })();
     </script>
   </body>
