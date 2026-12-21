@@ -109,10 +109,11 @@
         throw new Error('The secure document URL was invalid.');
       }
       const openedWindow = window.open(parsed.toString(), '_blank', 'noopener,noreferrer');
+      // A new tab opened with noopener can also return null.
       if (!openedWindow) {
         blockedAccessUrl = parsed.toString();
         operationMessage =
-          `Your browser blocked the secure document tab. Use the secure link below within ${access.expiresInSeconds} seconds.`;
+          `If the document did not open, use the secure link below within ${access.expiresInSeconds} seconds.`;
       } else {
         operationMessage = `Secure access opened in a new tab. The link expires in ${access.expiresInSeconds} seconds.`;
       }
