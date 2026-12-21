@@ -71,6 +71,23 @@ export function requestNativeAccountManagement() {
   return canOpenNativeAccountManagement() && notifyNativeWorkspace('openAccountManagement');
 }
 
+// New native clients reauthorize, persist and reload the selected workspace.
+// Older clients and standalone browsers keep the in-page switch.
+export function requestNativeProgramSwitch(tenantId: string, programName: string) {
+  if (!nativeBridgeAvailable() || window.top !== window ||
+      !validNativeWorkspaceNonce(nativeNonce) ||
+      new URLSearchParams(window.location.search).get('nativeProgramSwitch') !== '1' ||
+      !/^[a-z0-9][a-z0-9-]{0,79}$/.test(tenantId)) return false;
+  try {
+    window.HuddleWayNative!.postMessage(JSON.stringify({
+      type: 'switchProgram', nonce: nativeNonce, tenantId, programName,
+    }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function shareNativeFinancialCsv(tenantId: string, filename: string, csv: string): Promise<boolean> | null {
   if (!nativeBridgeAvailable() || window.top !== window ||
       !validNativeWorkspaceNonce(nativeNonce) ||

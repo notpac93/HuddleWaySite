@@ -239,3 +239,19 @@ test("explicit native sign-out resets Documents to Dashboard for the same progra
   await endAdminSession({ ...auth, currentUser: { uid: "owner" } } as typeof auth);
   expect(readCrmContext("owner")).toEqual({ tenantId: "program", page: "Dashboard" });
 });
+
+test("only a challenged top-level client can request a persistent program switch", async () => {
+  const { requestNativeProgramSwitch, setNativeWorkspaceNonce } = await import("../../src/lib/crm/nativeWorkspaceContext");
+  Object.assign(window, { top: window });
+  setNativeWorkspaceNonce(nonce);
+  expect(requestNativeProgramSwitch("demo", "Demo")).toBe(false);
+  window.location.search += "&nativeProgramSwitch=1";
+  expect(requestNativeProgramSwitch("../other", "Demo")).toBe(false);
+  setNativeWorkspaceNonce("");
+  expect(requestNativeProgramSwitch("demo", "Demo")).toBe(false);
+  setNativeWorkspaceNonce(nonce);
+  expect(requestNativeProgramSwitch("demo", "Demo")).toBe(true);
+  Object.assign(window, { top: {} });
+  expect(requestNativeProgramSwitch("other", "Other")).toBe(false);
+  expect(messages).toEqual([{ type: "switchProgram", nonce, tenantId: "demo", programName: "Demo" }]);
+});

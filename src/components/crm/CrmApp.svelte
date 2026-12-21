@@ -9,6 +9,7 @@
     isAuthLoading,
     refreshAuthorization,
     tenantIdStore,
+    tenantNamesStore,
     tenantOperationsRoleStore,
     userStore,
   } from '../../lib/authStore';
@@ -27,7 +28,7 @@
     returnToAppEntry(Boolean(auth.currentUser));
   }
   import { isNativeWorkspace, nativeWorkspacePending } from '../../lib/crm/nativeWorkspace';
-  import { canOpenNativeAccountManagement } from '../../lib/crm/nativeWorkspaceContext';
+  import { canOpenNativeAccountManagement, requestNativeProgramSwitch } from '../../lib/crm/nativeWorkspaceContext';
 
   let activeTab = 'Dashboard';
   let activeTeam: any = null;
@@ -363,6 +364,7 @@
   async function handleTenantSwitch(tenantId: string, preferredTab = activeTab) {
     if (!tenantId || tenantId === $tenantIdStore) return;
 
+    if (isNativeWorkspace && requestNativeProgramSwitch(tenantId, $tenantNamesStore[tenantId] || tenantId)) return;
     isTenantSwitching = true;
     moduleLoadSequence += 1;
     activeComponent = null;
